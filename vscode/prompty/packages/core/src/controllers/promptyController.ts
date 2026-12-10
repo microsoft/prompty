@@ -11,6 +11,7 @@ import { load as loadYaml } from 'js-yaml';
 import { ConnectionStore } from '../connections/store';
 import { ConnectionProviderRegistry } from '../connections/registry';
 import { ChatPanel } from './chatPanel';
+import { findLegacyProperties, legacyFormatHint } from '../utils/legacyFormat';
 
 function hasStructuredOutputs(agent: PromptAgent | undefined): boolean {
 	if (!agent) {return false;}
@@ -293,8 +294,24 @@ export class PromptyController implements Disposable {
 				message = String(error);
 			}
 
+			// Load failed: if the frontmatter is v1, say so instead of a schema error.
+			let legacyHint: string | undefined;
+			if (!agent) {
+				try {
+					const findings = findLegacyProperties(readFrontmatter(filePath));
+					if (findings.length > 0) {legacyHint = legacyFormatHint(findings);}
+				} catch {
+					// Unparseable frontmatter: keep the original error.
+				}
+			}
+			if (legacyHint) {
+				message += `\n  ${legacyHint.replace(/\n/g, '\n  ')}`;
+			}
+
 			this.outputChannel.appendLine(`\n✗ ${message}`);
-			window.showErrorMessage(`Prompty: ${error instanceof Error ? error.message : message}`);
+			window.showErrorMessage(legacyHint
+				? `Prompty: ${fileName} uses legacy Prompty frontmatter. See the Prompty · Run output for what to change.`
+				: `Prompty: ${error instanceof Error ? error.message : message}`);
 		}
 	}
 
