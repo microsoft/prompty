@@ -156,7 +156,7 @@ jobs:
       - name: Unit tests
         run: npm run test:unit
 
-      # MSRC 150092 regression guard on the shipped artifact, not just the source tree.
+      # Check the shipped artifact, not just the source tree.
       - name: Verify VSIX contents
         run: |
           set -euo pipefail

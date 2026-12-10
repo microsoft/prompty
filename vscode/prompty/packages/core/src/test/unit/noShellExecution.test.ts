@@ -2,9 +2,8 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
 
-// Regression guard for MSRC 150092: v1 of the extension built a shell command from
-// the .prompty file name and ran it with terminal.sendText. The extension must run
-// prompts in-process through the @prompty runtime and never spawn shells or processes.
+// The extension runs prompts in-process through the @prompty runtime and must never
+// open terminals or spawn shells or processes.
 
 const PACKAGES_DIR = path.resolve(__dirname, "../../../..");
 const SOURCE_DIRS = [path.join(PACKAGES_DIR, "core", "src"), path.join(PACKAGES_DIR, "server", "src")];
@@ -40,7 +39,7 @@ function listSourceFiles(dir: string): string[] {
 	return files;
 }
 
-suite("No shell execution (MSRC 150092)", () => {
+suite("No shell execution", () => {
 	test("first-party source never creates terminals, tasks, or child processes", () => {
 		const violations: string[] = [];
 		for (const dir of SOURCE_DIRS) {

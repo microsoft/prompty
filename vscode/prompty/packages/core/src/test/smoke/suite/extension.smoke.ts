@@ -235,13 +235,12 @@ suite("Prompty extension smoke (installed VSIX)", () => {
 		assert.strictEqual(result, STREAM_CHUNKS.join(""));
 	});
 
-	test("runs a prompt whose file name contains shell metacharacters without a shell (MSRC 150092)", async () => {
-		// v1 ran `prompty --source <file>` in a terminal; this name would have executed `touch` there.
+	test("runs a prompt whose file name contains special characters", async () => {
 		const name = "smoke; touch $PROMPTY_SMOKE_SENTINEL; $(touch $PROMPTY_SMOKE_SENTINEL) `touch $PROMPTY_SMOKE_SENTINEL`.prompty";
-		const uri = writeFixture(name, chatPrompty("gpt-smoke-injection", endpoint, false));
+		const uri = writeFixture(name, chatPrompty("gpt-smoke-special-chars", endpoint, false));
 		const { result } = await runPrompt(uri);
-		assert.strictEqual(result, "SMOKE-REPLY:gpt-smoke-injection");
-		assert.ok(!fs.existsSync(SENTINEL), "a shell command embedded in the file name was executed");
+		assert.strictEqual(result, "SMOKE-REPLY:gpt-smoke-special-chars");
+		assert.ok(!fs.existsSync(SENTINEL), "the file name was not treated literally");
 	});
 
 	test("runs the active prompt when the command has no URI (Command Palette)", async () => {

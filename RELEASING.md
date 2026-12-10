@@ -360,12 +360,12 @@ Any other `vscode/*` tag (for example `vscode/2.2.0-rc.1`) fails the run.
 - The run summary records the version, channel, VSIX name, SHA-256, and commit.
 - Before upload, the workflow checks that the VSIX contains the core, server, and trace
   bundles. It also checks that the VSIX contains no terminal command execution
-  (`createTerminal(`, `.sendText(`, `prompty --source`; MSRC 150092 regression) and
+  (`createTerminal(`, `.sendText(`, `prompty --source`) and
   that the manifest's pre-release flag matches the requested channel.
 - An extension-host smoke test (`npm run test:smoke`, under `xvfb-run`) installs that
   exact VSIX into a clean VS Code. It checks activation, language-server diagnostics and
   completions, preview, and a streaming and non-streaming run against a local fake
-  OpenAI endpoint, including a file name full of shell metacharacters. No terminal may
+  OpenAI endpoint, including a file name with special characters. No terminal may
   open. It uses no secrets or live endpoints.
 
 ### GitHub Release (consumed by ADO)
