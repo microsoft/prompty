@@ -29,6 +29,7 @@ import * as fs from "fs/promises";
 import { Logger } from './utils/logger';
 import { DocumentMetadataStore, DocumentMetadata } from './utils/document-metadata';
 import { VirtualDocument } from './utils/virtual-document';
+import { findLegacyProperties } from './utils/legacy-format';
 import * as path from 'path';
 
 
@@ -62,6 +63,12 @@ interface ConnectionEntry {
 }
 let availableConnections: ConnectionEntry[] = [];
 const KNOWN_PROVIDERS = new Set(["openai", "anthropic", "foundry", "azure"]);
+
+// Extension settings relevant to the server — initialized from initializationOptions
+// and updated via the prompty/settingsChanged notification.
+const settings = {
+	showV1DeprecationWarnings: true,
+};
 
 // logger
 const logger = new Logger(connection.console);
@@ -147,6 +154,10 @@ async function validateTextDocument(textDocument: TextDocument) {
 		if (availableConnections.length > 0 || KNOWN_PROVIDERS.size > 0) {
 			const connectionDiags = validateConnections(textDocument, metadata);
 			allDiagnostics.push(...connectionDiags);
+		}
+
+		if (settings.showV1DeprecationWarnings) {
+			allDiagnostics.push(...validateLegacyFormat(textDocument, metadata));
 		}
 
 		connection.sendDiagnostics({ uri: textDocument.uri, diagnostics: allDiagnostics });
@@ -263,6 +274,41 @@ function validateConnections(
 	return diagnostics;
 }
 
+/**
+ * Warns on Prompty v1 frontmatter, which the v2 runtime does not load.
+ * Gated by the `prompty.showV1DeprecationWarnings` setting.
+ */
+function validateLegacyFormat(document: TextDocument, metadata: DocumentMetadata): Diagnostic[] {
+	const findings = findLegacyProperties(metadata.frontMatterContent);
+	if (findings.length === 0) {return [];}
+	const start = (metadata.frontMatterStart ?? 0) + 1;
+	const end = metadata.frontMatterEnd ?? start;
+	const lines = document.getText().split(/\r?\n/);
+
+	return findings.map(({ path: keyPath, replacement }) => {
+		// Walk the dotted path in order so `inputs.x.type` lands on x's `type:` line.
+		let line = start;
+		let found = -1;
+		for (const segment of keyPath.split('.')) {
+			const keyPattern = new RegExp(`^\\s*(- )?${segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:`);
+			found = -1;
+			for (let l = line; l < end; l++) {
+				if (keyPattern.test(lines[l] ?? '')) {found = l; line = l + 1; break;}
+			}
+			if (found < 0) {break;}
+		}
+		const target = found >= 0 ? found : start - 1;
+		const text = lines[target] ?? '';
+		const indent = text.length - text.trimStart().length;
+		return {
+			severity: DiagnosticSeverity.Warning,
+			range: { start: { line: target, character: indent }, end: { line: target, character: text.length } },
+			message: `Legacy Prompty property '${keyPath}' is not supported by Prompty 2. Use ${replacement}.`,
+			source: 'prompty',
+		};
+	});
+}
+
 connection.onInitialize((params: InitializeParams) => {
 	documents.onDidOpen((e) => {
 		documentMetadata.set(e.document);
@@ -312,7 +358,10 @@ connection.onInitialize((params: InitializeParams) => {
 		}
 	});
 
-	const { basePath, yamlSchemaPath } = params.initializationOptions;
+	const { basePath, yamlSchemaPath, showV1DeprecationWarnings } = params.initializationOptions;
+	if (typeof showV1DeprecationWarnings === 'boolean') {
+		settings.showV1DeprecationWarnings = showV1DeprecationWarnings;
+	}
 
 	if (!basePath || !yamlSchemaPath) {
 		throw new Error("Initialization options 'basePath' and 'yamlSchemaPath' are required.");
@@ -365,6 +414,16 @@ connection.onInitialize((params: InitializeParams) => {
 		},
 	};
 	return result;
+});
+
+// Receive setting changes from the extension client
+connection.onNotification("prompty/settingsChanged", (params: { showV1DeprecationWarnings?: boolean }) => {
+	if (typeof params.showV1DeprecationWarnings === 'boolean') {
+		settings.showV1DeprecationWarnings = params.showV1DeprecationWarnings;
+	}
+	for (const doc of documents.all()) {
+		validateTextDocument(doc);
+	}
 });
 
 // Receive model data from the extension client
