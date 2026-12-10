@@ -2,12 +2,16 @@ name: prompty VSCode Extension build
 
 # Release contract (see RELEASING.md, "VS Code extension"):
 #   - Release runs (tag push or workflow_dispatch) upload exactly one artifact named
-#     `prompty-vsix` that contains a single `*.vsix` file. The internal ADO pipeline
-#     downloads it with `gh run download <runId> -R microsoft/prompty -n prompty-vsix`,
-#     ESRP-signs it, and publishes it.
+#     `prompty-vsix` that contains a single `*.vsix` file (`gh run download <runId>
+#     -R microsoft/prompty -n prompty-vsix` still works).
 #   - Channel: tag `vscode/X.Y.Z` = stable, tag `vscode/X.Y.Z-pre` = pre-release,
 #     workflow_dispatch input `pre_release`. Pre-release VSIX file names contain
 #     `-prerelease-`; stable ones contain `-release-`.
+#   - Tag `vscode/X.Y.Z-signtest.N` packages exactly like stable `vscode/X.Y.Z` and is
+#     only for test-signing in ADO; it must never be published to the Marketplace.
+#   - Tag pushes also create a GitHub Release for the tag with that single `*.vsix`
+#     attached (ADO `DownloadGitHubRelease@0`, itemPattern `*.vsix`). `-pre` and
+#     `-signtest.N` tags create GitHub prereleases. Only the `release` job can write.
 #   - Pull request runs only validate; their artifact is `prompty-vsix-pr` so it can
 #     never be picked up as a release source.
 run-name: >-
@@ -47,6 +51,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+      release_kind: ${{ steps.resolve.outputs.release_kind }}
+      vsix_name: ${{ steps.resolve.outputs.vsix_name }}
     defaults:
       run:
         working-directory: ./vscode/prompty
@@ -60,6 +69,7 @@ jobs:
           node-version: "24"
 
       - name: Resolve version and channel
+        id: resolve
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_PRE_RELEASE: ${{ inputs.pre_release }}
@@ -68,18 +78,30 @@ jobs:
           set -euo pipefail
           PKG_VERSION=$(node -p "require('./package.json').version")
           PRE_RELEASE=false
+          TAG=""
+          RELEASE_KIND=none
           case "$EVENT_NAME" in
             push)
-              TAG="${GITHUB_REF#refs/tags/vscode/}"
-              if [[ "$TAG" == *-pre ]]; then
+              TAG="${GITHUB_REF#refs/tags/}"
+              TAG_VERSION="${TAG#vscode/}"
+              if [[ "$TAG_VERSION" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-pre$ ]]; then
                 PRE_RELEASE=true
-                VERSION="${TAG%-pre}"
+                VERSION="${BASH_REMATCH[1]}"
+                RELEASE_KIND=pre
+              elif [[ "$TAG_VERSION" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-signtest\.[0-9]+$ ]]; then
+                # Sign test: package exactly like the stable X.Y.Z build.
+                VERSION="${BASH_REMATCH[1]}"
+                RELEASE_KIND=signtest
+              elif [[ "$TAG_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                VERSION="$TAG_VERSION"
+                RELEASE_KIND=stable
               else
-                VERSION="$TAG"
-                if [[ "$VERSION" != "$PKG_VERSION" ]]; then
-                  echo "::error::Stable tag vscode/$VERSION does not match vscode/prompty/package.json version $PKG_VERSION"
-                  exit 1
-                fi
+                echo "::error::Unsupported tag $TAG; use vscode/X.Y.Z, vscode/X.Y.Z-pre, or vscode/X.Y.Z-signtest.N"
+                exit 1
+              fi
+              if [[ "$RELEASE_KIND" != "pre" && "$VERSION" != "$PKG_VERSION" ]]; then
+                echo "::error::Tag $TAG does not match vscode/prompty/package.json version $PKG_VERSION"
+                exit 1
               fi
               ;;
             workflow_dispatch)
@@ -105,7 +127,13 @@ jobs:
             echo "VSIX_NAME=$VSIX_NAME"
             echo "ARTIFACT=$ARTIFACT"
           } >> "$GITHUB_ENV"
-          echo "version=$VERSION channel=$CHANNEL vsix=$VSIX_NAME artifact=$ARTIFACT"
+          {
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+            echo "release_kind=$RELEASE_KIND"
+            echo "vsix_name=$VSIX_NAME"
+          } >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION channel=$CHANNEL vsix=$VSIX_NAME artifact=$ARTIFACT release=$RELEASE_KIND"
 
       - name: Install dependencies
         run: npm ci
@@ -172,3 +200,89 @@ jobs:
           name: ${{ env.ARTIFACT }}
           path: ./vscode/prompty/${{ env.VSIX_NAME }}
           if-no-files-found: error
+
+  # The only job with write access. Runs only for `vscode/*` tag pushes, after every
+  # validation and the smoke test in `build` passed, and never for pull requests.
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/vscode/') && needs.build.outputs.release_kind != 'none'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout CHANGELOG
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: vscode/prompty/CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
+      - name: Download VSIX
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: prompty-vsix
+          path: release-assets
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_KIND: ${{ needs.build.outputs.release_kind }}
+          VSIX_NAME: ${{ needs.build.outputs.vsix_name }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          FILES=(release-assets/*.vsix)
+          if [[ ${#FILES[@]} -ne 1 || "$(basename "${FILES[0]}")" != "$VSIX_NAME" ]]; then
+            echo "::error::Expected exactly one VSIX ($VSIX_NAME) in prompty-vsix, found: ${FILES[*]:-none}"
+            exit 1
+          fi
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Delete it (gh release delete $TAG) before re-running."
+            exit 1
+          fi
+
+          # Release notes: the CHANGELOG section for X.Y.Z, if present.
+          SECTION=$(awk -v v="$VERSION" '
+            $0 ~ "^## " { if (found) exit; if ($2 == v) { found = 1; next } }
+            found { print }
+          ' vscode/prompty/CHANGELOG.md)
+          [[ -n "${SECTION//[[:space:]]/}" ]] || SECTION="See vscode/prompty/CHANGELOG.md."
+
+          ARGS=(--verify-tag --latest=false)
+          case "$RELEASE_KIND" in
+            stable)
+              TITLE="Prompty VS Code extension $VERSION"
+              NOTES="$SECTION"
+              ;;
+            pre)
+              TITLE="Prompty VS Code extension $VERSION (pre-release)"
+              NOTES="$SECTION"
+              ARGS+=(--prerelease)
+              ;;
+            signtest)
+              TITLE="SIGN TEST, not for Marketplace"
+              NOTES=$(printf '%s\n\n%s\n' \
+                "> [!WARNING]" \
+                "> SIGN TEST, not for Marketplace. This VSIX is packaged exactly like the stable $VERSION build and exists only to test-sign it in ADO. Delete this release and its tag afterwards.")
+              ARGS+=(--prerelease)
+              ;;
+            *)
+              echo "::error::Unknown release kind '$RELEASE_KIND'"
+              exit 1
+              ;;
+          esac
+
+          gh release create "$TAG" "${FILES[0]}" -R "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES" "${ARGS[@]}"
+          URL=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url --jq .url)
+          {
+            echo "### GitHub Release"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Tag | \`$TAG\` |"
+            echo "| Kind | \`$RELEASE_KIND\` |"
+            echo "| Asset | \`$VSIX_NAME\` |"
+            echo "| URL | $URL |"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -343,8 +343,11 @@ pre-releases (`2.3.x`).
 |---------|---------|---------|
 | Push tag `vscode/X.Y.Z` | stable | `X.Y.Z`; must equal `vscode/prompty/package.json` `version` or the run fails |
 | Push tag `vscode/X.Y.Z-pre` | pre-release (`vsce --pre-release`) | `X.Y.Z` |
+| Push tag `vscode/X.Y.Z-signtest.N` | stable packaging, **sign test only, never published** | `X.Y.Z`; must equal `package.json` `version` |
 | `workflow_dispatch` | stable unless `pre_release: true` | `version` input, else `package.json` |
 | Pull request touching `vscode/prompty/**` | validation only | `package.json` |
+
+Any other `vscode/*` tag (for example `vscode/2.2.0-rc.1`) fails the run.
 
 ### Artifact contract (consumed by ADO)
 
@@ -365,14 +368,32 @@ pre-releases (`2.3.x`).
   OpenAI endpoint, including a file name full of shell metacharacters. No terminal may
   open. It uses no secrets or live endpoints.
 
-The ADO pipeline takes the GitHub run ID and does:
+### GitHub Release (consumed by ADO)
 
-```bash
-gh run download <runId> -R microsoft/prompty -n prompty-vsix
-# then ESRP-sign the single *.vsix and publish it.
-# Pass --pre-release to `vsce publish` ONLY when the file name contains "-prerelease-"
-# (equivalently, the manifest has Microsoft.VisualStudio.Code.PreRelease=true).
-```
+Tag pushes also create a GitHub Release for the tag, with that same single
+`prompty-<version>-<channel>-<yyyymmdd.hhmmss>.vsix` attached as the only asset.
+The separate `release` job does this after `build` (lint, packaging, unit tests,
+VSIX checks, and the smoke test) passes. It's the only job with `contents: write`;
+the rest of the workflow is `contents: read`. Pull request and `workflow_dispatch`
+runs never create releases.
+
+| Tag | GitHub Release | Title | Notes |
+|-----|----------------|-------|-------|
+| `vscode/X.Y.Z` | release (not marked "latest") | `Prompty VS Code extension X.Y.Z` | `## X.Y.Z` section of `vscode/prompty/CHANGELOG.md` |
+| `vscode/X.Y.Z-pre` | prerelease | `Prompty VS Code extension X.Y.Z (pre-release)` | same |
+| `vscode/X.Y.Z-signtest.N` | prerelease | `SIGN TEST, not for Marketplace` | warning only |
+
+If a release for the tag already exists, the job fails instead of adding a second
+VSIX. Delete the release (`gh release delete <tag> -R microsoft/prompty`) before
+re-running.
+
+The ADO pipeline downloads the asset with `DownloadGitHubRelease@0` over a GitHub
+service connection (release tag `vscode/...`, itemPattern `*.vsix`). It then
+ESRP-signs the single `*.vsix` and publishes it. It passes `--pre-release` to
+`vsce publish` ONLY when the file name contains `-prerelease-` (equivalently, the
+manifest has `Microsoft.VisualStudio.Code.PreRelease=true`). The `prompty-vsix`
+Actions artifact is unchanged, and `gh run download <runId> -R microsoft/prompty -n
+prompty-vsix` still works as a fallback.
 
 ### Cutting a stable release
 
@@ -382,12 +403,29 @@ gh run download <runId> -R microsoft/prompty -n prompty-vsix
 # 2. Tag the merge commit and push.
 git tag -s vscode/2.2.0 -m "vscode/2.2.0"
 git push origin vscode/2.2.0
-# 3. Wait for "prompty VSCode Extension build" to pass, note its run ID, and queue
-#    PromptyExtensionPublish with that run ID.
+# 3. Wait for "prompty VSCode Extension build" to pass and create the GitHub Release
+#    vscode/2.2.0, then queue PromptyExtensionPublish for that release tag.
 ```
 
 For a pre-release, push `vscode/X.Y.Z-pre` (odd minor), or run the workflow manually
-with `pre_release: true` and an unused `version`.
+with `pre_release: true` and an unused `version`. A manual run only produces the
+`prompty-vsix` artifact, not a GitHub Release.
+
+### Sign test
+
+To check ESRP signing without publishing, tag the commit to test with
+`vscode/X.Y.Z-signtest.N`, where `X.Y.Z` is the `package.json` version. The VSIX is
+built exactly like the stable `X.Y.Z` build (no suffix in `package.json` or the
+manifest), and the GitHub prerelease is titled "SIGN TEST, not for Marketplace". Sign
+it in ADO with test codesigning, never publish it, then clean up:
+
+```bash
+git tag vscode/2.2.0-signtest.1 <commit>
+git push origin vscode/2.2.0-signtest.1
+# ... run PromptyExtensionPublish with codesign=test against that release ...
+gh release delete vscode/2.2.0-signtest.1 -R microsoft/prompty --cleanup-tag --yes
+git tag -d vscode/2.2.0-signtest.1
+```
 
 ### Local build
 
