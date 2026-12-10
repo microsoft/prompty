@@ -11,6 +11,9 @@ First stable release of the Prompty 2 extension.
   removes the v1 behavior that built a `prompty --source <file>` shell command from the
   file name (MSRC 150092). A unit test guards the source tree, and the release build
   checks the shipped VSIX.
+- Updated dependencies with known vulnerabilities, including `@azure/msal-node` 7.2
+  (via `@azure/identity` 4.14), `fast-xml-parser`, `fast-uri`, `glob`, `minimatch`,
+  `cross-spawn`, `vite`, `terser`, `qs`, `serialize-javascript`, and `zod`.
 
 ### Changed
 
