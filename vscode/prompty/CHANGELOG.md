@@ -32,6 +32,11 @@ First stable release of the Prompty 2 extension.
   server pointed at `Prompty.yaml`, which was renamed to `Agent.yaml`, so validation
   silently did nothing.
 - `test-sample.prompty` uses the Prompty 2 shape.
+- Running from the Command Palette or a keybinding runs the active `.prompty` file
+  instead of failing with a TypeError. `View Trace` and `Refresh Models`, which need a
+  tree item, no longer show in the Command Palette.
+- A run with no connection and no API key now says to add a connection or set the key
+  in a `.env` file, instead of only showing the SDK's "Missing credentials" error.
 - Updated to `vscode-languageclient` / `vscode-languageserver` 10.
 - Smaller VSIX that ships only the bundled extension, language server, and trace viewer.
 

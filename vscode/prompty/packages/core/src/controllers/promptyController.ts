@@ -314,10 +314,22 @@ export class PromptyController implements Disposable {
 				message += `\n  ${legacyHint.replace(/\n/g, '\n  ')}`;
 			}
 
+			// No sidebar connection and no key in the environment: point at the Connections view.
+			let credentialHint = false;
+			if (!legacyHint && /missing credentials|api[_ ]?key/i.test(message)) {
+				credentialHint = (await this.connectionStore.getProfiles()).length === 0;
+				if (credentialHint) {
+					message += '\n  Hint: No Prompty connections are configured. Add one with "Prompty: Add Connection",'
+						+ ' or set the provider\'s API key in a .env file next to the prompt.';
+				}
+			}
+
 			this.outputChannel.appendLine(`\n✗ ${message}`);
 			window.showErrorMessage(legacyHint
 				? `Prompty: ${fileName} uses legacy Prompty frontmatter. See the Prompty · Run output for what to change.`
-				: `Prompty: ${error instanceof Error ? error.message : message}`);
+				: credentialHint
+					? 'Prompty: no connection or API key found. Add a connection in the Prompty view or set the API key in a .env file.'
+					: `Prompty: ${error instanceof Error ? error.message : message}`);
 		}
 	}
 
