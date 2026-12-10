@@ -160,6 +160,13 @@ jobs:
             echo "| Commit | \`$GITHUB_SHA\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Installs the packaged VSIX into a clean VS Code and exercises activation, the language
+      # server, run (against a local fake OpenAI endpoint), and preview. No secrets or live endpoints.
+      - name: Extension-host smoke test
+        run: xvfb-run -a npm run test:smoke
+        env:
+          PROMPTY_VSIX: ${{ env.VSIX_NAME }}
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.ARTIFACT }}

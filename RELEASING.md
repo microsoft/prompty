@@ -359,6 +359,11 @@ pre-releases (`2.3.x`).
   bundles. It also checks that the VSIX contains no terminal command execution
   (`createTerminal(`, `.sendText(`, `prompty --source`; MSRC 150092 regression) and
   that the manifest's pre-release flag matches the requested channel.
+- An extension-host smoke test (`npm run test:smoke`, under `xvfb-run`) installs that
+  exact VSIX into a clean VS Code. It checks activation, language-server diagnostics and
+  completions, preview, and a streaming and non-streaming run against a local fake
+  OpenAI endpoint, including a file name full of shell metacharacters. No terminal may
+  open. It uses no secrets or live endpoints.
 
 The ADO pipeline takes the GitHub run ID and does:
 
@@ -392,6 +397,7 @@ npm ci                      # postinstall runs `npm ci` in packages/core, trace,
 npm run lint && npm run test:unit
 npm run generate-grammar
 npx vsce package --no-dependencies --allow-missing-repository   # runs vscode:prepublish
+npm run test:smoke          # installs the single *.vsix (or $PROMPTY_VSIX) into a clean VS Code
 ```
 
 ## Troubleshooting
