@@ -449,6 +449,17 @@ export class PromptyController implements Disposable {
 
 	private loadEnvFile(promptyFilePath: string) {
 		const workspaceFolders = workspace.workspaceFolders;
+		const configured = workspace.getConfiguration('prompty').get<string>('envFilePath')?.trim();
+		if (configured) {
+			const base = workspaceFolders?.[0]?.uri.fsPath ?? path.dirname(promptyFilePath);
+			const envPath = path.resolve(base, configured);
+			if (fs.existsSync(envPath)) {
+				this.parseEnvFile(envPath);
+			} else {
+				this.outputChannel.appendLine(`⚠ prompty.envFilePath not found: ${envPath}`);
+			}
+			return;
+		}
 		if (!workspaceFolders) {
 			return;
 		}
