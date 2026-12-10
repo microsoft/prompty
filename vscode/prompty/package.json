@@ -224,6 +224,24 @@
       "onLanguage:prompty"
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "prompty.previewPrompt",
+          "when": "resourceExtname == .prompty"
+        },
+        {
+          "command": "prompty.runPrompt",
+          "when": "resourceExtname == .prompty"
+        },
+        {
+          "command": "prompty.viewTrace",
+          "when": "false"
+        },
+        {
+          "command": "prompty.refreshModels",
+          "when": "false"
+        }
+      ],
       "explorer/context": [
         {
           "command": "prompty.newPrompt",

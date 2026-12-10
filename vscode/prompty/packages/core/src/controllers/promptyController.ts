@@ -97,7 +97,13 @@ export class PromptyController implements Disposable {
 		private connectionRegistry?: ConnectionProviderRegistry
 	) {}
 
-	public async run(uri: Uri) {
+	public async run(uri?: Uri) {
+		// Keybindings and some palette paths invoke the command without a URI.
+		uri ??= window.activeTextEditor?.document.uri;
+		if (!uri || !uri.fsPath.endsWith('.prompty')) {
+			window.showErrorMessage('Prompty: open a .prompty file to run it.');
+			return;
+		}
 		const filePath = uri.fsPath;
 		const fileName = path.basename(filePath);
 

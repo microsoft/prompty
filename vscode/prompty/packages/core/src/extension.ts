@@ -120,15 +120,15 @@ export function activate(context: ExtensionContext): PromptyExtensionAPI {
 		...connectionCommandDisposables,
 		// Existing
 		promptyController,
-		commands.registerCommand("prompty.runPrompt", (uri: Uri) => promptyController.run(uri)),
+		commands.registerCommand("prompty.runPrompt", (uri?: Uri) => promptyController.run(uri)),
 		commands.registerCommand("prompty.previewPrompt", () => {
 			const editor = window.activeTextEditor;
 			if (editor && editor.document.uri.fsPath.endsWith('.prompty')) {
 				PreviewPanel.toggle(context, editor);
 			}
 		}),
-		commands.registerCommand("prompty.viewTrace", async (traceItem: TraceItem) => {
-			if (!traceItem.trace.uri) {
+		commands.registerCommand("prompty.viewTrace", async (traceItem?: TraceItem) => {
+			if (!traceItem?.trace.uri) {
 				return;
 			}
 			commands.executeCommand("vscode.open", traceItem.trace.uri);

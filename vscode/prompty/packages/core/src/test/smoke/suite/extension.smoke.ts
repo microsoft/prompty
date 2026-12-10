@@ -244,6 +244,15 @@ suite("Prompty extension smoke (installed VSIX)", () => {
 		assert.ok(!fs.existsSync(SENTINEL), "a shell command embedded in the file name was executed");
 	});
 
+	test("runs the active prompt when the command has no URI (Command Palette)", async () => {
+		const uri = writeFixture("smoke-palette.prompty", chatPrompty("gpt-smoke-palette", endpoint, false));
+		await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
+		const before = listTraces();
+		await vscode.commands.executeCommand("prompty.runPrompt");
+		const created = [...listTraces()].filter((f) => !before.has(f));
+		assert.strictEqual(created.length, 1, "running from the palette should run the active .prompty file");
+	});
+
 	test("opens the preview panel", async () => {
 		const uri = writeFixture("smoke-preview.prompty", chatPrompty("gpt-smoke-preview", endpoint, false));
 		await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
