@@ -48,17 +48,18 @@
         },
         "prompty.currentModelConfiguration": {
           "type": "string",
-          "description": "Current configuration",
+          "description": "Unused. Kept so existing settings don't show as unknown.",
+          "deprecationMessage": "Prompty 2 doesn't use this setting. Configure models in the .prompty file and connections in the Prompty view.",
           "default": "default"
         },
         "prompty.showV1DeprecationWarnings": {
           "type": "boolean",
-          "description": "Show deprecation warnings for v1 prompty format properties.",
+          "description": "Warn about legacy Prompty v1 and 2.0 beta frontmatter properties that Prompty 2 doesn't load.",
           "default": true
         },
         "prompty.envFilePath": {
           "type": "string",
-          "description": "Path to .env file for prompt execution. If not set, searches the workspace hierarchy.",
+          "description": "Path to the .env file loaded when running a prompt, relative to the workspace folder. If not set, searches upward from the .prompty file.",
           "default": ""
         }
       }

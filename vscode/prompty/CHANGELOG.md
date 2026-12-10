@@ -17,7 +17,21 @@ First stable release of the Prompty 2 extension.
 - Uses the GA Prompty TypeScript runtime: `@prompty/core`, `@prompty/openai`,
   `@prompty/foundry`, and `@prompty/anthropic` 2.1.0.
 - Supports Prompty 2 `.prompty` files (`model`, `inputs`, `outputs`, `tools`,
-  `template`). The runtime still loads legacy v1 files with deprecation warnings.
+  `template`). The 2.1.0 runtime doesn't load v1 or 2.0 beta frontmatter
+  (`model.configuration`, `model.parameters`, `inputSchema`, `inputs.properties`, and
+  similar). The editor now flags each legacy property with the Prompty 2 replacement,
+  and a failed run explains what to change. Turn the warnings off with
+  `prompty.showV1DeprecationWarnings`.
+- `prompty.envFilePath` is now honored when running a prompt. Before, it was declared
+  but ignored.
+- `prompty.currentModelConfiguration` is marked deprecated. Neither v1 nor v2 used it.
+
+### Fixed
+
+- Schema validation, hover, and completions for frontmatter work again. The language
+  server pointed at `Prompty.yaml`, which was renamed to `Agent.yaml`, so validation
+  silently did nothing.
+- `test-sample.prompty` uses the Prompty 2 shape.
 - Updated to `vscode-languageclient` / `vscode-languageserver` 10.
 - Smaller VSIX that ships only the bundled extension, language server, and trace viewer.
 
