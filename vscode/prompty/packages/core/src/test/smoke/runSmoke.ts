@@ -50,6 +50,7 @@ async function main(): Promise<void> {
 
 	console.log(`[smoke] VSIX: ${vsix}`);
 	console.log(`[smoke] Profile: ${tmp}`);
+	fs.copyFileSync(path.join(EXTENSION_ROOT, "test-sample.prompty"), path.join(workspaceDir, "test-sample.prompty"));
 
 	const vscodeExecutablePath = await downloadAndUnzipVSCode({ version, cachePath });
 	const profileArgs = [`--extensions-dir=${extensionsDir}`, `--user-data-dir=${userDataDir}`];

@@ -134,6 +134,55 @@ suite("Prompty extension smoke (installed VSIX)", () => {
 		assert.strictEqual(diagnostic.range.start.line, 4);
 	});
 
+	test("language server validates frontmatter against the Prompty schema", async () => {
+		const sample = vscode.Uri.file(path.join(WORKSPACE, "test-sample.prompty"));
+		await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(sample));
+		const valid = writeFixture("smoke-schema-valid.prompty", chatPrompty("gpt-smoke-schema", endpoint, false));
+		await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(valid));
+		const invalid = writeFixture(
+			"smoke-schema-invalid.prompty",
+			["---", "name: smoke-schema", "model:", "  id: gpt-smoke", "  options:", "    temperature: hot", "---", "system:", "Hi.", ""].join("\n"),
+		);
+		await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(invalid));
+		const diagnostic = await waitFor("a schema diagnostic on temperature", () =>
+			vscode.languages.getDiagnostics(invalid).find((d) => String(d.source).includes("yaml-schema") && d.range.start.line === 5),
+		);
+		assert.ok(diagnostic, "schema validation should flag a non-numeric temperature");
+		// Documents validate in open order, so the earlier files have settled by now.
+		const validSchemaDiags = [sample, valid].flatMap((u) =>
+			vscode.languages.getDiagnostics(u)
+				.filter((d) => String(d.source).includes("yaml-schema") || d.message.startsWith("Legacy Prompty property"))
+				.map((d) => `${path.basename(u.fsPath)}:${d.range.start.line}: ${d.message}`),
+		);
+		assert.deepStrictEqual(validSchemaDiags, [], "valid v2 files should have no schema or legacy diagnostics");
+	});
+
+	test("language server warns about Prompty v1 frontmatter", async () => {
+		const uri = writeFixture(
+			"smoke-v1.prompty",
+			[
+				"---",
+				"name: smoke-v1",
+				"model:",
+				"  api: chat",
+				"  configuration:",
+				"    type: azure_openai",
+				"  parameters:",
+				"    max_tokens: 10",
+				"---",
+				"system:",
+				"Hi.",
+				"",
+			].join("\n"),
+		);
+		await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
+		const diagnostic = await waitFor("a v1 'model.configuration' warning", () =>
+			vscode.languages.getDiagnostics(uri).find((d) => d.message.includes("Legacy Prompty property 'model.configuration'")),
+		);
+		assert.strictEqual(diagnostic.range.start.line, 4);
+		assert.strictEqual(diagnostic.severity, vscode.DiagnosticSeverity.Warning);
+	});
+
 	test("language server returns completions", async () => {
 		const uri = writeFixture(
 			"smoke-completion.prompty",
