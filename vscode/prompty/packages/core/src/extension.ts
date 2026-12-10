@@ -120,15 +120,15 @@ export function activate(context: ExtensionContext): PromptyExtensionAPI {
 		...connectionCommandDisposables,
 		// Existing
 		promptyController,
-		commands.registerCommand("prompty.runPrompt", (uri: Uri) => promptyController.run(uri)),
+		commands.registerCommand("prompty.runPrompt", (uri?: Uri) => promptyController.run(uri)),
 		commands.registerCommand("prompty.previewPrompt", () => {
 			const editor = window.activeTextEditor;
 			if (editor && editor.document.uri.fsPath.endsWith('.prompty')) {
 				PreviewPanel.toggle(context, editor);
 			}
 		}),
-		commands.registerCommand("prompty.viewTrace", async (traceItem: TraceItem) => {
-			if (!traceItem.trace.uri) {
+		commands.registerCommand("prompty.viewTrace", async (traceItem?: TraceItem) => {
+			if (!traceItem?.trace.uri) {
 				return;
 			}
 			commands.executeCommand("vscode.open", traceItem.trace.uri);
@@ -203,7 +203,8 @@ function startLanguageServer(
 		documentSelector: [{ scheme: "file", language: "prompty", pattern: "**/*.prompty" }],
 		initializationOptions: {
 			basePath: context.asAbsolutePath("schemas"),
-			yamlSchemaPath: "Prompty.yaml",
+			yamlSchemaPath: "Agent.yaml",
+			showV1DeprecationWarnings: workspace.getConfiguration("prompty").get<boolean>("showV1DeprecationWarnings", true),
 		},
 		// Don't auto-show the output channel — diagnostics appear inline in the editor
 		revealOutputChannelOn: RevealOutputChannelOn.Never,
@@ -220,6 +221,14 @@ function startLanguageServer(
 			sendModelsToServer(connectionStore, connectionRegistry);
 			sendConnectionsToServer(connectionStore);
 		});
+
+		context.subscriptions.push(workspace.onDidChangeConfiguration((e) => {
+			if (client && e.affectsConfiguration("prompty.showV1DeprecationWarnings")) {
+				client.sendNotification("prompty/settingsChanged", {
+					showV1DeprecationWarnings: workspace.getConfiguration("prompty").get<boolean>("showV1DeprecationWarnings", true),
+				});
+			}
+		}));
 	});
 }
 

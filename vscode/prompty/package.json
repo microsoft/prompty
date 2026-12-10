@@ -4,7 +4,7 @@
   "description": "Prompty Extension",
   "publisher": "ms-toolsai",
   "icon": "icons/prompty128x128.png",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "engines": {
     "vscode": "^1.98.0"
   },
@@ -12,7 +12,6 @@
     "type": "git",
     "url": "https://github.com/microsoft/prompty.git"
   },
-  "preview": true,
   "categories": [
     "Azure",
     "Data Science",
@@ -49,17 +48,18 @@
         },
         "prompty.currentModelConfiguration": {
           "type": "string",
-          "description": "Current configuration",
+          "description": "Unused. Kept so existing settings don't show as unknown.",
+          "deprecationMessage": "Prompty 2 doesn't use this setting. Configure models in the .prompty file and connections in the Prompty view.",
           "default": "default"
         },
         "prompty.showV1DeprecationWarnings": {
           "type": "boolean",
-          "description": "Show deprecation warnings for v1 prompty format properties.",
+          "description": "Warn about legacy Prompty v1 and 2.0 beta frontmatter properties that Prompty 2 doesn't load.",
           "default": true
         },
         "prompty.envFilePath": {
           "type": "string",
-          "description": "Path to .env file for prompt execution. If not set, searches the workspace hierarchy.",
+          "description": "Path to the .env file loaded when running a prompt, relative to the workspace folder. If not set, searches upward from the .prompty file.",
           "default": ""
         }
       }
@@ -224,6 +224,24 @@
       "onLanguage:prompty"
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "prompty.previewPrompt",
+          "when": "resourceExtname == .prompty"
+        },
+        {
+          "command": "prompty.runPrompt",
+          "when": "resourceExtname == .prompty"
+        },
+        {
+          "command": "prompty.viewTrace",
+          "when": "false"
+        },
+        {
+          "command": "prompty.refreshModels",
+          "when": "false"
+        }
+      ],
       "explorer/context": [
         {
           "command": "prompty.newPrompt",
@@ -339,11 +357,10 @@
     ]
   },
   "scripts": {
-    "install:core": "cd packages/core && npm install && cd ../..",
-    "install:trace": "cd packages/trace && npm install && cd ../..",
-    "install:server": "cd packages/server && npm install && cd ../..",
+    "install:core": "cd packages/core && npm ci --no-audit --no-fund && cd ../..",
+    "install:trace": "cd packages/trace && npm ci --no-audit --no-fund && cd ../..",
+    "install:server": "cd packages/server && npm ci --no-audit --no-fund && cd ../..",
     "install:all": "npm run install:core && npm run install:trace && npm run install:server",
-    "install": "npm run install:all",
     "build:trace": "cd packages/trace && npm run build && cd ../..",
     "build:server": "cd packages/server && npm run bundle && cd ../..",
     "build:all": "npm run build:trace && npm run build:server",
@@ -352,13 +369,14 @@
     "bundle:core": "esbuild packages/core/out/extension.js --bundle --outfile=packages/core/out/extension.bundle.js --external:vscode --format=cjs --platform=node --minify-syntax --minify-whitespace --keep-names --sourcemap",
     "compile": "tsc -b",
     "test:unit": "npm run compile && mocha --ui tdd \"packages/core/out/test/unit/**/*.test.js\"",
+    "test:smoke": "npm run compile && node packages/core/out/test/smoke/runSmoke.js",
     "watch": "tsc -b -w",
     "lint": "eslint",
-    "postinstall": "cd packages/core && npm install && cd ../server && npm install && cd ../..",
+    "postinstall": "npm run install:all",
     "generate-grammar": "js-yaml ./syntaxes/prompty.tmLanguage.yaml > ./syntaxes/prompty.tmLanguage.json",
-    "package": "vsce package --no-dependencies --allow-missing-repository --allow-package-secrets sendgrid",
+    "package": "vsce package --no-dependencies --allow-missing-repository",
     "publish": "vsce publish",
-    "package-pre": "vsce package --no-dependencies --allow-missing-repository --pre-release --allow-package-secrets sendgrid",
+    "package-pre": "vsce package --no-dependencies --allow-missing-repository --pre-release",
     "publish-pre": "vsce publish --pre-release"
   },
   "devDependencies": {
@@ -376,11 +394,13 @@
   },
   "overrides": {
     "mocha": {
-      "serialize-javascript": "7.0.5"
+      "serialize-javascript": "7.1.3"
     },
     "minimatch@3": {
       "brace-expansion": "1.1.18"
-    }
+    },
+    "glob@13": "^14.0.6",
+    "minimatch@10": "^11.0.5"
   },
   "dependencies": {
     "marked": "^18.0.11"
