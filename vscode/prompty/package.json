@@ -350,6 +350,7 @@
     "bundle:core": "esbuild packages/core/out/extension.js --bundle --outfile=packages/core/out/extension.bundle.js --external:vscode --format=cjs --platform=node --minify-syntax --minify-whitespace --keep-names --sourcemap",
     "compile": "tsc -b",
     "test:unit": "npm run compile && mocha --ui tdd \"packages/core/out/test/unit/**/*.test.js\"",
+    "test:smoke": "npm run compile && node packages/core/out/test/smoke/runSmoke.js",
     "watch": "tsc -b -w",
     "lint": "eslint",
     "postinstall": "npm run install:all",

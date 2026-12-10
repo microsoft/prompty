@@ -16,3 +16,4 @@ test-sample.prompty
 eslint.config.mjs
 syntaxes/*.yaml
 RELEASING.md
+.vscode-test/**
