@@ -18,6 +18,6 @@
     "@typespec/compiler": "^1.16.0",
     "@typespec/http": "^1.15.0",
     "@typespec/json-schema": "^1.15.0",
-    "@typra/emitter": "file:vendor/typra-emitter-2.1.8-nested-wire-paths.tgz"
+    "@typra/emitter": "2.1.9"
   }
 }
