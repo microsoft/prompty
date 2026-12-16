@@ -10,31 +10,22 @@ on:
 
 jobs:
   swift-tests:
-    name: test Swift on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    # The Swift packages declare Apple platforms only (macOS, iOS), so CI runs
+    # on macOS alone. Add a pinned Linux runner back if server-side Swift is ever
+    # supported.
+    name: test Swift on macOS
+    runs-on: macos-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # Linux has no Xcode, so install a pinned standalone Swift toolchain.
-      - name: Install Swift toolchain (Linux)
-        if: runner.os == 'Linux'
-        uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0
-        with:
-          swift-version: '6.0'
 
       # macOS ships Xcode whose bundled Swift compiler is matched to its SDK.
       # A standalone toolchain from setup-swift pins the compiler but still uses
       # the runner's newer Xcode SDK, which fails with "this SDK is not supported
       # by the compiler". Select Xcode explicitly and use its bundled Swift so the
       # compiler and SDK stay in lockstep. See issue #474 (toolchain pinning).
-      - name: Select Xcode (macOS)
-        if: runner.os == 'macOS'
+      - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
           xcode-version: latest-stable
