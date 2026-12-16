@@ -827,6 +827,40 @@ public static class Pipeline
     // LLM Retry Helper (§9.10)
     // -----------------------------------------------------------------------
 
+    private static readonly HashSet<int> RetryableHttpStatuses = [408, 409, 429];
+
+    /// <summary>
+    /// Return the provider HTTP status carried by <paramref name="ex"/> or its inner exceptions
+    /// (<see cref="System.Net.Http.HttpRequestException.StatusCode"/> or an integer <c>Status</c>
+    /// property such as <c>System.ClientModel.ClientResultException.Status</c>).
+    /// </summary>
+    internal static int? HttpStatusOf(Exception ex)
+    {
+        for (var current = ex; current is not null; current = current.InnerException)
+        {
+            if (current is System.Net.Http.HttpRequestException { StatusCode: { } code })
+            {
+                return (int)code;
+            }
+
+            if (current.GetType().GetProperty("Status")?.GetValue(current) is int status && status is >= 100 and <= 599)
+            {
+                return status;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// §9.10: retry 408/409/429/5xx and errors without an HTTP status (connection, timeout);
+    /// other 4xx are deterministic and fail fast with the provider exception unchanged.
+    /// </summary>
+    internal static bool IsRetryableLlmError(Exception ex)
+    {
+        var status = HttpStatusOf(ex);
+        return status is null || RetryableHttpStatuses.Contains(status.Value) || status is >= 500 and <= 599;
+    }
     /// <summary>
     /// Invoke ExecuteAsync with exponential backoff retry on transient failures.
     /// </summary>
@@ -844,7 +878,7 @@ public static class Pipeline
             {
                 return await ExecuteAsync(agent, messages);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException && IsRetryableLlmError(ex))
             {
                 attempts++;
                 if (attempts >= maxRetries)

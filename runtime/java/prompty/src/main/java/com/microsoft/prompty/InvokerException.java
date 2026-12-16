@@ -46,6 +46,7 @@ public class InvokerException extends RuntimeException {
   private final Kind kind;
   private final Map<String, Object> metadata;
   private final List<com.microsoft.prompty.model.Message> messages;
+  private final Integer httpStatus;
 
   public InvokerException(Kind kind, String message) {
     this(kind, message, null, null, null);
@@ -61,10 +62,21 @@ public class InvokerException extends RuntimeException {
       Throwable cause,
       Map<String, Object> metadata,
       List<com.microsoft.prompty.model.Message> messages) {
+    this(kind, message, cause, metadata, messages, null);
+  }
+
+  private InvokerException(
+      Kind kind,
+      String message,
+      Throwable cause,
+      Map<String, Object> metadata,
+      List<com.microsoft.prompty.model.Message> messages,
+      Integer httpStatus) {
     super(message, cause);
     this.kind = kind;
     this.metadata = metadata;
     this.messages = messages;
+    this.httpStatus = httpStatus;
   }
 
   public Kind kind() {
@@ -85,6 +97,29 @@ public class InvokerException extends RuntimeException {
    */
   public List<com.microsoft.prompty.model.Message> messages() {
     return messages == null ? List.of() : messages;
+  }
+
+  /** The provider HTTP status behind an {@link Kind#EXECUTE} failure, or null when there was none. */
+  public Integer httpStatus() {
+    return httpStatus;
+  }
+
+  /**
+   * Whether retrying could succeed (§9.10). Failures without an HTTP status — connection errors,
+   * timeouts — are retryable; with a status, only 408, 409, 429, and 5xx are.
+   */
+  public boolean isRetryable() {
+    return httpStatus == null || isRetryableHttpStatus(httpStatus);
+  }
+
+  /** The §9.10 retryable HTTP statuses: 408, 409, 429, and 500–599. */
+  public static boolean isRetryableHttpStatus(int status) {
+    return status == 408 || status == 409 || status == 429 || (status >= 500 && status <= 599);
+  }
+
+  /** A provider rejected the request with a non-2xx HTTP status. */
+  public static InvokerException httpStatus(int status, String message) {
+    return new InvokerException(Kind.EXECUTE, "execute error: " + message, null, null, null, status);
   }
 
   public static InvokerException notFound(String group, String key) {

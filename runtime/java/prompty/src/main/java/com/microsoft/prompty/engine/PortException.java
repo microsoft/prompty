@@ -21,6 +21,7 @@ public class PortException extends RuntimeException {
 
   private final boolean outcomeUnknown;
   private final boolean configurationError;
+  private final boolean retryable;
   private final transient Map<String, Object> metadata;
 
   private PortException(
@@ -29,9 +30,20 @@ public class PortException extends RuntimeException {
       boolean configurationError,
       Map<String, Object> metadata,
       Throwable cause) {
+    this(message, outcomeUnknown, configurationError, true, metadata, cause);
+  }
+
+  private PortException(
+      String message,
+      boolean outcomeUnknown,
+      boolean configurationError,
+      boolean retryable,
+      Map<String, Object> metadata,
+      Throwable cause) {
     super(message, cause);
     this.outcomeUnknown = outcomeUnknown;
     this.configurationError = configurationError;
+    this.retryable = retryable;
     this.metadata = metadata;
   }
 
@@ -55,6 +67,14 @@ public class PortException extends RuntimeException {
     return new PortException(message, true, false, metadata, null);
   }
 
+  /**
+   * A failure whose effect definitely did not occur but that a retry cannot fix, such as a provider
+   * rejecting the request with a deterministic 4xx. The engine fails the model step without retrying.
+   */
+  public static PortException nonRetryable(String message, Throwable cause) {
+    return new PortException(message, false, false, false, null, cause);
+  }
+
   /** A plan or binding error that neither a retry nor the model can recover from. */
   public static PortException configuration(String message) {
     return new PortException(message, false, true, null, null);
@@ -68,6 +88,11 @@ public class PortException extends RuntimeException {
   /** Whether the request is malformed, making retries and model recovery pointless. */
   public boolean configurationError() {
     return configurationError;
+  }
+
+  /** Whether retrying the effect could succeed. */
+  public boolean retryable() {
+    return retryable;
   }
 
   /** Provider-specific reconciliation data, or null when the port supplied none. */

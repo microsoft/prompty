@@ -229,8 +229,8 @@ public final class Http {
 
   private static void checkStatus(String provider, int status, String body) {
     if (status < 200 || status >= 300) {
-      throw InvokerException.execute(
-          provider + " API error (HTTP " + status + "): " + (body == null ? "" : body));
+      throw InvokerException.httpStatus(
+          status, provider + " API error (HTTP " + status + "): " + (body == null ? "" : body));
     }
   }
 

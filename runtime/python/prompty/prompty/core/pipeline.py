@@ -632,6 +632,31 @@ async def _invoke_executor_async(
 # LLM call retry wrappers (spec §9.10)
 # ---------------------------------------------------------------------------
 
+RETRYABLE_HTTP_STATUSES = frozenset({408, 409, 429})
+
+
+def _http_status(error: BaseException) -> int | None:
+    """Return the provider HTTP status carried by *error* or its cause chain."""
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        for candidate in (
+            getattr(current, "status_code", None),
+            getattr(current, "status", None),
+            getattr(getattr(current, "response", None), "status_code", None),
+        ):
+            if isinstance(candidate, int) and not isinstance(candidate, bool) and 100 <= candidate <= 599:
+                return candidate
+        current = current.__cause__ or current.__context__
+    return None
+
+
+def _is_retryable_llm_error(error: BaseException) -> bool:
+    """§9.10: retry 408/409/429/5xx and errors without an HTTP status (connection, timeout)."""
+    status = _http_status(error)
+    return status is None or status in RETRYABLE_HTTP_STATUSES or 500 <= status <= 599
+
 
 def _invoke_with_retry(
     agent: Agent,
@@ -646,6 +671,8 @@ def _invoke_with_retry(
         try:
             return _invoke_executor(agent, messages)
         except Exception as e:
+            if not _is_retryable_llm_error(e):
+                raise
             attempts += 1
             if attempts >= max_retries:
                 raise ExecuteError(
@@ -689,6 +716,8 @@ async def _invoke_with_retry_async(
         try:
             return await _invoke_executor_async(agent, messages)
         except Exception as e:
+            if not _is_retryable_llm_error(e):
+                raise
             attempts += 1
             if attempts >= max_retries:
                 raise ExecuteError(

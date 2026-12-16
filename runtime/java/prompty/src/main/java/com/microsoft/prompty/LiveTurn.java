@@ -189,7 +189,7 @@ final class LiveTurn {
       case "model_error" -> throw InvokerException.retryExhausted(
           "LLM call failed after " + opts.maxLlmRetries() + " retries: " + message,
           result.commit.messages == null ? List.of() : result.commit.messages);
-      case "model_outcome_unknown" -> throw orElse(
+      case "model_outcome_unknown", "model_non_retryable" -> throw orElse(
           failures.takeInvoker(), InvokerException.execute(message));
       case "max_iterations" -> throw InvokerException.execute(
           "Agent loop exceeded max iterations (" + opts.maxIterations() + ")");
@@ -253,6 +253,9 @@ final class LiveTurn {
       this.invoker = failure;
       if (failure.kind() == InvokerException.Kind.EXECUTE_INDETERMINATE) {
         return PortException.indeterminate(failure.getMessage(), failure.metadata());
+      }
+      if (!failure.isRetryable()) {
+        return PortException.nonRetryable(failure.getMessage(), failure);
       }
       return PortException.of(failure.getMessage(), failure);
     }
@@ -505,12 +508,16 @@ final class LiveTurn {
         try {
           return nonStreaming(request, cancellation, streamFailure.getMessage());
         } catch (InvokerException fallbackFailure) {
+          String combined =
+              streamFailure.getMessage()
+                  + " (stream), then "
+                  + fallbackFailure.getMessage()
+                  + " (non-stream)";
+          Integer status = fallbackFailure.httpStatus();
           throw failures.record(
-              InvokerException.execute(
-                  streamFailure.getMessage()
-                      + " (stream), then "
-                      + fallbackFailure.getMessage()
-                      + " (non-stream)"));
+              status != null
+                  ? InvokerException.httpStatus(status, combined)
+                  : InvokerException.execute(combined));
         }
       }
 
