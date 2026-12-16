@@ -5011,7 +5011,11 @@
                     },
                     {
                       "provider": "responses",
-                      "name": "reasoning_effort"
+                      "name": "reasoning",
+                      "path": [
+                        "reasoning",
+                        "effort"
+                      ]
                     }
                   ],
                   "defaultFor": [],

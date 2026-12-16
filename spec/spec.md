@@ -1595,7 +1595,8 @@ function build_options(model_options) → dict:
     frequencyPenalty → frequency_penalty,
     presencePenalty  → presence_penalty,
     stopSequences    → stop,
-    seed             → seed
+    seed             → seed,
+    reasoningEffort  → reasoning_effort         // flat on Chat Completions
   }
 
   for each field in model_options:
@@ -1768,7 +1769,7 @@ function build_responses_args(agent, messages) → dict:
 
     input_items.append(item)
 
-  args = { model: agent.model.id, input: input_items }
+  args = { model: agent.model.id, input: input_items, **build_responses_options(agent.model.options) }
 
   // Tools
   tools = tools_to_wire(agent.tools, null)
@@ -1790,6 +1791,39 @@ function build_responses_args(agent, messages) → dict:
 
   return args
 ```
+
+#### §7.4.2 Request Options
+
+Responses options use the `responses` wire mapping (`ModelOptions.toWire("responses")`).
+Some options are nested objects rather than flat keys:
+
+```
+function build_responses_options(model_options) → dict:
+  mapping = {
+    temperature      → temperature,
+    maxOutputTokens  → max_output_tokens,
+    topP             → top_p,
+    reasoningEffort  → reasoning.effort     // nested: { reasoning: { effort } }
+  }
+
+  opts = {}
+  for each field in model_options:
+    if field.name in mapping:
+      set_path(opts, mapping[field.name], field.value)
+
+  // Deep-merge additionalProperties: a typed (mapped) value wins at the same
+  // leaf, and sibling keys inside a mapped container survive.
+  if model_options.additionalProperties:
+    opts = deep_merge(model_options.additionalProperties, opts)
+
+  return opts
+```
+
+> **IMPORTANT:** Implementations MUST send reasoning effort on the Responses
+> API as `reasoning: { effort: ... }`. The Responses API rejects the flat
+> Chat Completions key `reasoning_effort` with HTTP 400, so it MUST NOT appear
+> in a Responses request. Chat Completions keeps the flat `reasoning_effort`
+> (§7.1.5).
 
 Response processing for the Responses API is defined in §8.4.
 

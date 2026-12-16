@@ -204,34 +204,47 @@ export class ModelOptions {
   toWire(provider: string): Record<string, unknown> {
     const data = this.save();
     const result: Record<string, unknown> = {};
-    const wireMap: Record<string, Record<string, string>> = {
-      frequencyPenalty: { openai: "frequency_penalty" },
+    const wireMap: Record<string, Record<string, string[]>> = {
+      frequencyPenalty: { openai: ["frequency_penalty"] },
       maxOutputTokens: {
-        openai: "max_completion_tokens",
-        responses: "max_output_tokens",
-        anthropic: "max_tokens",
+        openai: ["max_completion_tokens"],
+        responses: ["max_output_tokens"],
+        anthropic: ["max_tokens"],
       },
-      presencePenalty: { openai: "presence_penalty" },
+      presencePenalty: { openai: ["presence_penalty"] },
       reasoningEffort: {
-        openai: "reasoning_effort",
-        responses: "reasoning_effort",
+        openai: ["reasoning_effort"],
+        responses: ["reasoning", "effort"],
       },
-      seed: { openai: "seed" },
+      seed: { openai: ["seed"] },
       temperature: {
-        openai: "temperature",
-        responses: "temperature",
-        anthropic: "temperature",
+        openai: ["temperature"],
+        responses: ["temperature"],
+        anthropic: ["temperature"],
       },
-      topK: { openai: "top_k", anthropic: "top_k" },
-      topP: { openai: "top_p", responses: "top_p", anthropic: "top_p" },
-      stopSequences: { openai: "stop", anthropic: "stop_sequences" },
-      allowMultipleToolCalls: { openai: "parallel_tool_calls" },
+      topK: { openai: ["top_k"], anthropic: ["top_k"] },
+      topP: { openai: ["top_p"], responses: ["top_p"], anthropic: ["top_p"] },
+      stopSequences: { openai: ["stop"], anthropic: ["stop_sequences"] },
+      allowMultipleToolCalls: { openai: ["parallel_tool_calls"] },
     };
     for (const [key, value] of Object.entries(data)) {
-      const mapping = wireMap[key];
-      if (mapping?.[provider]) {
-        result[mapping[provider]] = value;
+      const path = wireMap[key]?.[provider];
+      if (!path) {
+        continue;
       }
+      let target = result;
+      for (const segment of path.slice(0, -1)) {
+        const child = target[segment];
+        if (
+          typeof child !== "object" ||
+          child === null ||
+          Array.isArray(child)
+        ) {
+          target[segment] = {};
+        }
+        target = target[segment] as Record<string, unknown>;
+      }
+      target[path[path.length - 1]] = value;
     }
     return result;
   }
@@ -241,40 +254,81 @@ export class ModelOptions {
     data: Record<string, unknown>,
     context?: LoadContext,
   ): ModelOptions {
-    const wireMap: Record<string, Record<string, string>> = {
-      frequencyPenalty: { openai: "frequency_penalty" },
+    const wireMap: Record<string, Record<string, string[]>> = {
+      frequencyPenalty: { openai: ["frequency_penalty"] },
       maxOutputTokens: {
-        openai: "max_completion_tokens",
-        responses: "max_output_tokens",
-        anthropic: "max_tokens",
+        openai: ["max_completion_tokens"],
+        responses: ["max_output_tokens"],
+        anthropic: ["max_tokens"],
       },
-      presencePenalty: { openai: "presence_penalty" },
+      presencePenalty: { openai: ["presence_penalty"] },
       reasoningEffort: {
-        openai: "reasoning_effort",
-        responses: "reasoning_effort",
+        openai: ["reasoning_effort"],
+        responses: ["reasoning", "effort"],
       },
-      seed: { openai: "seed" },
+      seed: { openai: ["seed"] },
       temperature: {
-        openai: "temperature",
-        responses: "temperature",
-        anthropic: "temperature",
+        openai: ["temperature"],
+        responses: ["temperature"],
+        anthropic: ["temperature"],
       },
-      topK: { openai: "top_k", anthropic: "top_k" },
-      topP: { openai: "top_p", responses: "top_p", anthropic: "top_p" },
-      stopSequences: { openai: "stop", anthropic: "stop_sequences" },
-      allowMultipleToolCalls: { openai: "parallel_tool_calls" },
+      topK: { openai: ["top_k"], anthropic: ["top_k"] },
+      topP: { openai: ["top_p"], responses: ["top_p"], anthropic: ["top_p"] },
+      stopSequences: { openai: ["stop"], anthropic: ["stop_sequences"] },
+      allowMultipleToolCalls: { openai: ["parallel_tool_calls"] },
     };
+    const take = (
+      container: Record<string, unknown>,
+      path: string[],
+    ): [boolean, unknown] => {
+      const [head, ...rest] = path;
+      if (rest.length === 0) {
+        if (!Object.prototype.hasOwnProperty.call(container, head)) {
+          return [false, undefined];
+        }
+        const value = container[head];
+        delete container[head];
+        return [true, value];
+      }
+      const child = container[head];
+      if (typeof child !== "object" || child === null || Array.isArray(child)) {
+        return [false, undefined];
+      }
+      const copy: Record<string, unknown> = {
+        ...(child as Record<string, unknown>),
+      };
+      const [found, value] = take(copy, rest);
+      if (found) {
+        if (Object.keys(copy).length > 0) {
+          container[head] = copy;
+        } else {
+          delete container[head];
+        }
+      }
+      return [found, value];
+    };
+    const remaining: Record<string, unknown> = { ...data };
+    const extracted: Record<string, unknown> = {};
     const inverse: Record<string, string> = {};
     for (const [field, m] of Object.entries(wireMap)) {
-      const w = m[provider];
-      if (w) {
-        inverse[w] = field;
+      const path = m[provider];
+      if (!path) {
+        continue;
+      }
+      if (path.length === 1) {
+        inverse[path[0]] = field;
+        continue;
+      }
+      const [found, value] = take(remaining, path);
+      if (found) {
+        extracted[field] = value;
       }
     }
     const canonical: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(data)) {
+    for (const [k, v] of Object.entries(remaining)) {
       canonical[inverse[k] ?? k] = v;
     }
+    Object.assign(canonical, extracted);
     return ModelOptions.load(canonical, context);
   }
 

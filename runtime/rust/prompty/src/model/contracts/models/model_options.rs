@@ -328,74 +328,75 @@ impl ModelOptions {
     pub fn to_wire(&self, provider: &str) -> serde_json::Value {
         let data = self.to_value(&SaveContext::default());
         let mut result = serde_json::Map::new();
-        let wire_map: std::collections::HashMap<&str, std::collections::HashMap<&str, &str>> =
-            std::collections::HashMap::from([
-                (
-                    "frequencyPenalty",
-                    std::collections::HashMap::from([("openai", "frequency_penalty")]),
-                ),
-                (
-                    "maxOutputTokens",
-                    std::collections::HashMap::from([
-                        ("openai", "max_completion_tokens"),
-                        ("responses", "max_output_tokens"),
-                        ("anthropic", "max_tokens"),
-                    ]),
-                ),
-                (
-                    "presencePenalty",
-                    std::collections::HashMap::from([("openai", "presence_penalty")]),
-                ),
-                (
-                    "reasoningEffort",
-                    std::collections::HashMap::from([
-                        ("openai", "reasoning_effort"),
-                        ("responses", "reasoning_effort"),
-                    ]),
-                ),
-                (
-                    "seed",
-                    std::collections::HashMap::from([("openai", "seed")]),
-                ),
-                (
-                    "temperature",
-                    std::collections::HashMap::from([
-                        ("openai", "temperature"),
-                        ("responses", "temperature"),
-                        ("anthropic", "temperature"),
-                    ]),
-                ),
-                (
-                    "topK",
-                    std::collections::HashMap::from([("openai", "top_k"), ("anthropic", "top_k")]),
-                ),
-                (
-                    "topP",
-                    std::collections::HashMap::from([
-                        ("openai", "top_p"),
-                        ("responses", "top_p"),
-                        ("anthropic", "top_p"),
-                    ]),
-                ),
-                (
-                    "stopSequences",
-                    std::collections::HashMap::from([
-                        ("openai", "stop"),
-                        ("anthropic", "stop_sequences"),
-                    ]),
-                ),
-                (
-                    "allowMultipleToolCalls",
-                    std::collections::HashMap::from([("openai", "parallel_tool_calls")]),
-                ),
-            ]);
+        let wire_map: &[(&str, &[(&str, &[&str])])] = &[
+            ("frequencyPenalty", &[("openai", &["frequency_penalty"])]),
+            (
+                "maxOutputTokens",
+                &[
+                    ("openai", &["max_completion_tokens"]),
+                    ("responses", &["max_output_tokens"]),
+                    ("anthropic", &["max_tokens"]),
+                ],
+            ),
+            ("presencePenalty", &[("openai", &["presence_penalty"])]),
+            (
+                "reasoningEffort",
+                &[
+                    ("openai", &["reasoning_effort"]),
+                    ("responses", &["reasoning", "effort"]),
+                ],
+            ),
+            ("seed", &[("openai", &["seed"])]),
+            (
+                "temperature",
+                &[
+                    ("openai", &["temperature"]),
+                    ("responses", &["temperature"]),
+                    ("anthropic", &["temperature"]),
+                ],
+            ),
+            ("topK", &[("openai", &["top_k"]), ("anthropic", &["top_k"])]),
+            (
+                "topP",
+                &[
+                    ("openai", &["top_p"]),
+                    ("responses", &["top_p"]),
+                    ("anthropic", &["top_p"]),
+                ],
+            ),
+            (
+                "stopSequences",
+                &[("openai", &["stop"]), ("anthropic", &["stop_sequences"])],
+            ),
+            (
+                "allowMultipleToolCalls",
+                &[("openai", &["parallel_tool_calls"])],
+            ),
+        ];
         if let serde_json::Value::Object(map) = data {
             for (key, value) in map {
-                if let Some(mapping) = wire_map.get(key.as_str()) {
-                    if let Some(wire_name) = mapping.get(provider) {
-                        result.insert(wire_name.to_string(), value);
+                let path = wire_map
+                    .iter()
+                    .find(|(field, _)| *field == key.as_str())
+                    .and_then(|(_, mapping)| mapping.iter().find(|(p, _)| *p == provider))
+                    .map(|(_, path)| *path);
+                let Some(path) = path else {
+                    continue;
+                };
+                let mut target = &mut result;
+                for segment in &path[..path.len() - 1] {
+                    let entry = target
+                        .entry(segment.to_string())
+                        .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+                    if !entry.is_object() {
+                        *entry = serde_json::Value::Object(serde_json::Map::new());
                     }
+                    target = match entry {
+                        serde_json::Value::Object(map) => map,
+                        _ => unreachable!(),
+                    };
                 }
+                target.insert(path[path.len() - 1].to_string(), value);
             }
         }
         serde_json::Value::Object(result)
@@ -403,80 +404,93 @@ impl ModelOptions {
 
     /// Load from a provider-specific wire-format payload.
     pub fn from_wire(provider: &str, data: &serde_json::Value, ctx: &LoadContext) -> Self {
-        let wire_map: std::collections::HashMap<&str, std::collections::HashMap<&str, &str>> =
-            std::collections::HashMap::from([
-                (
-                    "frequencyPenalty",
-                    std::collections::HashMap::from([("openai", "frequency_penalty")]),
-                ),
-                (
-                    "maxOutputTokens",
-                    std::collections::HashMap::from([
-                        ("openai", "max_completion_tokens"),
-                        ("responses", "max_output_tokens"),
-                        ("anthropic", "max_tokens"),
-                    ]),
-                ),
-                (
-                    "presencePenalty",
-                    std::collections::HashMap::from([("openai", "presence_penalty")]),
-                ),
-                (
-                    "reasoningEffort",
-                    std::collections::HashMap::from([
-                        ("openai", "reasoning_effort"),
-                        ("responses", "reasoning_effort"),
-                    ]),
-                ),
-                (
-                    "seed",
-                    std::collections::HashMap::from([("openai", "seed")]),
-                ),
-                (
-                    "temperature",
-                    std::collections::HashMap::from([
-                        ("openai", "temperature"),
-                        ("responses", "temperature"),
-                        ("anthropic", "temperature"),
-                    ]),
-                ),
-                (
-                    "topK",
-                    std::collections::HashMap::from([("openai", "top_k"), ("anthropic", "top_k")]),
-                ),
-                (
-                    "topP",
-                    std::collections::HashMap::from([
-                        ("openai", "top_p"),
-                        ("responses", "top_p"),
-                        ("anthropic", "top_p"),
-                    ]),
-                ),
-                (
-                    "stopSequences",
-                    std::collections::HashMap::from([
-                        ("openai", "stop"),
-                        ("anthropic", "stop_sequences"),
-                    ]),
-                ),
-                (
-                    "allowMultipleToolCalls",
-                    std::collections::HashMap::from([("openai", "parallel_tool_calls")]),
-                ),
-            ]);
+        let wire_map: &[(&str, &[(&str, &[&str])])] = &[
+            ("frequencyPenalty", &[("openai", &["frequency_penalty"])]),
+            (
+                "maxOutputTokens",
+                &[
+                    ("openai", &["max_completion_tokens"]),
+                    ("responses", &["max_output_tokens"]),
+                    ("anthropic", &["max_tokens"]),
+                ],
+            ),
+            ("presencePenalty", &[("openai", &["presence_penalty"])]),
+            (
+                "reasoningEffort",
+                &[
+                    ("openai", &["reasoning_effort"]),
+                    ("responses", &["reasoning", "effort"]),
+                ],
+            ),
+            ("seed", &[("openai", &["seed"])]),
+            (
+                "temperature",
+                &[
+                    ("openai", &["temperature"]),
+                    ("responses", &["temperature"]),
+                    ("anthropic", &["temperature"]),
+                ],
+            ),
+            ("topK", &[("openai", &["top_k"]), ("anthropic", &["top_k"])]),
+            (
+                "topP",
+                &[
+                    ("openai", &["top_p"]),
+                    ("responses", &["top_p"]),
+                    ("anthropic", &["top_p"]),
+                ],
+            ),
+            (
+                "stopSequences",
+                &[("openai", &["stop"]), ("anthropic", &["stop_sequences"])],
+            ),
+            (
+                "allowMultipleToolCalls",
+                &[("openai", &["parallel_tool_calls"])],
+            ),
+        ];
+        fn take(
+            container: &mut serde_json::Map<String, serde_json::Value>,
+            path: &[&str],
+        ) -> Option<serde_json::Value> {
+            if path.len() == 1 {
+                return container.remove(path[0]);
+            }
+            let child = container.get_mut(path[0])?.as_object_mut()?;
+            let value = take(child, &path[1..])?;
+            if child.is_empty() {
+                container.remove(path[0]);
+            }
+            Some(value)
+        }
+        let mut remaining = match data {
+            serde_json::Value::Object(map) => map.clone(),
+            _ => serde_json::Map::new(),
+        };
+        let mut extracted = serde_json::Map::new();
         let mut inverse: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
-        for (field, mapping) in &wire_map {
-            if let Some(wire_name) = mapping.get(provider) {
-                inverse.insert(*wire_name, *field);
+        for (field, mapping) in wire_map {
+            let Some((_, path)) = mapping.iter().find(|(p, _)| *p == provider) else {
+                continue;
+            };
+            if path.len() == 1 {
+                inverse.insert(path[0], *field);
+                continue;
+            }
+            if let Some(value) = take(&mut remaining, path) {
+                extracted.insert(field.to_string(), value);
             }
         }
         let mut canonical = serde_json::Map::new();
-        if let serde_json::Value::Object(map) = data {
-            for (key, value) in map {
-                let field = inverse.get(key.as_str()).copied().unwrap_or(key.as_str());
-                canonical.insert(field.to_string(), value.clone());
-            }
+        for (key, value) in remaining {
+            let field = inverse
+                .get(key.as_str())
+                .copied()
+                .unwrap_or(key.as_str())
+                .to_string();
+            canonical.insert(field, value);
         }
+        canonical.extend(extracted);
         Self::load_from_value(&serde_json::Value::Object(canonical), ctx)
     }
     /// Returns typed reference to the map if the field is an object.

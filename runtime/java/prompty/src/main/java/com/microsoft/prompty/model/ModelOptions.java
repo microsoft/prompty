@@ -102,67 +102,85 @@ public class ModelOptions {
     if (obj.additionalProperties != null) result.put("additionalProperties", serializeScalar(obj.additionalProperties));
   }
 
+  @SuppressWarnings("unchecked")
   public Map<String, Object> toWire(String provider) {
+    Map<String, Object> data = save(new SaveContext());
     Map<String, Object> result = new LinkedHashMap<>();
     String target = provider == null ? "" : provider;
+    Map<String, Map<String, String[]>> wireMap = new LinkedHashMap<>();
     {
-      String wireName = null;
-      if (target.equals("openai")) { wireName = "frequency_penalty"; }
-      if (wireName != null && this.frequencyPenalty != null) result.put(wireName, serializeScalar(this.frequencyPenalty));
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "frequency_penalty" });
+      wireMap.put("frequencyPenalty", m);
     }
     {
-      String wireName = null;
-      if (target.equals("openai")) { wireName = "max_completion_tokens"; }
-      if (target.equals("responses")) { wireName = "max_output_tokens"; }
-      if (target.equals("anthropic")) { wireName = "max_tokens"; }
-      if (wireName != null && this.maxOutputTokens != null) result.put(wireName, serializeScalar(this.maxOutputTokens));
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "max_completion_tokens" });
+      m.put("responses", new String[] { "max_output_tokens" });
+      m.put("anthropic", new String[] { "max_tokens" });
+      wireMap.put("maxOutputTokens", m);
     }
     {
-      String wireName = null;
-      if (target.equals("openai")) { wireName = "presence_penalty"; }
-      if (wireName != null && this.presencePenalty != null) result.put(wireName, serializeScalar(this.presencePenalty));
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "presence_penalty" });
+      wireMap.put("presencePenalty", m);
     }
     {
-      String wireName = null;
-      if (target.equals("openai")) { wireName = "reasoning_effort"; }
-      if (target.equals("responses")) { wireName = "reasoning_effort"; }
-      if (wireName != null && this.reasoningEffort != null) result.put(wireName, serializeScalar(this.reasoningEffort));
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "reasoning_effort" });
+      m.put("responses", new String[] { "reasoning", "effort" });
+      wireMap.put("reasoningEffort", m);
     }
     {
-      String wireName = null;
-      if (target.equals("openai")) { wireName = "seed"; }
-      if (wireName != null && this.seed != null) result.put(wireName, serializeScalar(this.seed));
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "seed" });
+      wireMap.put("seed", m);
     }
     {
-      String wireName = null;
-      if (target.equals("openai")) { wireName = "temperature"; }
-      if (target.equals("responses")) { wireName = "temperature"; }
-      if (target.equals("anthropic")) { wireName = "temperature"; }
-      if (wireName != null && this.temperature != null) result.put(wireName, serializeScalar(this.temperature));
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "temperature" });
+      m.put("responses", new String[] { "temperature" });
+      m.put("anthropic", new String[] { "temperature" });
+      wireMap.put("temperature", m);
     }
     {
-      String wireName = null;
-      if (target.equals("openai")) { wireName = "top_k"; }
-      if (target.equals("anthropic")) { wireName = "top_k"; }
-      if (wireName != null && this.topK != null) result.put(wireName, serializeScalar(this.topK));
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "top_k" });
+      m.put("anthropic", new String[] { "top_k" });
+      wireMap.put("topK", m);
     }
     {
-      String wireName = null;
-      if (target.equals("openai")) { wireName = "top_p"; }
-      if (target.equals("responses")) { wireName = "top_p"; }
-      if (target.equals("anthropic")) { wireName = "top_p"; }
-      if (wireName != null && this.topP != null) result.put(wireName, serializeScalar(this.topP));
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "top_p" });
+      m.put("responses", new String[] { "top_p" });
+      m.put("anthropic", new String[] { "top_p" });
+      wireMap.put("topP", m);
     }
     {
-      String wireName = null;
-      if (target.equals("openai")) { wireName = "stop"; }
-      if (target.equals("anthropic")) { wireName = "stop_sequences"; }
-      if (wireName != null && this.stopSequences != null) result.put(wireName, serializeScalar(this.stopSequences));
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "stop" });
+      m.put("anthropic", new String[] { "stop_sequences" });
+      wireMap.put("stopSequences", m);
     }
     {
-      String wireName = null;
-      if (target.equals("openai")) { wireName = "parallel_tool_calls"; }
-      if (wireName != null && this.allowMultipleToolCalls != null) result.put(wireName, serializeScalar(this.allowMultipleToolCalls));
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "parallel_tool_calls" });
+      wireMap.put("allowMultipleToolCalls", m);
+    }
+    for (Map.Entry<String, Map<String, String[]>> e : wireMap.entrySet()) {
+      String[] path = e.getValue().get(target);
+      Object value = data.get(e.getKey());
+      if (path == null || value == null) continue;
+      Map<String, Object> node = result;
+      for (int i = 0; i < path.length - 1; i++) {
+        Object child = node.get(path[i]);
+        if (!(child instanceof Map)) {
+          child = new LinkedHashMap<String, Object>();
+          node.put(path[i], child);
+        }
+        node = (Map<String, Object>) child;
+      }
+      node.put(path[path.length - 1], value);
     }
     return result;
   }
@@ -171,76 +189,103 @@ public class ModelOptions {
     return fromWire(provider, data, new LoadContext());
   }
 
+  @SuppressWarnings("unchecked")
+  private static Object[] takeWirePath(Map<String, Object> container, String[] path, int index) {
+    String head = path[index];
+    if (index == path.length - 1) {
+      if (!container.containsKey(head)) return null;
+      return new Object[] { container.remove(head) };
+    }
+    Object child = container.get(head);
+    if (!(child instanceof Map)) return null;
+    Map<String, Object> copy = new LinkedHashMap<>((Map<String, Object>) child);
+    Object[] found = takeWirePath(copy, path, index + 1);
+    if (found != null) {
+      if (copy.isEmpty()) container.remove(head);
+      else container.put(head, copy);
+    }
+    return found;
+  }
+
   public static ModelOptions fromWire(String provider, Map<String, Object> data, LoadContext context) {
-    Map<String, Map<String, String>> wireMap = new LinkedHashMap<>();
+    Map<String, Map<String, String[]>> wireMap = new LinkedHashMap<>();
     {
-      Map<String, String> m = new LinkedHashMap<>();
-      m.put("openai", "frequency_penalty");
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "frequency_penalty" });
       wireMap.put("frequencyPenalty", m);
     }
     {
-      Map<String, String> m = new LinkedHashMap<>();
-      m.put("openai", "max_completion_tokens");
-      m.put("responses", "max_output_tokens");
-      m.put("anthropic", "max_tokens");
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "max_completion_tokens" });
+      m.put("responses", new String[] { "max_output_tokens" });
+      m.put("anthropic", new String[] { "max_tokens" });
       wireMap.put("maxOutputTokens", m);
     }
     {
-      Map<String, String> m = new LinkedHashMap<>();
-      m.put("openai", "presence_penalty");
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "presence_penalty" });
       wireMap.put("presencePenalty", m);
     }
     {
-      Map<String, String> m = new LinkedHashMap<>();
-      m.put("openai", "reasoning_effort");
-      m.put("responses", "reasoning_effort");
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "reasoning_effort" });
+      m.put("responses", new String[] { "reasoning", "effort" });
       wireMap.put("reasoningEffort", m);
     }
     {
-      Map<String, String> m = new LinkedHashMap<>();
-      m.put("openai", "seed");
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "seed" });
       wireMap.put("seed", m);
     }
     {
-      Map<String, String> m = new LinkedHashMap<>();
-      m.put("openai", "temperature");
-      m.put("responses", "temperature");
-      m.put("anthropic", "temperature");
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "temperature" });
+      m.put("responses", new String[] { "temperature" });
+      m.put("anthropic", new String[] { "temperature" });
       wireMap.put("temperature", m);
     }
     {
-      Map<String, String> m = new LinkedHashMap<>();
-      m.put("openai", "top_k");
-      m.put("anthropic", "top_k");
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "top_k" });
+      m.put("anthropic", new String[] { "top_k" });
       wireMap.put("topK", m);
     }
     {
-      Map<String, String> m = new LinkedHashMap<>();
-      m.put("openai", "top_p");
-      m.put("responses", "top_p");
-      m.put("anthropic", "top_p");
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "top_p" });
+      m.put("responses", new String[] { "top_p" });
+      m.put("anthropic", new String[] { "top_p" });
       wireMap.put("topP", m);
     }
     {
-      Map<String, String> m = new LinkedHashMap<>();
-      m.put("openai", "stop");
-      m.put("anthropic", "stop_sequences");
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "stop" });
+      m.put("anthropic", new String[] { "stop_sequences" });
       wireMap.put("stopSequences", m);
     }
     {
-      Map<String, String> m = new LinkedHashMap<>();
-      m.put("openai", "parallel_tool_calls");
+      Map<String, String[]> m = new LinkedHashMap<>();
+      m.put("openai", new String[] { "parallel_tool_calls" });
       wireMap.put("allowMultipleToolCalls", m);
     }
+    Map<String, Object> remaining = new LinkedHashMap<>(data);
+    Map<String, Object> extracted = new LinkedHashMap<>();
     Map<String, String> inverse = new LinkedHashMap<>();
-    for (Map.Entry<String, Map<String, String>> e : wireMap.entrySet()) {
-      String w = e.getValue().get(provider);
-      if (w != null) inverse.put(w, e.getKey());
+    for (Map.Entry<String, Map<String, String[]>> e : wireMap.entrySet()) {
+      String[] path = e.getValue().get(provider);
+      if (path == null) continue;
+      if (path.length == 1) {
+        inverse.put(path[0], e.getKey());
+        continue;
+      }
+      Object[] found = takeWirePath(remaining, path, 0);
+      if (found != null) extracted.put(e.getKey(), found[0]);
     }
     Map<String, Object> canonical = new LinkedHashMap<>();
-    for (Map.Entry<String, Object> e : data.entrySet()) {
+    for (Map.Entry<String, Object> e : remaining.entrySet()) {
       canonical.put(inverse.getOrDefault(e.getKey(), e.getKey()), e.getValue());
     }
+    canonical.putAll(extracted);
     return load(canonical, context);
   }
 

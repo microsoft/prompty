@@ -939,6 +939,18 @@ describe("callable vector conformance", () => {
     ) as Record<string, unknown>;
     await runVector("WireConformance", "toRequest", vector, false, seam);
   });
+  it("WireConformance.toRequest:responses_reasoning_effort", async () => {
+    const vector = JSON.parse(
+      '{"name":"responses_reasoning_effort","description":"§7.4.2 — Responses API: reasoningEffort MUST nest as reasoning.effort; the flat Chat Completions key reasoning_effort MUST be absent (the API rejects it with 400).","stage":"wire","provider":"openai","targetApi":"responses","input":{"agent":{"model":{"provider":"openai"}},"apiType":"responses","model_id":"gpt-5","messages":[{"role":"user","content":[{"kind":"text","value":"Think briefly"}]}],"tools":[],"options":{"maxOutputTokens":256,"reasoningEffort":"low"},"outputs":[]},"expected":{"request_body":{"model":"gpt-5","input":[{"role":"user","content":"Think briefly"}],"max_output_tokens":256,"reasoning":{"effort":"low"}}},"operation":"toRequest"}',
+    ) as Record<string, unknown>;
+    await runVector("WireConformance", "toRequest", vector, false, seam);
+  });
+  it("WireConformance.toRequest:responses_reasoning_effort_merges_additional_properties", async () => {
+    const vector = JSON.parse(
+      '{"name":"responses_reasoning_effort_merges_additional_properties","description":"§7.4.2 — Responses API: additionalProperties deep-merge into the reasoning container; typed reasoningEffort wins over a conflicting passthrough effort, and sibling keys such as summary survive.","stage":"wire","provider":"openai","targetApi":"responses","input":{"agent":{"model":{"provider":"openai"}},"apiType":"responses","model_id":"gpt-5","messages":[{"role":"user","content":[{"kind":"text","value":"Think briefly"}]}],"tools":[],"options":{"reasoningEffort":"low","additionalProperties":{"reasoning":{"effort":"high","summary":"auto"}}},"outputs":[]},"expected":{"request_body":{"model":"gpt-5","input":[{"role":"user","content":"Think briefly"}],"reasoning":{"effort":"low","summary":"auto"}}},"operation":"toRequest"}',
+    ) as Record<string, unknown>;
+    await runVector("WireConformance", "toRequest", vector, false, seam);
+  });
   it("WireConformance.toRequest:responses_simple", async () => {
     const vector = JSON.parse(
       '{"name":"responses_simple","description":"Responses API: system becomes instructions, messages become input items","stage":"wire","provider":"openai","targetApi":"responses","input":{"agent":{"model":{"provider":"openai"}},"apiType":"responses","model_id":"gpt-4o","messages":[{"role":"system","content":[{"kind":"text","value":"Be helpful"}]},{"role":"user","content":[{"kind":"text","value":"Hello"}]}],"tools":[],"options":{},"outputs":[]},"expected":{"request_body":{"model":"gpt-4o","instructions":"Be helpful","input":[{"role":"user","content":"Hello"}]}},"operation":"toRequest"}',

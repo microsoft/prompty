@@ -348,8 +348,13 @@ fn test_model_options_wire_conversion() {
         "Expected responses wire output to omit maxOutputTokens"
     );
     assert!(
-        responses_obj.contains_key("reasoning_effort"),
-        "Expected responses wire output to include reasoning_effort"
+        responses_obj.contains_key("reasoning"),
+        "Expected responses wire output to include reasoning"
+    );
+    assert!(
+        responses_wire.pointer("/reasoning/effort").is_some(),
+        "Expected responses wire output to include nested path {}",
+        "/reasoning/effort"
     );
     assert!(
         !responses_obj.contains_key("reasoningEffort"),

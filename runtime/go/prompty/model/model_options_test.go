@@ -703,8 +703,11 @@ func TestModelOptionsToWire(t *testing.T) {
 	if _, ok := responsesWire["maxOutputTokens"]; ok {
 		t.Errorf("Expected responses wire output to omit source field maxOutputTokens")
 	}
-	if _, ok := responsesWire["reasoning_effort"]; !ok {
-		t.Errorf("Expected responses wire output to include reasoning_effort")
+	if _, ok := responsesWire["reasoning"]; !ok {
+		t.Errorf("Expected responses wire output to include reasoning")
+	}
+	if _, ok := responsesWire["reasoning"].(map[string]interface{})["effort"]; !ok {
+		t.Errorf("Expected %s wire output to include nested %s", "responses", "effort")
 	}
 	if _, ok := responsesWire["reasoningEffort"]; ok {
 		t.Errorf("Expected responses wire output to omit source field reasoningEffort")

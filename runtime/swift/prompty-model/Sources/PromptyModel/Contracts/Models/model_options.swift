@@ -135,99 +135,125 @@ public struct ModelOptions: TypraModel {
 
   public func toWire(_ provider: String, context: SaveContext = SaveContext()) throws -> [String: Any] {
     var result: [String: Any] = [:]
-    let wireNameFrequencyPenalty: String?
+    func setWirePath(_ container: inout [String: Any], _ path: ArraySlice<String>, _ value: Any) {
+      let head = path[path.startIndex]
+      if path.count == 1 { container[head] = value; return }
+      var child = container[head] as? [String: Any] ?? [:]
+      setWirePath(&child, path.dropFirst(), value)
+      container[head] = child
+    }
+    let wireNameFrequencyPenalty: [String]?
     switch provider {
-    case "openai": wireNameFrequencyPenalty = "frequency_penalty"
+    case "openai": wireNameFrequencyPenalty = ["frequency_penalty"]
     default: wireNameFrequencyPenalty = nil
     }
-    if let wireKey = wireNameFrequencyPenalty, let value = self.frequencyPenalty { result[wireKey] = value }
-    let wireNameMaxOutputTokens: String?
+    if let wirePath = wireNameFrequencyPenalty, let value = self.frequencyPenalty { setWirePath(&result, wirePath[...], value) }
+    let wireNameMaxOutputTokens: [String]?
     switch provider {
-    case "openai": wireNameMaxOutputTokens = "max_completion_tokens"
-    case "responses": wireNameMaxOutputTokens = "max_output_tokens"
-    case "anthropic": wireNameMaxOutputTokens = "max_tokens"
+    case "openai": wireNameMaxOutputTokens = ["max_completion_tokens"]
+    case "responses": wireNameMaxOutputTokens = ["max_output_tokens"]
+    case "anthropic": wireNameMaxOutputTokens = ["max_tokens"]
     default: wireNameMaxOutputTokens = nil
     }
-    if let wireKey = wireNameMaxOutputTokens, let value = self.maxOutputTokens { result[wireKey] = value }
-    let wireNamePresencePenalty: String?
+    if let wirePath = wireNameMaxOutputTokens, let value = self.maxOutputTokens { setWirePath(&result, wirePath[...], value) }
+    let wireNamePresencePenalty: [String]?
     switch provider {
-    case "openai": wireNamePresencePenalty = "presence_penalty"
+    case "openai": wireNamePresencePenalty = ["presence_penalty"]
     default: wireNamePresencePenalty = nil
     }
-    if let wireKey = wireNamePresencePenalty, let value = self.presencePenalty { result[wireKey] = value }
-    let wireNameReasoningEffort: String?
+    if let wirePath = wireNamePresencePenalty, let value = self.presencePenalty { setWirePath(&result, wirePath[...], value) }
+    let wireNameReasoningEffort: [String]?
     switch provider {
-    case "openai": wireNameReasoningEffort = "reasoning_effort"
-    case "responses": wireNameReasoningEffort = "reasoning_effort"
+    case "openai": wireNameReasoningEffort = ["reasoning_effort"]
+    case "responses": wireNameReasoningEffort = ["reasoning", "effort"]
     default: wireNameReasoningEffort = nil
     }
-    if let wireKey = wireNameReasoningEffort, let value = self.reasoningEffort { result[wireKey] = value.rawValue }
-    let wireNameSeed: String?
+    if let wirePath = wireNameReasoningEffort, let value = self.reasoningEffort { setWirePath(&result, wirePath[...], value.rawValue) }
+    let wireNameSeed: [String]?
     switch provider {
-    case "openai": wireNameSeed = "seed"
+    case "openai": wireNameSeed = ["seed"]
     default: wireNameSeed = nil
     }
-    if let wireKey = wireNameSeed, let value = self.seed { result[wireKey] = value }
-    let wireNameTemperature: String?
+    if let wirePath = wireNameSeed, let value = self.seed { setWirePath(&result, wirePath[...], value) }
+    let wireNameTemperature: [String]?
     switch provider {
-    case "openai": wireNameTemperature = "temperature"
-    case "responses": wireNameTemperature = "temperature"
-    case "anthropic": wireNameTemperature = "temperature"
+    case "openai": wireNameTemperature = ["temperature"]
+    case "responses": wireNameTemperature = ["temperature"]
+    case "anthropic": wireNameTemperature = ["temperature"]
     default: wireNameTemperature = nil
     }
-    if let wireKey = wireNameTemperature, let value = self.temperature { result[wireKey] = value }
-    let wireNameTopK: String?
+    if let wirePath = wireNameTemperature, let value = self.temperature { setWirePath(&result, wirePath[...], value) }
+    let wireNameTopK: [String]?
     switch provider {
-    case "openai": wireNameTopK = "top_k"
-    case "anthropic": wireNameTopK = "top_k"
+    case "openai": wireNameTopK = ["top_k"]
+    case "anthropic": wireNameTopK = ["top_k"]
     default: wireNameTopK = nil
     }
-    if let wireKey = wireNameTopK, let value = self.topK { result[wireKey] = value }
-    let wireNameTopP: String?
+    if let wirePath = wireNameTopK, let value = self.topK { setWirePath(&result, wirePath[...], value) }
+    let wireNameTopP: [String]?
     switch provider {
-    case "openai": wireNameTopP = "top_p"
-    case "responses": wireNameTopP = "top_p"
-    case "anthropic": wireNameTopP = "top_p"
+    case "openai": wireNameTopP = ["top_p"]
+    case "responses": wireNameTopP = ["top_p"]
+    case "anthropic": wireNameTopP = ["top_p"]
     default: wireNameTopP = nil
     }
-    if let wireKey = wireNameTopP, let value = self.topP { result[wireKey] = value }
-    let wireNameStopSequences: String?
+    if let wirePath = wireNameTopP, let value = self.topP { setWirePath(&result, wirePath[...], value) }
+    let wireNameStopSequences: [String]?
     switch provider {
-    case "openai": wireNameStopSequences = "stop"
-    case "anthropic": wireNameStopSequences = "stop_sequences"
+    case "openai": wireNameStopSequences = ["stop"]
+    case "anthropic": wireNameStopSequences = ["stop_sequences"]
     default: wireNameStopSequences = nil
     }
-    if let wireKey = wireNameStopSequences, let value = self.stopSequences { result[wireKey] = value }
-    let wireNameAllowMultipleToolCalls: String?
+    if let wirePath = wireNameStopSequences, let value = self.stopSequences { setWirePath(&result, wirePath[...], value) }
+    let wireNameAllowMultipleToolCalls: [String]?
     switch provider {
-    case "openai": wireNameAllowMultipleToolCalls = "parallel_tool_calls"
+    case "openai": wireNameAllowMultipleToolCalls = ["parallel_tool_calls"]
     default: wireNameAllowMultipleToolCalls = nil
     }
-    if let wireKey = wireNameAllowMultipleToolCalls, let value = self.allowMultipleToolCalls { result[wireKey] = value }
+    if let wirePath = wireNameAllowMultipleToolCalls, let value = self.allowMultipleToolCalls { setWirePath(&result, wirePath[...], value) }
     return result
   }
 
   public static func fromWire(_ provider: String, _ data: [String: Any], context: LoadContext = LoadContext()) throws -> ModelOptions {
-    let wireMap: [String: [String: String]] = [
-      "frequencyPenalty": ["openai": "frequency_penalty"],
-      "maxOutputTokens": ["openai": "max_completion_tokens", "responses": "max_output_tokens", "anthropic": "max_tokens"],
-      "presencePenalty": ["openai": "presence_penalty"],
-      "reasoningEffort": ["openai": "reasoning_effort", "responses": "reasoning_effort"],
-      "seed": ["openai": "seed"],
-      "temperature": ["openai": "temperature", "responses": "temperature", "anthropic": "temperature"],
-      "topK": ["openai": "top_k", "anthropic": "top_k"],
-      "topP": ["openai": "top_p", "responses": "top_p", "anthropic": "top_p"],
-      "stopSequences": ["openai": "stop", "anthropic": "stop_sequences"],
-      "allowMultipleToolCalls": ["openai": "parallel_tool_calls"],
+    let wireMap: [String: [String: [String]]] = [
+      "frequencyPenalty": ["openai": ["frequency_penalty"]],
+      "maxOutputTokens": ["openai": ["max_completion_tokens"], "responses": ["max_output_tokens"], "anthropic": ["max_tokens"]],
+      "presencePenalty": ["openai": ["presence_penalty"]],
+      "reasoningEffort": ["openai": ["reasoning_effort"], "responses": ["reasoning", "effort"]],
+      "seed": ["openai": ["seed"]],
+      "temperature": ["openai": ["temperature"], "responses": ["temperature"], "anthropic": ["temperature"]],
+      "topK": ["openai": ["top_k"], "anthropic": ["top_k"]],
+      "topP": ["openai": ["top_p"], "responses": ["top_p"], "anthropic": ["top_p"]],
+      "stopSequences": ["openai": ["stop"], "anthropic": ["stop_sequences"]],
+      "allowMultipleToolCalls": ["openai": ["parallel_tool_calls"]],
     ]
+    func takeWirePath(_ container: inout [String: Any], _ path: ArraySlice<String>) -> (Bool, Any?) {
+      let head = path[path.startIndex]
+      if path.count == 1 {
+        guard let value = container.removeValue(forKey: head) else { return (false, nil) }
+        return (true, value)
+      }
+      guard var child = container[head] as? [String: Any] else { return (false, nil) }
+      let (found, value) = takeWirePath(&child, path.dropFirst())
+      if found {
+        if child.isEmpty { container.removeValue(forKey: head) } else { container[head] = child }
+      }
+      return (found, value)
+    }
+    var remaining = data
+    var extracted: [String: Any] = [:]
     var inverse: [String: String] = [:]
     for (field, mapping) in wireMap {
-      if let wireName = mapping[provider] { inverse[wireName] = field }
+      guard let path = mapping[provider] else { continue }
+      if path.count == 1 { inverse[path[0]] = field; continue }
+      let (found, value) = takeWirePath(&remaining, path[...])
+      if found, let value { extracted[field] = value }
     }
     var canonical: [String: Any] = [:]
-    for (key, value) in data {
+    for (key, value) in remaining {
       canonical[inverse[key] ?? key] = value
     }
+    for (key, value) in extracted { canonical[key] = value }
     return try load(canonical, context: context)
   }
 
