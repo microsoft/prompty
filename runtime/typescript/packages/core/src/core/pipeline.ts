@@ -532,7 +532,11 @@ export function httpStatusOf(err: unknown): number | undefined {
     seen.add(current);
     const record = current as Record<string, unknown>;
     const response = record.response as Record<string, unknown> | undefined;
-    for (const candidate of [record.status, record.statusCode, response?.status]) {
+    for (const candidate of [
+      record.status,
+      record.statusCode,
+      response?.status,
+    ]) {
       if (
         typeof candidate === "number" &&
         Number.isInteger(candidate) &&
