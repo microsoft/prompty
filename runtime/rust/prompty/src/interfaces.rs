@@ -89,7 +89,52 @@ pub enum InvokerError {
     Other(String),
 }
 
+/// Provider HTTP error response, boxed inside [`InvokerError::Execute`] so callers
+/// can recover the status with [`InvokerError::http_status`].
+#[derive(Debug)]
+pub struct HttpStatusError {
+    pub status: u16,
+    pub message: String,
+}
+
+impl std::fmt::Display for HttpStatusError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.message)
+    }
+}
+
+impl std::error::Error for HttpStatusError {}
+
+/// Whether an HTTP status is transient and worth retrying (§9.10): 408, 409, 429 and 5xx.
+pub fn is_retryable_http_status(status: u16) -> bool {
+    matches!(status, 408 | 409 | 429) || (500..=599).contains(&status)
+}
+
 impl InvokerError {
+    /// Build an execution error for a provider HTTP error response.
+    pub fn http_status_error(status: u16, message: impl Into<String>) -> Self {
+        Self::Execute(Box::new(HttpStatusError {
+            status,
+            message: message.into(),
+        }))
+    }
+
+    /// The provider HTTP status carried by this error, if any.
+    pub fn http_status(&self) -> Option<u16> {
+        match self {
+            Self::Execute(source) => source
+                .downcast_ref::<HttpStatusError>()
+                .map(|error| error.status),
+            _ => None,
+        }
+    }
+
+    /// Whether retrying the same request could succeed (§9.10). Errors without an
+    /// HTTP status (connection failures, timeouts, other executor errors) stay retryable.
+    pub fn is_retryable(&self) -> bool {
+        self.http_status().is_none_or(is_retryable_http_status)
+    }
+
     /// Mark an execution failure as requiring model-outcome reconciliation.
     ///
     /// Executors should only use this after request dispatch becomes ambiguous.

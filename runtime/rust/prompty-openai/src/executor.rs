@@ -149,8 +149,9 @@ impl OpenAIExecutor {
                 .text()
                 .await
                 .unwrap_or_else(|_| "unable to read body".to_string());
-            return Err(InvokerError::Execute(
-                format!("OpenAI API error (HTTP {status}): {body_text}").into(),
+            return Err(InvokerError::http_status_error(
+                status.as_u16(),
+                format!("OpenAI API error (HTTP {status}): {body_text}"),
             ));
         }
 
@@ -202,8 +203,9 @@ impl OpenAIExecutor {
                 .text()
                 .await
                 .unwrap_or_else(|_| "unable to read body".to_string());
-            return Err(InvokerError::Execute(
-                format!("OpenAI API error (HTTP {status}): {body_text}").into(),
+            return Err(InvokerError::http_status_error(
+                status.as_u16(),
+                format!("OpenAI API error (HTTP {status}): {body_text}"),
             ));
         }
 
@@ -594,6 +596,53 @@ mod tests {
             InvokerError::ExecuteIndeterminate { .. }
         ));
         server.await.unwrap();
+    }
+
+    async fn serve_http_status(status_line: &'static str) -> (String, tokio::task::JoinHandle<()>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let mut buffer = vec![0u8; 16 * 1024];
+                let _ = socket.read(&mut buffer).await;
+                let body = r#"{"error":{"message":"bad request"}}"#;
+                let response = format!(
+                    "HTTP/1.1 {status_line}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = socket.write_all(response.as_bytes()).await;
+                let _ = socket.shutdown().await;
+            }
+        });
+        (format!("http://{address}"), server)
+    }
+
+    #[tokio::test]
+    async fn test_http_error_status_is_preserved_for_retry_classification() {
+        let (endpoint, server) = serve_http_status("400 Bad Request").await;
+        let agent = make_agent(json!({
+            "id": "gpt-test",
+            "apiType": "responses",
+            "connection": { "kind": "key", "endpoint": endpoint, "apiKey": "sk-test" }
+        }));
+        let messages = [Message::with_text(prompty::Role::User, "hi")];
+
+        let error = OpenAIExecutor::execute_request(&agent, &messages, None)
+            .await
+            .expect_err("HTTP 400 must fail");
+        assert_eq!(error.http_status(), Some(400));
+        assert!(!error.is_retryable());
+        assert!(error.to_string().contains("HTTP 400"));
+
+        let Err(error) = OpenAIExecutor::execute_stream_request(&agent, &messages, None).await
+        else {
+            panic!("streaming HTTP 400 must fail");
+        };
+        assert_eq!(error.http_status(), Some(400));
+        assert!(!error.is_retryable());
+        server.abort();
     }
 
     #[tokio::test]

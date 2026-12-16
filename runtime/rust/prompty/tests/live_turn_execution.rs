@@ -275,6 +275,94 @@ async fn public_turn_reports_non_agent_retry_exhaustion() {
     assert_eq!(calls.load(Ordering::SeqCst), 2);
 }
 
+struct HttpStatusExecutor {
+    status: u16,
+    calls: Arc<AtomicUsize>,
+}
+
+#[async_trait]
+impl Executor for HttpStatusExecutor {
+    async fn execute(&self, _agent: &Agent, _messages: &[Message]) -> Result<Value, InvokerError> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        Err(InvokerError::http_status_error(
+            self.status,
+            format!("provider error (HTTP {})", self.status),
+        ))
+    }
+}
+
+async fn run_http_status_turn(
+    provider: &str,
+    status: u16,
+) -> (InvokerError, usize, Vec<EngineEvent>) {
+    register_defaults();
+    let calls = Arc::new(AtomicUsize::new(0));
+    register_executor(
+        provider,
+        HttpStatusExecutor {
+            status,
+            calls: calls.clone(),
+        },
+    );
+    register_processor(provider, ContentProcessor);
+    let durability = Arc::new(RecordingDurability::default());
+    let error = turn(
+        &agent(provider),
+        None,
+        Some(
+            TurnOptions::builder()
+                .max_llm_retries(2)
+                .durability(durability.clone())
+                .build(),
+        ),
+    )
+    .await
+    .expect_err("HTTP error turn must fail");
+    let events = durability
+        .events
+        .lock()
+        .expect("event lock poisoned")
+        .clone();
+    (error, calls.load(Ordering::SeqCst), events)
+}
+
+#[tokio::test]
+async fn public_turn_fails_fast_on_non_retryable_http_status() {
+    for (index, status) in [400u16, 401, 403, 404, 422].into_iter().enumerate() {
+        let (error, calls, events) =
+            run_http_status_turn(&format!("live_turn_http_fail_fast_{index}"), status).await;
+        assert_eq!(calls, 1, "HTTP {status} must not be retried");
+        assert_eq!(error.http_status(), Some(status));
+        assert!(!matches!(error, InvokerError::ExecuteRetryExhausted(_)));
+        assert!(events.iter().any(|event| {
+            event.kind == EngineEventKind::Turn_failed
+                && event
+                    .payload
+                    .as_ref()
+                    .map(|p| p["output"]["errorKind"] == "model_non_retryable")
+                    .unwrap_or(false)
+        }));
+    }
+}
+
+#[tokio::test]
+async fn public_turn_retries_transient_http_status() {
+    let (error, calls, _) = run_http_status_turn("live_turn_http_retry_429", 429).await;
+    assert_eq!(calls, 2, "HTTP 429 must be retried");
+    assert!(matches!(error, InvokerError::ExecuteRetryExhausted(_)));
+}
+
+#[test]
+fn retryable_http_statuses_match_spec() {
+    for status in [408u16, 409, 429, 500, 502, 503, 504, 599] {
+        assert!(prompty::is_retryable_http_status(status), "{status}");
+    }
+    for status in [400u16, 401, 403, 404, 410, 413, 415, 422, 499] {
+        assert!(!prompty::is_retryable_http_status(status), "{status}");
+    }
+    assert!(InvokerError::Execute("connection reset".into()).is_retryable());
+}
+
 #[tokio::test]
 async fn public_streaming_turn_cancels_after_open_and_persists_terminal_event() {
     register_defaults();
