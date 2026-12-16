@@ -66,7 +66,7 @@ turnId: turn_abc123
 | turnId | string | Stable turn identifier |
 | status | string | Terminal status of the turn |
 | output | unknown | Final output when the turn succeeded |
-| messages | [Message[]](../message/) | Canonical conversation messages at commit time |
+| messages | [Message[]](../message/) | Canonical conversation messages at commit time; a complete transcript of the turn, including the final assistant reply, whatever the context portability |
 | iterations | int32 | Number of model loop iterations executed |
 | lastSequence | int64 | Last committed event sequence for the turn |
 | contextState | [InvocationContextState](../invocationcontextstate/) | Provider-context state carried out of the turn |

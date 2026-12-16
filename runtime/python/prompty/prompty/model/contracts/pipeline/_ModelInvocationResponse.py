@@ -29,7 +29,7 @@ class ModelInvocationResponse:
     usage : Optional[InvocationUsage]
         Complete cumulative token usage for this completed invocation, when available
     assistant_messages : Optional[list[Message]]
-        Assistant messages to commit before tool results are made visible
+        Assistant messages to commit to the turn transcript. Providers return these regardless of context portability: delegated continuation changes what is replayed to the provider, not what the turn records.
     tool_requests : Optional[list[ModelToolRequest]]
         Tool requests returned by the provider
     next_context_state : Optional[InvocationContextState]

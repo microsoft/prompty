@@ -795,15 +795,27 @@ describe("callable vector conformance", () => {
     ) as Record<string, unknown>;
     await runVector("TurnConformance", "runTurn", vector, false, seam);
   });
+  it("TurnConformance.runTurn:delegated_assistant_message_not_duplicated", async () => {
+    const vector = JSON.parse(
+      '{"name":"delegated_assistant_message_not_duplicated","stage":"turn","description":"When a delegated final response supplies its own assistant message, the turn commits that message once and does not also synthesize one from the output.","input":{"messages":[{"role":"user","content":"Answer with a provider message"}],"model":[{"assistant":"provider answer","output":"provider answer","nextPortability":"delegated","delegatedState":[{"provider":"openai","kind":"previous_response","id":"resp_message"}]}]},"expected":{"status":"success","output":"provider answer","iterations":1,"snapshots":1,"snapshotStablePrefixes":[1],"snapshotPortability":["portable"],"toolResults":0,"commitPortability":"delegated","delegatedState":1,"commitAssistantText":["provider answer"]},"operation":"runTurn"}',
+    ) as Record<string, unknown>;
+    await runVector("TurnConformance", "runTurn", vector, false, seam);
+  });
   it("TurnConformance.runTurn:delegated_provider_state", async () => {
     const vector = JSON.parse(
-      '{"name":"delegated_provider_state","stage":"turn","input":{"messages":[{"role":"user","content":"Continue a provider-managed response"}],"model":[{"tools":[{"id":"call-state","name":"echo","arguments":{"value":"state"}}],"nextPortability":"delegated","delegatedState":[{"provider":"openai","kind":"previous_response","id":"resp_123"}]},{"output":"continued"}],"toolOutputs":{"call-state":"state"}},"expected":{"status":"success","output":"continued","iterations":2,"snapshots":2,"snapshotStablePrefixes":[1,1],"snapshotPortability":["portable","delegated"],"toolResults":1,"toolResultOrder":["call-state"],"commitPortability":"delegated","delegatedState":1},"operation":"runTurn"}',
+      '{"name":"delegated_provider_state","stage":"turn","input":{"messages":[{"role":"user","content":"Continue a provider-managed response"}],"model":[{"tools":[{"id":"call-state","name":"echo","arguments":{"value":"state"}}],"nextPortability":"delegated","delegatedState":[{"provider":"openai","kind":"previous_response","id":"resp_123"}]},{"output":"continued"}],"toolOutputs":{"call-state":"state"}},"expected":{"status":"success","output":"continued","iterations":2,"snapshots":2,"snapshotStablePrefixes":[1,1],"snapshotPortability":["portable","delegated"],"toolResults":1,"toolResultOrder":["call-state"],"commitPortability":"delegated","delegatedState":1,"commitAssistantText":["continued"]},"operation":"runTurn"}',
+    ) as Record<string, unknown>;
+    await runVector("TurnConformance", "runTurn", vector, false, seam);
+  });
+  it("TurnConformance.runTurn:delegated_text_only", async () => {
+    const vector = JSON.parse(
+      '{"name":"delegated_text_only","stage":"turn","description":"A delegated final response that carries no assistant messages still commits exactly one assistant message whose text is the final output. Delegation changes what is replayed to the provider, not what the turn records.","input":{"messages":[{"role":"user","content":"Answer from provider-managed state"}],"model":[{"output":"delegated answer","nextPortability":"delegated","delegatedState":[{"provider":"openai","kind":"previous_response","id":"resp_text"}]}]},"expected":{"status":"success","output":"delegated answer","iterations":1,"snapshots":1,"snapshotStablePrefixes":[1],"snapshotPortability":["portable"],"toolResults":0,"commitPortability":"delegated","delegatedState":1,"commitAssistantText":["delegated answer"]},"operation":"runTurn"}',
     ) as Record<string, unknown>;
     await runVector("TurnConformance", "runTurn", vector, false, seam);
   });
   it("TurnConformance.runTurn:final_output", async () => {
     const vector = JSON.parse(
-      '{"name":"final_output","stage":"turn","input":{"messages":[{"role":"user","content":"Hello"}],"model":[{"output":"Hello back"}]},"expected":{"status":"success","output":"Hello back","iterations":1,"snapshots":1,"snapshotStablePrefixes":[1],"toolResults":0,"eventKinds":["turn_started","context_prepared","model_invocation_started","model_invocation_completed","checkpoint_created","turn_committed","post_commit_started","post_commit_completed"]},"operation":"runTurn"}',
+      '{"name":"final_output","stage":"turn","input":{"messages":[{"role":"user","content":"Hello"}],"model":[{"output":"Hello back"}]},"expected":{"status":"success","output":"Hello back","iterations":1,"snapshots":1,"snapshotStablePrefixes":[1],"toolResults":0,"commitAssistantText":["Hello back"],"eventKinds":["turn_started","context_prepared","model_invocation_started","model_invocation_completed","checkpoint_created","turn_committed","post_commit_started","post_commit_completed"]},"operation":"runTurn"}',
     ) as Record<string, unknown>;
     await runVector("TurnConformance", "runTurn", vector, false, seam);
   });
@@ -815,7 +827,7 @@ describe("callable vector conformance", () => {
   });
   it("TurnConformance.runTurn:ordered_tool_round", async () => {
     const vector = JSON.parse(
-      '{"name":"ordered_tool_round","stage":"turn","input":{"messages":[{"role":"user","content":"Add two values"}],"model":[{"assistant":"I will use the tools.","tools":[{"id":"call-a","name":"echo","arguments":{"value":"A"}},{"id":"call-b","name":"echo","arguments":{"value":"B"}}]},{"output":"A then B"}],"toolOutputs":{"call-a":"A","call-b":"B"}},"expected":{"status":"success","output":"A then B","iterations":2,"snapshots":2,"snapshotStablePrefixes":[1,1],"toolResults":2,"toolResultOrder":["call-a","call-b"],"eventKinds":["turn_started","context_prepared","model_invocation_started","model_invocation_completed","checkpoint_created","permission_requested","permission_resolved","tool_execution_started","tool_execution_completed","checkpoint_created","permission_requested","permission_resolved","tool_execution_started","tool_execution_completed","checkpoint_created","tool_result_committed","tool_result_committed","conversation_updated","checkpoint_created","context_prepared","model_invocation_started","model_invocation_completed","checkpoint_created","turn_committed","post_commit_started","post_commit_completed"]},"operation":"runTurn"}',
+      '{"name":"ordered_tool_round","stage":"turn","input":{"messages":[{"role":"user","content":"Add two values"}],"model":[{"assistant":"I will use the tools.","tools":[{"id":"call-a","name":"echo","arguments":{"value":"A"}},{"id":"call-b","name":"echo","arguments":{"value":"B"}}]},{"output":"A then B"}],"toolOutputs":{"call-a":"A","call-b":"B"}},"expected":{"status":"success","output":"A then B","iterations":2,"snapshots":2,"snapshotStablePrefixes":[1,1],"toolResults":2,"toolResultOrder":["call-a","call-b"],"commitAssistantText":["I will use the tools.","A then B"],"eventKinds":["turn_started","context_prepared","model_invocation_started","model_invocation_completed","checkpoint_created","permission_requested","permission_resolved","tool_execution_started","tool_execution_completed","checkpoint_created","permission_requested","permission_resolved","tool_execution_started","tool_execution_completed","checkpoint_created","tool_result_committed","tool_result_committed","conversation_updated","checkpoint_created","context_prepared","model_invocation_started","model_invocation_completed","checkpoint_created","turn_committed","post_commit_started","post_commit_completed"]},"operation":"runTurn"}',
     ) as Record<string, unknown>;
     await runVector("TurnConformance", "runTurn", vector, false, seam);
   });
