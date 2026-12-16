@@ -34,6 +34,9 @@ const TurnVectors = """
           1
         ],
         "toolResults": 0,
+        "commitAssistantText": [
+          "Hello back"
+        ],
         "eventKinds": [
           "turn_started",
           "context_prepared",
@@ -150,6 +153,10 @@ const TurnVectors = """
         "toolResultOrder": [
           "call-a",
           "call-b"
+        ],
+        "commitAssistantText": [
+          "I will use the tools.",
+          "A then B"
         ],
         "eventKinds": [
           "turn_started",
@@ -280,7 +287,95 @@ const TurnVectors = """
           "call-state"
         ],
         "commitPortability": "delegated",
-        "delegatedState": 1
+        "delegatedState": 1,
+        "commitAssistantText": [
+          "continued"
+        ]
+      }
+    },
+    {
+      "name": "delegated_text_only",
+      "stage": "turn",
+      "description": "A delegated final response that carries no assistant messages still commits exactly one assistant message whose text is the final output. Delegation changes what is replayed to the provider, not what the turn records.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Answer from provider-managed state"
+          }
+        ],
+        "model": [
+          {
+            "output": "delegated answer",
+            "nextPortability": "delegated",
+            "delegatedState": [
+              {
+                "provider": "openai",
+                "kind": "previous_response",
+                "id": "resp_text"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "success",
+        "output": "delegated answer",
+        "iterations": 1,
+        "snapshots": 1,
+        "snapshotStablePrefixes": [
+          1
+        ],
+        "snapshotPortability": [
+          "portable"
+        ],
+        "toolResults": 0,
+        "commitPortability": "delegated",
+        "delegatedState": 1,
+        "commitAssistantText": [
+          "delegated answer"
+        ]
+      }
+    },
+    {
+      "name": "delegated_assistant_message_not_duplicated",
+      "stage": "turn",
+      "description": "When a delegated final response supplies its own assistant message, the turn commits that message once and does not also synthesize one from the output.",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Answer with a provider message"
+          }
+        ],
+        "model": [
+          {
+            "assistant": "provider answer",
+            "output": "provider answer",
+            "nextPortability": "delegated",
+            "delegatedState": [
+              {
+                "provider": "openai",
+                "kind": "previous_response",
+                "id": "resp_message"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "success",
+        "output": "provider answer",
+        "iterations": 1,
+        "snapshots": 1,
+        "snapshotStablePrefixes": [1],
+        "snapshotPortability": ["portable"],
+        "toolResults": 0,
+        "commitPortability": "delegated",
+        "delegatedState": 1,
+        "commitAssistantText": [
+          "provider answer"
+        ]
       }
     },
     {

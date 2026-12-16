@@ -62,7 +62,7 @@ classDiagram
 | ---- | ---- | ----------- |
 | output | unknown | Provider-neutral final output when no additional tool calls are requested |
 | usage | [InvocationUsage](../invocationusage/) | Complete cumulative token usage for this completed invocation, when available |
-| assistantMessages | [Message[]](../message/) | Assistant messages to commit before tool results are made visible |
+| assistantMessages | [Message[]](../message/) | Assistant messages to commit to the turn transcript. Providers return these regardless of context portability: delegated continuation changes what is replayed to the provider, not what the turn records. |
 | toolRequests | [ModelToolRequest[]](../modeltoolrequest/) | Tool requests returned by the provider |
 | nextContextState | [InvocationContextState](../invocationcontextstate/) | Provider-context state to carry into the next invocation |
 | metadata | dictionary | Opaque provider-specific response metadata |

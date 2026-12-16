@@ -108,7 +108,7 @@ pub struct TurnCommit {
     pub status: EngineTurnStatus,
     /// Final output when the turn succeeded
     pub output: Option<serde_json::Value>,
-    /// Canonical conversation messages at commit time
+    /// Canonical conversation messages at commit time; a complete transcript of the turn, including the final assistant reply, whatever the context portability
     pub messages: Vec<Message>,
     /// Number of model loop iterations executed
     pub iterations: i32,
