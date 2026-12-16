@@ -141,6 +141,16 @@ final class EngineTurnVectorsTest {
           commit.contextState.delegatedState.size(),
           name + " delegated state count");
     }
+    if (expected.get("commitAssistantText") != null) {
+      List<String> actual = new ArrayList<>();
+      for (Message message : commit.messages) {
+        if (message.role == Role.ASSISTANT) {
+          actual.add(Messages.text(message));
+        }
+      }
+      assertEquals(
+          stringList(expected.get("commitAssistantText")), actual, name + " committed assistant text");
+    }
 
     // Gapless sequences are the invariant a replay depends on: a hole means an effect was
     // journalled that a resumed run would never see.

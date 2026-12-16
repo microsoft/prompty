@@ -866,6 +866,7 @@ enum VectorAdapters {
       }
       return TurnEngine.ModelTurn(
         output: turn["output"],
+        assistant: turn["assistant"] as? String,
         toolCalls: toolCalls,
         nextPortability: turn["nextPortability"] as? String,
         delegatedState: turn["delegatedState"] as? [Any])
@@ -886,6 +887,7 @@ enum VectorAdapters {
       "snapshotStablePrefixes": result.snapshotStablePrefixes,
       "snapshotPortability": result.snapshotPortability,
       "commitPortability": result.commitPortability,
+      "commitAssistantText": result.commitAssistantText,
       "delegatedState": result.delegatedStateCount,
       "toolResults": result.toolResults.count,
       "toolResultOrder": result.toolResultOrder,

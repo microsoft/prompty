@@ -1115,8 +1115,8 @@ function runNormalize(observed: any, context: AdapterContext): unknown {
  * Drive the provider-agnostic turn engine for one `runTurn` vector.
  *
  * The vector scripts the model as an ordered `model` array (each entry is a
- * tool round `{tools, nextPortability?, delegatedState?}` or a final answer
- * `{output}`), `toolOutputs` by tool-call id, `denyTools` for the permission
+ * tool round `{assistant?, tools, nextPortability?, delegatedState?}` or a final
+ * answer `{assistant?, output}`), `toolOutputs` by tool-call id, `denyTools` for the permission
  * gate, and `cancelBeforeRun`. All snapshot/portability/event accounting lives
  * in the engine.
  */
@@ -1143,6 +1143,7 @@ async function runTurnInvoke(
     }));
     return {
       output: turn.output,
+      assistant: turn.assistant ?? null,
       toolCalls,
       nextPortability: turn.nextPortability ?? null,
       delegatedState: turn.delegatedState ?? null,
@@ -1164,6 +1165,7 @@ async function runTurnInvoke(
     snapshotStablePrefixes: result.snapshotStablePrefixes,
     snapshotPortability: result.snapshotPortability,
     commitPortability: result.commitPortability,
+    commitAssistantText: result.commitAssistantText,
     delegatedState: result.delegatedStateCount,
     toolResults: result.toolResults.length,
     toolResultOrder: result.toolResultOrder,

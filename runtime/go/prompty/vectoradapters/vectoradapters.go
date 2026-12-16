@@ -1159,8 +1159,13 @@ func runTurnInvoke(input any, ctx Context) (any, error) {
 		if raw, ok := turn["delegatedState"]; ok {
 			delegated = toAnySlice(raw)
 		}
+		var assistant *string
+		if text, ok := turn["assistant"].(string); ok {
+			assistant = &text
+		}
 		return prompty.SnapshotModelTurn{
 			Output:          turn["output"],
+			Assistant:       assistant,
 			ToolCalls:       toolCalls,
 			NextPortability: turn["nextPortability"],
 			DelegatedState:  delegated,
@@ -1186,6 +1191,7 @@ func runTurnInvoke(input any, ctx Context) (any, error) {
 		"snapshotStablePrefixes": intsToAny(result.SnapshotStablePrefixes),
 		"snapshotPortability":    stringsToAny(result.SnapshotPortability),
 		"commitPortability":      result.CommitPortability,
+		"commitAssistantText":    stringsToAny(result.CommitAssistantText),
 		"delegatedState":         result.DelegatedStateCount,
 		"toolResults":            len(result.ToolResults),
 		"toolResultOrder":        stringsToAny(result.ToolResultOrder),

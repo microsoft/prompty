@@ -1480,6 +1480,13 @@ async fn run_turn_impl(input: Value) -> Result<Value, VectorError> {
                 .collect()
         })
         .unwrap_or_default();
+    let commit_assistant_text: Vec<Value> = result
+        .commit
+        .messages
+        .iter()
+        .filter(|message| message.role == prompty::types::Role::Assistant)
+        .map(|message| Value::String(message.text_content()))
+        .collect();
 
     Ok(serde_json::json!({
         "status": serde_json::to_value(result.commit.status).unwrap_or(Value::Null),
@@ -1495,6 +1502,7 @@ async fn run_turn_impl(input: Value) -> Result<Value, VectorError> {
         "toolResultOrder": tool_result_order,
         "eventKinds": event_kinds,
         "providerMessages": provider_messages,
+        "commitAssistantText": commit_assistant_text,
     }))
 }
 

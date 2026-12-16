@@ -1700,8 +1700,22 @@ impl TurnState {
             .as_ref()
             .is_none_or(|requests| requests.is_empty())
         {
-            self.messages
-                .extend(response.assistant_messages.clone().unwrap_or_default());
+            let assistant_messages = response.assistant_messages.clone().unwrap_or_default();
+            if assistant_messages.is_empty() {
+                // Providers that keep context provider-side may omit portable
+                // assistant messages; the transcript still records the reply.
+                if let Some(text) = response
+                    .output
+                    .as_ref()
+                    .and_then(serde_json::Value::as_str)
+                    .filter(|text| !text.is_empty())
+                {
+                    self.messages
+                        .push(Message::with_text(crate::model::Role::Assistant, text));
+                }
+            } else {
+                self.messages.extend(assistant_messages);
+            }
             self.pending_model_response = None;
         } else {
             self.pending_model_response = Some(response.clone());

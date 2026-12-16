@@ -31,6 +31,8 @@ export interface TurnToolCall {
 /** A normalized single model turn. */
 export interface TurnModelTurn {
   output?: unknown;
+  /** Assistant message text the provider returned for this model turn, if any. */
+  assistant?: string | null;
   toolCalls?: TurnToolCall[];
   nextPortability?: string | null;
   delegatedState?: unknown[] | null;
@@ -52,6 +54,8 @@ export interface TurnResult {
   snapshotStablePrefixes: number[];
   snapshotPortability: string[];
   commitPortability: string;
+  /** Text of each assistant message the turn committed, in order. */
+  commitAssistantText: string[];
   delegatedStateCount: number;
   toolResults: TurnToolResult[];
   toolResultOrder: string[];
@@ -95,6 +99,7 @@ export async function runTurnEngine(
     snapshotStablePrefixes: [],
     snapshotPortability: [],
     commitPortability: PORTABILITY_PORTABLE,
+    commitAssistantText: [],
     delegatedStateCount: 0,
     toolResults: [],
     toolResultOrder: [],
@@ -140,8 +145,21 @@ export async function runTurnEngine(
     }
 
     const toolCalls = turn.toolCalls ?? [];
+    const assistant = turn.assistant ?? null;
+    if (assistant !== null) {
+      result.commitAssistantText.push(assistant);
+    }
     if (toolCalls.length === 0) {
       result.output = turn.output ?? null;
+      // A delegated final response may carry no assistant message; the turn
+      // still records the reply so the committed transcript is complete.
+      if (
+        assistant === null &&
+        typeof result.output === "string" &&
+        result.output.length > 0
+      ) {
+        result.commitAssistantText.push(result.output);
+      }
       result.commitPortability = pendingPortability;
       result.delegatedStateCount = delegatedState.length;
       emit("turn_committed");

@@ -1035,6 +1035,7 @@ struct VectorExpected {
     snapshot_stable_prefixes: Vec<usize>,
     commit_portability: Option<ContextPortability>,
     delegated_state: Option<usize>,
+    commit_assistant_text: Option<Vec<String>>,
     #[serde(default)]
     event_kinds: Vec<EngineEventKind>,
 }
@@ -1461,6 +1462,20 @@ async fn canonical_turn_engine_matches_vectors() {
                     .map_or(0, |state| state.len()),
                 count,
                 "{} delegated state",
+                vector.name
+            );
+        }
+        if let Some(texts) = &vector.expected.commit_assistant_text {
+            assert_eq!(
+                &result
+                    .commit
+                    .messages
+                    .iter()
+                    .filter(|message| message.role == Role::Assistant)
+                    .map(Message::text_content)
+                    .collect::<Vec<_>>(),
+                texts,
+                "{} committed assistant text",
                 vector.name
             );
         }
