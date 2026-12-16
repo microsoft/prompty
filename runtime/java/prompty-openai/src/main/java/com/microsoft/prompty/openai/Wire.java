@@ -239,8 +239,32 @@ public final class Wire {
     for (Map.Entry<String, Object> entry : options.additionalProperties.entrySet()) {
       if (overwrite || !args.containsKey(entry.getKey())) {
         args.put(entry.getKey(), entry.getValue());
+      } else {
+        mergeNested(args, entry.getKey(), entry.getValue());
       }
     }
+  }
+
+  /**
+   * Deep-merge a passthrough object into a container the mapped options already populated
+   * (e.g. {@code reasoning.summary} beside a typed {@code reasoning.effort}, §7.4.2). Only
+   * missing keys are filled, so mapped values still win.
+   */
+  @SuppressWarnings("unchecked")
+  private static void mergeNested(Map<String, Object> target, String key, Object value) {
+    if (!(target.get(key) instanceof Map<?, ?> existing) || !(value instanceof Map<?, ?> incoming)) {
+      return;
+    }
+    Map<String, Object> merged = new LinkedHashMap<>((Map<String, Object>) existing);
+    for (Map.Entry<?, ?> child : incoming.entrySet()) {
+      String childKey = String.valueOf(child.getKey());
+      if (!merged.containsKey(childKey)) {
+        merged.put(childKey, child.getValue());
+      } else {
+        mergeNested(merged, childKey, child.getValue());
+      }
+    }
+    target.put(key, merged);
   }
 
   /**

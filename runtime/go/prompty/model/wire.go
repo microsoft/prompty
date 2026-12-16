@@ -34,7 +34,7 @@ func BuildWireRequest(input map[string]interface{}) (map[string]interface{}, err
 	case "chat":
 		return buildOpenAIChatWire(modelID, messages, tools, options, outputs), nil
 	case "responses":
-		return buildOpenAIResponsesWire(modelID, messages, tools, outputs), nil
+		return buildOpenAIResponsesWire(modelID, messages, tools, options, outputs), nil
 	case "embedding":
 		return buildOpenAIEmbeddingWire(modelID, messages), nil
 	case "image":
@@ -129,8 +129,9 @@ func openAIChatTools(tools []map[string]interface{}) []interface{} {
 // OpenAI responses API
 // -----------------------------------------------------------------------------
 
-func buildOpenAIResponsesWire(modelID string, messages, tools []map[string]interface{}, outputs []map[string]interface{}) map[string]interface{} {
+func buildOpenAIResponsesWire(modelID string, messages, tools []map[string]interface{}, options map[string]interface{}, outputs []map[string]interface{}) map[string]interface{} {
 	body := map[string]interface{}{"model": modelID}
+	applyResponsesOptions(body, options)
 
 	var systemTexts []string
 	input := make([]interface{}, 0, len(messages))
@@ -432,6 +433,43 @@ func applyOpenAIOptions(body, options map[string]interface{}) {
 	// additionalProperties are spread directly into the request body.
 	for k, v := range opts.AdditionalProperties {
 		body[k] = v
+	}
+}
+
+// applyResponsesOptions maps typed options through the "responses" wire map
+// (which nests reasoningEffort under reasoning.effort, spec §7.4.2) and then
+// deep-merges additionalProperties, filling only missing keys so typed values win.
+func applyResponsesOptions(body, options map[string]interface{}) {
+	if len(options) == 0 {
+		return
+	}
+	opts, err := LoadModelOptions(options, NewLoadContext())
+	if err != nil {
+		return
+	}
+	for k, v := range opts.ToWire("responses") {
+		body[k] = v
+	}
+	mergeMissing(body, opts.AdditionalProperties)
+}
+
+func mergeMissing(dst, src map[string]interface{}) {
+	for k, v := range src {
+		existing, ok := dst[k]
+		if !ok {
+			dst[k] = v
+			continue
+		}
+		dm, dok := existing.(map[string]interface{})
+		sm, sok := v.(map[string]interface{})
+		if dok && sok {
+			copied := make(map[string]interface{}, len(dm))
+			for ck, cv := range dm {
+				copied[ck] = cv
+			}
+			mergeMissing(copied, sm)
+			dst[k] = copied
+		}
 	}
 }
 

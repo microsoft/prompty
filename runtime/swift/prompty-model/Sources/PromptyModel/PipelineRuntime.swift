@@ -368,7 +368,7 @@ public func buildWireRequest(_ input: [String: Any]) throws -> [String: Any] {
   if provider == "anthropic" { return buildAnthropicWire(modelID, messages, tools, options) }
   switch apiType {
   case "chat": return buildOpenAIChatWire(modelID, messages, tools, options, outputs)
-  case "responses": return buildOpenAIResponsesWire(modelID, messages, tools, outputs)
+  case "responses": return buildOpenAIResponsesWire(modelID, messages, tools, options, outputs)
   case "embedding": return buildOpenAIEmbeddingWire(modelID, messages)
   case "image": return buildOpenAIImageWire(modelID, messages)
   default: throw TypraRuntimeError.unsupported("unsupported apiType \(apiType) for wire request")
@@ -419,8 +419,9 @@ private func openAIChatTools(_ tools: [[String: Any]]) -> [[String: Any]]? {
   }
 }
 
-private func buildOpenAIResponsesWire(_ modelID: String, _ messages: [[String: Any]], _ tools: [[String: Any]], _ outputs: [[String: Any]]) -> [String: Any] {
+private func buildOpenAIResponsesWire(_ modelID: String, _ messages: [[String: Any]], _ tools: [[String: Any]], _ options: [String: Any], _ outputs: [[String: Any]]) -> [String: Any] {
   var body: [String: Any] = ["model": modelID]
+  applyResponsesOptions(&body, options)
   var systemTexts: [String] = []
   var input: [[String: Any]] = []
   for msg in messages {
@@ -593,6 +594,27 @@ private func applyOpenAIOptions(_ body: inout [String: Any], _ options: [String:
   guard !options.isEmpty, let opts = try? ModelOptions.load(options) else { return }
   for (key, value) in (try? opts.toWire("openai")) ?? [:] { body[key] = value }
   for (key, value) in opts.additionalProperties ?? [:] { body[key] = value }
+}
+
+/// Responses options: typed fields via the "responses" wire map (reasoningEffort
+/// nests as reasoning.effort, §7.4.2), then additionalProperties deep-merged so
+/// only missing keys are filled and typed values win.
+private func applyResponsesOptions(_ body: inout [String: Any], _ options: [String: Any]) {
+  guard !options.isEmpty, let opts = try? ModelOptions.load(options) else { return }
+  for (key, value) in (try? opts.toWire("responses")) ?? [:] { body[key] = value }
+  body = mergeMissingWire(body, opts.additionalProperties ?? [:])
+}
+
+private func mergeMissingWire(_ target: [String: Any], _ source: [String: Any]) -> [String: Any] {
+  var merged = target
+  for (key, value) in source {
+    if merged[key] == nil {
+      merged[key] = value
+    } else if let existing = merged[key] as? [String: Any], let incoming = value as? [String: Any] {
+      merged[key] = mergeMissingWire(existing, incoming)
+    }
+  }
+  return merged
 }
 
 private func audioFormat(_ mediaType: String?) -> String {

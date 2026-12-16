@@ -10,6 +10,7 @@ Also provides shared wire-format helpers used by the Azure executor.
 
 from __future__ import annotations
 
+import copy
 import re
 import warnings
 from typing import Any
@@ -325,6 +326,12 @@ def _apply_openai_reasoning_guard(model_id: str, opts: dict[str, Any]) -> None:
                 opts.pop(key, None)
     else:
         opts.pop("reasoning_effort", None)
+        # Responses API nests effort as reasoning.effort (§7.4.2)
+        reasoning = opts.get("reasoning")
+        if isinstance(reasoning, dict):
+            reasoning.pop("effort", None)
+            if not reasoning:
+                opts.pop("reasoning", None)
 
 
 # ---------------------------------------------------------------------------
@@ -342,13 +349,21 @@ def _build_responses_options(agent: Agent) -> dict[str, Any]:
     if not mo.stop_sequences:
         opts.pop("stop", None)
 
-    # Pass through additional properties
+    # Deep-merge additional properties; typed (mapped) values win (§7.4.2)
     if mo.additional_properties:
-        for k, v in mo.additional_properties.items():
-            if k not in opts:
-                opts[k] = v
+        _merge_missing(opts, mo.additional_properties)
 
     return opts
+
+
+def _merge_missing(dst: dict[str, Any], src: dict[str, Any]) -> None:
+    """Recursively copy ``src`` keys absent from ``dst``; existing leaves win."""
+    for k, v in src.items():
+        existing = dst.get(k)
+        if isinstance(existing, dict) and isinstance(v, dict):
+            _merge_missing(existing, v)
+        elif k not in dst:
+            dst[k] = copy.deepcopy(v)
 
 
 def _responses_tools_to_wire(agent: Agent) -> list[dict[str, Any]] | None:
