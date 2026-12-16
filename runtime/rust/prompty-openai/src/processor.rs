@@ -112,6 +112,10 @@ pub fn process_invocation_response_with_context(
             metadata: Value::Null,
         })
         .collect::<Vec<_>>();
+    // Assistant messages are always returned so the turn transcript is
+    // complete; the continuation boundary records them so the executor does
+    // not replay them as input on the next delegated request.
+    let assistant_messages = portable_assistant_messages(response);
     let next_context_state = Some(
         response
             .get("object")
@@ -130,6 +134,7 @@ pub fn process_invocation_response_with_context(
                     metadata: serde_json::json!({
                         RESPONSES_CONTINUATION_BOUNDARY: {
                             "inputMessages": request.context.messages,
+                            "outputMessages": assistant_messages,
                         },
                     }),
                 }]),
@@ -139,11 +144,6 @@ pub fn process_invocation_response_with_context(
                 delegated_state: None,
             }),
     );
-    let assistant_messages = next_context_state
-        .as_ref()
-        .filter(|state| state.portability == InvocationContextPortability::Portable)
-        .map(|_| portable_assistant_messages(response))
-        .unwrap_or_default();
 
     Ok(ModelInvocationResponse {
         output: tool_requests.is_empty().then_some(output),
@@ -866,6 +866,14 @@ mod tests {
             serde_json::to_value(initial_messages).unwrap()
         );
         assert_eq!(result.output, Some(json!("Hello from Responses")));
+        let assistant_messages = result.assistant_messages.as_ref().unwrap();
+        assert_eq!(assistant_messages.len(), 1);
+        assert_eq!(assistant_messages[0].role, Role::Assistant);
+        assert_eq!(assistant_messages[0].text_content(), "Hello from Responses");
+        assert_eq!(
+            delegated_state[0].metadata[RESPONSES_CONTINUATION_BOUNDARY]["outputMessages"],
+            serde_json::to_value(assistant_messages).unwrap()
+        );
     }
 
     #[test]
