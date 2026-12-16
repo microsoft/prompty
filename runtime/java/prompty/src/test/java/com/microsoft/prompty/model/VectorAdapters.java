@@ -1187,6 +1187,13 @@ public final class VectorAdapters {
     observed.put("toolResultOrder", toolResultOrder);
     observed.put("eventKinds", eventKinds);
     observed.put("providerMessages", providerMessages);
+    List<Object> commitAssistantText = new ArrayList<>();
+    for (Message message : commit.messages) {
+      if (message.role == Role.ASSISTANT) {
+        commitAssistantText.add(Messages.text(message));
+      }
+    }
+    observed.put("commitAssistantText", commitAssistantText);
     if (commit.contextState != null) {
       observed.put("commitPortability", commit.contextState.portability.value);
       observed.put(

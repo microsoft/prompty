@@ -81,6 +81,7 @@ class TurnModelTurn:
     """
 
     output: Any = None
+    assistant: str | None = None
     tool_calls: list[TurnToolCall] = field(default_factory=list)
     next_portability: str | None = None
     delegated_state: list | None = None
@@ -106,6 +107,7 @@ class TurnResult:
     snapshot_stable_prefixes: list[int] = field(default_factory=list)
     snapshot_portability: list[str] = field(default_factory=list)
     commit_portability: str = PORTABILITY_PORTABLE
+    commit_assistant_text: list[str] = field(default_factory=list)
     delegated_state_count: int = 0
     tool_results: list[TurnToolResult] = field(default_factory=list)
     tool_result_order: list[str] = field(default_factory=list)
@@ -173,8 +175,15 @@ def run_turn(
             pending_portability = PORTABILITY_DELEGATED
             delegated_state = turn.delegated_state or []
 
+        if turn.assistant is not None:
+            result.commit_assistant_text.append(turn.assistant)
+
         if not turn.tool_calls:
             result.output = turn.output
+            # A delegated final response may carry no assistant message; the turn
+            # still records the reply so the committed transcript is complete.
+            if turn.assistant is None and isinstance(turn.output, str) and turn.output:
+                result.commit_assistant_text.append(turn.output)
             result.commit_portability = pending_portability
             result.delegated_state_count = len(delegated_state)
             emit("turn_committed")

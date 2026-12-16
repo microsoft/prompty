@@ -77,6 +77,7 @@ final class TurnVectorTests: XCTestCase {
       scripted.append(
         TurnEngine.ModelTurn(
           output: turn["output"],
+          assistant: turn["assistant"] as? String,
           toolCalls: toolCalls,
           nextPortability: turn["nextPortability"] as? String,
           delegatedState: turn["delegatedState"] as? [Any]))
@@ -102,6 +103,7 @@ final class TurnVectorTests: XCTestCase {
       "snapshotStablePrefixes": result.snapshotStablePrefixes,
       "snapshotPortability": result.snapshotPortability,
       "commitPortability": result.commitPortability,
+      "commitAssistantText": result.commitAssistantText,
       "delegatedState": result.delegatedStateCount,
       "toolResults": result.toolResults.count,
       "toolResultOrder": result.toolResultOrder,

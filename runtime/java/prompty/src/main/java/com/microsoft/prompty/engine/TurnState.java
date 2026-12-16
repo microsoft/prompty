@@ -19,6 +19,8 @@ import java.util.List;
  */
 final class TurnState {
 
+  private static final System.Logger LOGGER = System.getLogger(TurnState.class.getName());
+
   String sessionId;
   String turnId;
   String runId;
@@ -101,8 +103,15 @@ final class TurnState {
     List<ModelToolRequest> toolRequests =
         response.toolRequests == null ? new ArrayList<>() : new ArrayList<>(response.toolRequests);
     if (toolRequests.isEmpty()) {
-      if (response.assistantMessages != null) {
+      if (response.assistantMessages != null && !response.assistantMessages.isEmpty()) {
         messages.addAll(response.assistantMessages);
+      } else if (response.output instanceof String text && !text.isEmpty()) {
+        // Providers that keep context provider-side may omit portable assistant messages; the
+        // transcript still records the reply.
+        LOGGER.log(
+            System.Logger.Level.DEBUG,
+            "Synthesizing final assistant message from output; provider returned none");
+        messages.add(Message.assistant(text));
       }
       pendingModelResponse = null;
     } else {

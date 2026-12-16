@@ -31,6 +31,9 @@ public sealed class SnapshotModelTurn
     /// <summary>The tool calls requested by this turn.</summary>
     public IReadOnlyList<SnapshotToolCall> ToolCalls { get; init; } = [];
 
+    /// <summary>Assistant message text the provider returned for this turn, if any.</summary>
+    public string? Assistant { get; init; }
+
     /// <summary>The portability transition declared by this turn.</summary>
     public string? NextPortability { get; init; }
 
@@ -74,6 +77,9 @@ public sealed class SnapshotTurnResult
 
     /// <summary>Portability carried at commit time.</summary>
     public string CommitPortability { get; set; } = SnapshotTurnEngine.PortabilityPortable;
+
+    /// <summary>Text of each assistant message the turn committed, in order.</summary>
+    public List<string> CommitAssistantText { get; } = [];
 
     /// <summary>Count of delegated provider-state entries at commit.</summary>
     public int DelegatedStateCount { get; set; }
@@ -173,9 +179,20 @@ public static class SnapshotTurnEngine
                 delegatedState = turn.DelegatedState ?? [];
             }
 
+            if (turn.Assistant is not null)
+            {
+                result.CommitAssistantText.Add(turn.Assistant);
+            }
+
             if (turn.ToolCalls.Count == 0)
             {
                 result.Output = turn.Output;
+                // A delegated final response may carry no assistant message; the turn
+                // still records the reply so the committed transcript is complete.
+                if (turn.Assistant is null && turn.Output is JsonValue v && v.TryGetValue<string>(out var text) && text.Length > 0)
+                {
+                    result.CommitAssistantText.Add(text);
+                }
                 result.CommitPortability = pendingPortability;
                 result.DelegatedStateCount = delegatedState.Count;
                 Emit("turn_committed");
