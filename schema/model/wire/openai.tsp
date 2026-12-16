@@ -32,7 +32,9 @@ namespace Prompty;
 @@knownAs(ModelOptions.temperature, "responses", "temperature");
 @@knownAs(ModelOptions.maxOutputTokens, "responses", "max_output_tokens");
 @@knownAs(ModelOptions.topP, "responses", "top_p");
-@@knownAs(ModelOptions.reasoningEffort, "responses", "reasoning_effort");
+// The Responses API nests reasoning effort as `reasoning: { effort }` and
+// rejects the flat Chat Completions `reasoning_effort` key with a 400.
+@@knownAs(ModelOptions.reasoningEffort, "responses", #["reasoning", "effort"]);
 
 // TokenUsage → OpenAI usage field names
 @@knownAs(TokenUsage.promptTokens, "openai", "prompt_tokens");

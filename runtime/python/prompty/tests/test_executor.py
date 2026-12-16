@@ -143,6 +143,33 @@ class TestBuildOptions:
         assert opts == {}
 
 
+class TestResponsesReasoningGuard:
+    def _args(self, model_id: str, options: dict) -> dict:
+        agent = Agent.load(
+            {
+                "name": "t",
+                "model": {"id": model_id, "provider": "openai", "apiType": "responses", "options": options},
+            }
+        )
+        return OpenAIExecutor()._build_responses_args(agent, _make_messages())
+
+    def test_reasoning_model_keeps_nested_effort(self):
+        args = self._args("gpt-5", {"reasoningEffort": "low"})
+        assert args["reasoning"] == {"effort": "low"}
+        assert "reasoning_effort" not in args
+
+    def test_non_reasoning_model_drops_nested_effort_keeps_siblings(self):
+        args = self._args(
+            "gpt-4o",
+            {"reasoningEffort": "low", "additionalProperties": {"reasoning": {"summary": "auto"}}},
+        )
+        assert args["reasoning"] == {"summary": "auto"}
+
+    def test_non_reasoning_model_drops_empty_reasoning(self):
+        args = self._args("gpt-4o", {"reasoningEffort": "low"})
+        assert "reasoning" not in args
+
+
 class TestToolsToWire:
     def test_function_tool(self):
         agent = _make_agent(

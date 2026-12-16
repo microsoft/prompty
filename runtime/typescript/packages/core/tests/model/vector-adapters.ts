@@ -479,6 +479,7 @@ function makeAgentForWire(input: any): Agent {
     frequencyPenalty: opts.frequencyPenalty,
     presencePenalty: opts.presencePenalty,
     seed: opts.seed,
+    reasoningEffort: opts.reasoningEffort,
     stopSequences: opts.stopSequences,
     additionalProperties: opts.additionalProperties,
   });

@@ -218,10 +218,16 @@ function fixSwiftReasoningEffortWireValue(path) {
     return;
   }
   const content = readFileSync(path, "utf8");
-  const patched = content.replaceAll(
-    "let value = self.reasoningEffort { result[wireKey] = value }",
-    "let value = self.reasoningEffort { result[wireKey] = value.rawValue }",
-  );
+  const patched = content
+    .replaceAll(
+      "let value = self.reasoningEffort { result[wireKey] = value }",
+      "let value = self.reasoningEffort { result[wireKey] = value.rawValue }",
+    )
+    // Nested wire-path form (emitted once any field maps to a nested path).
+    .replaceAll(
+      "let value = self.reasoningEffort { setWirePath(&result, wirePath[...], value) }",
+      "let value = self.reasoningEffort { setWirePath(&result, wirePath[...], value.rawValue) }",
+    );
   if (patched !== content) {
     writeFileSync(path, patched);
   }

@@ -6,6 +6,7 @@ import {
 import {
   turn,
   ExecuteError,
+  isRetryableLlmError,
 } from "../src/core/pipeline.js";
 import {
   registerRenderer,
@@ -377,6 +378,60 @@ describe("LLM Call Retry (§9.10)", () => {
     const err = await settled;
     expect(err).toBeInstanceOf(ExecuteError);
     expect(callCount).toBe(1); // Only one attempt
+  });
+
+  function statusExecutor(status: number, counter: { calls: number }): Executor {
+    return {
+      async execute(): Promise<unknown> {
+        counter.calls++;
+        throw Object.assign(new Error(`HTTP ${status}`), { status });
+      },
+      formatToolMessages() { return []; },
+    };
+  }
+
+  it.each([400, 401, 403, 404, 422])("fails fast on non-retryable HTTP %i", async (status) => {
+    const counter = { calls: 0 };
+    registerExecutor("retrymock", statusExecutor(status, counter));
+    registerProcessor("retrymock", new MockProcessor());
+    const events: string[] = [];
+
+    const promise = turn(makeAgent(), { name: "Test" }, {
+      tools: { greet: () => "hi" } as any,
+      maxLlmRetries: 3,
+      onEvent: ((type: string) => events.push(type)) as any,
+    });
+    const settled = promise.catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+    const err = await settled;
+
+    expect(err).not.toBeInstanceOf(ExecuteError);
+    expect((err as { status: number }).status).toBe(status);
+    expect(counter.calls).toBe(1);
+    expect(events).not.toContain("retry");
+  });
+
+  it.each([408, 409, 429, 500, 503])("retries transient HTTP %i", async (status) => {
+    const counter = { calls: 0 };
+    registerExecutor("retrymock", statusExecutor(status, counter));
+    registerProcessor("retrymock", new MockProcessor());
+
+    const promise = turn(makeAgent(), { name: "Test" }, {
+      tools: { greet: () => "hi" } as any,
+      maxLlmRetries: 2,
+    });
+    const settled = promise.catch((e: unknown) => e);
+    await vi.runAllTimersAsync();
+
+    expect(await settled).toBeInstanceOf(ExecuteError);
+    expect(counter.calls).toBe(2);
+  });
+
+  it("classifies HTTP status on the cause chain", () => {
+    const wrapped = new Error("wrapped", { cause: Object.assign(new Error("bad"), { status: 400 }) });
+    expect(isRetryableLlmError(wrapped)).toBe(false);
+    expect(isRetryableLlmError({ response: { status: 503 } })).toBe(true);
+    expect(isRetryableLlmError(new Error("ECONNRESET"))).toBe(true);
   });
 });
 

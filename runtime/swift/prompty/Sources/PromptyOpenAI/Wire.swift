@@ -177,9 +177,27 @@ public enum OpenAIWire {
     _ args: inout [String: Any], _ options: ModelOptions?, overwrite: Bool
   ) {
     guard let extras = options?.additionalProperties else { return }
-    for (key, value) in extras where overwrite || args[key] == nil {
-      args[key] = value
+    for (key, value) in extras {
+      if overwrite || args[key] == nil {
+        args[key] = value
+      } else if let existing = args[key] as? [String: Any], let incoming = value as? [String: Any] {
+        // Deep-merge into containers the mapped options populated (e.g.
+        // reasoning.summary beside a typed reasoning.effort, §7.4.2).
+        args[key] = mergeMissing(existing, incoming)
+      }
     }
+  }
+
+  static func mergeMissing(_ target: [String: Any], _ source: [String: Any]) -> [String: Any] {
+    var merged = target
+    for (key, value) in source {
+      if merged[key] == nil {
+        merged[key] = value
+      } else if let existing = merged[key] as? [String: Any], let incoming = value as? [String: Any] {
+        merged[key] = mergeMissing(existing, incoming)
+      }
+    }
+    return merged
   }
 
   /// `ModelOptions` stores fractional values as `Float`. Widening a `Float` to

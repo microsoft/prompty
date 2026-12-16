@@ -670,11 +670,23 @@ fn apply_responses_options(args: &mut Map<String, Value>, opts: &Option<ModelOpt
         }
     }
 
-    // additionalProperties — pass through without overwriting
+    // additionalProperties — deep-merge without overwriting typed values (§7.4.2)
     if let Some(map) = opts.additional_properties.as_object() {
-        for (k, v) in map {
-            if !args.contains_key(k) {
-                args.insert(k.clone(), v.clone());
+        merge_missing(args, map);
+    }
+}
+
+/// Recursively copy `src` entries into `dst` where absent; existing leaves win
+/// and sibling keys inside shared object containers are preserved.
+fn merge_missing(dst: &mut Map<String, Value>, src: &Map<String, Value>) {
+    for (k, v) in src {
+        match (dst.get_mut(k), v) {
+            (Some(Value::Object(existing)), Value::Object(incoming)) => {
+                merge_missing(existing, incoming);
+            }
+            (Some(_), _) => {}
+            (None, _) => {
+                dst.insert(k.clone(), v.clone());
             }
         }
     }

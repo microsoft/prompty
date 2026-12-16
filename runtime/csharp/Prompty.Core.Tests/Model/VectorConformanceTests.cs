@@ -9421,7 +9421,128 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector150WireConformanceToRequestResponsesSimple()
+    public async Task Vector150WireConformanceToRequestResponsesReasoningEffort()
+    {
+        string vectorJson = """
+{
+  "name": "responses_reasoning_effort",
+  "description": "\u00a77.4.2 \u2014 Responses API: reasoningEffort MUST nest as reasoning.effort; the flat Chat Completions key reasoning_effort MUST be absent (the API rejects it with 400).",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "responses",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "responses",
+    "model_id": "gpt-5",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Think briefly"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {
+      "maxOutputTokens": 256,
+      "reasoningEffort": "low"
+    },
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "gpt-5",
+      "input": [
+        {
+          "role": "user",
+          "content": "Think briefly"
+        }
+      ],
+      "max_output_tokens": 256,
+      "reasoning": {
+        "effort": "low"
+      }
+    }
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector151WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties()
+    {
+        string vectorJson = """
+{
+  "name": "responses_reasoning_effort_merges_additional_properties",
+  "description": "\u00a77.4.2 \u2014 Responses API: additionalProperties deep-merge into the reasoning container; typed reasoningEffort wins over a conflicting passthrough effort, and sibling keys such as summary survive.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "responses",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "responses",
+    "model_id": "gpt-5",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Think briefly"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {
+      "reasoningEffort": "low",
+      "additionalProperties": {
+        "reasoning": {
+          "effort": "high",
+          "summary": "auto"
+        }
+      }
+    },
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "gpt-5",
+      "input": [
+        {
+          "role": "user",
+          "content": "Think briefly"
+        }
+      ],
+      "reasoning": {
+        "effort": "low",
+        "summary": "auto"
+      }
+    }
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector152WireConformanceToRequestResponsesSimple()
     {
         string vectorJson = """
 {
@@ -9482,7 +9603,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector151WireConformanceToRequestResponsesStructuredOutput()
+    public async Task Vector153WireConformanceToRequestResponsesStructuredOutput()
     {
         string vectorJson = """
 {
@@ -9571,7 +9692,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector152WireConformanceToRequestResponsesWithTools()
+    public async Task Vector154WireConformanceToRequestResponsesWithTools()
     {
         string vectorJson = """
 {
@@ -9653,7 +9774,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector153WireConformanceToRequestStructuredOutput()
+    public async Task Vector155WireConformanceToRequestStructuredOutput()
     {
         string vectorJson = """
 {
@@ -9738,7 +9859,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector154WireConformanceToRequestStructuredOutputNestedOptional()
+    public async Task Vector156WireConformanceToRequestStructuredOutputNestedOptional()
     {
         string vectorJson = """
 {
@@ -9842,7 +9963,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector155WireConformanceToRequestToolsBindingsStripped()
+    public async Task Vector157WireConformanceToRequestToolsBindingsStripped()
     {
         string vectorJson = """
 {
@@ -9936,7 +10057,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector156WireConformanceToRequestToolsFunctionWire()
+    public async Task Vector158WireConformanceToRequestToolsFunctionWire()
     {
         string vectorJson = """
 {
@@ -10020,7 +10141,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector157WireConformanceToRequestToolsNullWhenEmpty()
+    public async Task Vector159WireConformanceToRequestToolsNullWhenEmpty()
     {
         string vectorJson = """
 {
@@ -10071,7 +10192,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector158WireConformanceToRequestToolsStrictMode()
+    public async Task Vector160WireConformanceToRequestToolsStrictMode()
     {
         string vectorJson = """
 {

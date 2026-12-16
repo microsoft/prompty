@@ -237,6 +237,7 @@ impl LiveFailureState {
             InvokerError::ExecuteIndeterminate { metadata, .. } => {
                 PortError::indeterminate_with_metadata(message.clone(), metadata.clone())
             }
+            _ if !error.is_retryable() => PortError::non_retryable(message),
             _ => PortError::new(message),
         };
         *self.invoker.lock().expect("live failure lock poisoned") = Some(error);
@@ -1360,7 +1361,7 @@ pub(super) async fn turn_with_engine_request(
                         ),
                         messages: result.commit.messages,
                     })),
-                    "model_outcome_unknown" => Err(failures
+                    "model_outcome_unknown" | "model_non_retryable" => Err(failures
                         .take_invoker()
                         .unwrap_or_else(|| InvokerError::Execute(message.clone().into()))),
                     "max_iterations" => Err(InvokerError::Execute(

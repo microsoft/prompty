@@ -711,7 +711,9 @@ impl TurnEngine {
                         }
                         attempt += 1;
                         let outcome_unknown = source.outcome_unknown;
-                        let exhausted = outcome_unknown || attempt >= state.max_model_attempts;
+                        let non_retryable = !outcome_unknown && !source.retryable;
+                        let exhausted =
+                            outcome_unknown || non_retryable || attempt >= state.max_model_attempts;
                         let reason = source.to_string();
                         self.emit(
                             &mut state,
@@ -721,6 +723,7 @@ impl TurnEngine {
                             json!({
                                 "attempt": attempt - 1,
                                 "exhausted": exhausted,
+                                "retryable": !non_retryable,
                                 "outcomeUnknown": outcome_unknown,
                                 "message": reason,
                             }),
@@ -744,6 +747,11 @@ impl TurnEngine {
                                     &reason,
                                     &cancellation,
                                 )
+                                .await;
+                        }
+                        if non_retryable {
+                            return self
+                                .commit_failed(state, "model_non_retryable", &reason, &cancellation)
                                 .await;
                         }
                         if exhausted {

@@ -522,6 +522,44 @@ export async function invoke<T = unknown>(
 // LLM call retry (§9.10)
 // ---------------------------------------------------------------------------
 
+const RETRYABLE_HTTP_STATUSES = new Set([408, 409, 429]);
+
+/** Return the provider HTTP status carried by `err` or its `cause` chain. */
+export function httpStatusOf(err: unknown): number | undefined {
+  const seen = new Set<unknown>();
+  let current: unknown = err;
+  while (current && typeof current === "object" && !seen.has(current)) {
+    seen.add(current);
+    const record = current as Record<string, unknown>;
+    const response = record.response as Record<string, unknown> | undefined;
+    for (const candidate of [
+      record.status,
+      record.statusCode,
+      response?.status,
+    ]) {
+      if (
+        typeof candidate === "number" &&
+        Number.isInteger(candidate) &&
+        candidate >= 100 &&
+        candidate <= 599
+      ) {
+        return candidate;
+      }
+    }
+    current = record.cause;
+  }
+  return undefined;
+}
+
+/** §9.10: retry 408/409/429/5xx and errors without an HTTP status (connection, timeout). */
+export function isRetryableLlmError(err: unknown): boolean {
+  const status = httpStatusOf(err);
+  return (
+    status === undefined ||
+    RETRYABLE_HTTP_STATUSES.has(status) ||
+    (status >= 500 && status <= 599)
+  );
+}
 /**
  * Invoke executor.execute with exponential-backoff retry on transient failures.
  * Respects AbortSignal for cancellation during backoff.
@@ -541,6 +579,8 @@ async function invokeWithRetry(
     } catch (err) {
       // Never retry cancellation
       if (err instanceof CancelledError) throw err;
+      // Deterministic 4xx: fail fast with the provider error unchanged
+      if (!isRetryableLlmError(err)) throw err;
       attempts++;
       if (attempts >= maxRetries) {
         throw new ExecuteError(

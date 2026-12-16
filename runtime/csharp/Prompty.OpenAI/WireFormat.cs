@@ -272,6 +272,12 @@ public static class WireFormat
                 options.MaxOutputTokenCount = (int)opts.MaxOutputTokens;
             if (opts.TopP is not null)
                 options.TopP = (float)opts.TopP;
+            // Responses nests effort as reasoning.effort (§7.4.2)
+            if (!string.IsNullOrEmpty(opts.ReasoningEffort))
+                options.ReasoningOptions = new ResponseReasoningOptions
+                {
+                    ReasoningEffortLevel = new ResponseReasoningEffortLevel(opts.ReasoningEffort),
+                };
         }
 
         // Tools — flat Responses format
@@ -293,7 +299,40 @@ public static class WireFormat
                 jsonSchemaIsStrict: true);
         }
 
+        // additionalProperties deep-merge; typed (mapped) values win (§7.4.2)
+        if (opts?.AdditionalProperties is { Count: > 0 })
+            options = MergeMissingResponsesProperties(options, opts.AdditionalProperties);
+
         return options;
+    }
+
+    /// <summary>
+    /// Deep-merge passthrough keys into <see cref="CreateResponseOptions"/> by
+    /// round-tripping through JSON. Keys already set by typed options win; sibling
+    /// keys inside shared containers (e.g. <c>reasoning.summary</c>) survive.
+    /// </summary>
+    private static CreateResponseOptions MergeMissingResponsesProperties(
+        CreateResponseOptions options, IDictionary<string, object?> additional)
+    {
+        var wire = ModelReaderWriter.Write(options, ModelReaderWriterOptions.Json);
+        var obj = JsonNode.Parse(wire.ToString())?.AsObject() ?? new JsonObject();
+        var src = JsonSerializer.SerializeToNode(additional)?.AsObject() ?? new JsonObject();
+        MergeMissing(obj, src);
+
+        return ModelReaderWriter.Read<CreateResponseOptions>(
+                   BinaryData.FromString(obj.ToJsonString()), ModelReaderWriterOptions.Json)
+               ?? options;
+    }
+
+    private static void MergeMissing(JsonObject dst, JsonObject src)
+    {
+        foreach (var kvp in src)
+        {
+            if (dst[kvp.Key] is JsonObject existing && kvp.Value is JsonObject incoming)
+                MergeMissing(existing, incoming);
+            else if (!dst.ContainsKey(kvp.Key))
+                dst[kvp.Key] = kvp.Value?.DeepClone();
+        }
     }
 
     /// <summary>

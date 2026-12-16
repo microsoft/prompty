@@ -226,7 +226,8 @@ def test_to_wire_modeloptions():
     responses_wire = instance.to_wire("responses")
     assert "max_output_tokens" in responses_wire
     assert "maxOutputTokens" not in responses_wire
-    assert "reasoning_effort" in responses_wire
+    assert "reasoning" in responses_wire
+    assert "effort" in responses_wire["reasoning"]
     assert "reasoningEffort" not in responses_wire
     assert "temperature" in responses_wire
     assert "top_p" in responses_wire

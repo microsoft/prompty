@@ -1595,7 +1595,8 @@ function build_options(model_options) → dict:
     frequencyPenalty → frequency_penalty,
     presencePenalty  → presence_penalty,
     stopSequences    → stop,
-    seed             → seed
+    seed             → seed,
+    reasoningEffort  → reasoning_effort         // flat on Chat Completions
   }
 
   for each field in model_options:
@@ -1768,7 +1769,7 @@ function build_responses_args(agent, messages) → dict:
 
     input_items.append(item)
 
-  args = { model: agent.model.id, input: input_items }
+  args = { model: agent.model.id, input: input_items, **build_responses_options(agent.model.options) }
 
   // Tools
   tools = tools_to_wire(agent.tools, null)
@@ -1790,6 +1791,39 @@ function build_responses_args(agent, messages) → dict:
 
   return args
 ```
+
+#### §7.4.2 Request Options
+
+Responses options use the `responses` wire mapping (`ModelOptions.toWire("responses")`).
+Some options are nested objects rather than flat keys:
+
+```
+function build_responses_options(model_options) → dict:
+  mapping = {
+    temperature      → temperature,
+    maxOutputTokens  → max_output_tokens,
+    topP             → top_p,
+    reasoningEffort  → reasoning.effort     // nested: { reasoning: { effort } }
+  }
+
+  opts = {}
+  for each field in model_options:
+    if field.name in mapping:
+      set_path(opts, mapping[field.name], field.value)
+
+  // Deep-merge additionalProperties: a typed (mapped) value wins at the same
+  // leaf, and sibling keys inside a mapped container survive.
+  if model_options.additionalProperties:
+    opts = deep_merge(model_options.additionalProperties, opts)
+
+  return opts
+```
+
+> **IMPORTANT:** Implementations MUST send reasoning effort on the Responses
+> API as `reasoning: { effort: ... }`. The Responses API rejects the flat
+> Chat Completions key `reasoning_effort` with HTTP 400, so it MUST NOT appear
+> in a Responses request. Chat Completions keeps the flat `reasoning_effort`
+> (§7.1.5).
 
 Response processing for the Responses API is defined in §8.4.
 
@@ -2653,6 +2687,8 @@ loop:
     response = execute_llm(agent, messages)
     break  // success
   catch error:
+    if not is_retryable(error):
+      raise error  // the provider's error, unchanged
     llm_attempts += 1
     if llm_attempts >= MAX_LLM_RETRIES:
       raise ExecuteError(
@@ -2669,9 +2705,21 @@ loop:
   The loop retries calling the executor as a black box — this also gives
   the runtime an opportunity to refresh credentials, failover connections,
   or recover from transient executor state between attempts.
-- Retry SHOULD apply to all executor failures, not just specific HTTP
-  status codes. The loop does not inspect the error type — it simply
-  retries the call.
+- `is_retryable(error)` is decided by the provider HTTP status carried by
+  the error (or any error in its cause chain), when there is one:
+  - **Retryable:** `408`, `409`, `429`, and `500`–`599`.
+  - **Not retryable:** every other status (e.g. `400`, `401`, `403`,
+    `404`, `422`). These are deterministic rejections that fail
+    identically on every attempt.
+  - **No status:** connection failures, timeouts before dispatch, and
+    other executor errors stay retryable, so the loop still treats the
+    executor as a black box for everything except a definite HTTP
+    rejection.
+- Executors MUST preserve the provider HTTP status on the error they
+  raise for a non-2xx response, so the loop can classify it.
+- A non-retryable error MUST be raised immediately without backoff, a
+  `status`/`retry` event, or wrapping in `ExecuteError`; the caller
+  receives the provider's error with its status intact.
 - When all retries are exhausted, the raised error MUST include the
   accumulated `messages` list so the caller can resume by passing them
   back as thread input on a subsequent `turn()` call.
@@ -3146,19 +3194,22 @@ specific exception class SHOULD follow language idioms.
 | Agent Loop  | Max iterations exceeded                    | RuntimeError        | `"Agent loop exceeded {n} iterations"`              |
 | Agent Loop  | Model refusal                              | ValueError          | `"Model refused: {message}"`                        |
 | Agent Loop  | LLM call failed (retries exhausted)        | ExecuteError        | `"LLM call failed after {n} retries: {message}"` — MUST include `messages` |
+| Agent Loop  | LLM call rejected (non-retryable HTTP status, §9.10) | Provider error | Provider-specific message; HTTP status preserved, not retried |
 | Agent Loop  | Tool handler exception/panic               | *(not raised)*      | Converted to tool result string (§9.9)              |
 | Discovery   | No implementation for key                  | InvokerError        | `"No {component} registered for key: {key}"`        |
 
 ### §12.5 Executor Retry
 
-Executors SHOULD handle transient HTTP errors (status codes 429 and 5xx)
+Executors SHOULD handle transient HTTP errors (status codes 408, 409, 429,
+and 5xx)
 internally with retry and exponential backoff. This is independent of the
 agent loop's LLM call retry (§9.10) — the executor retries the HTTP
 request, while the loop retries calling the executor.
 
 When retrying, executors SHOULD respect `Retry-After` headers when present.
 The maximum number of internal retries is an implementation choice.
-Executors MUST NOT retry on 4xx errors other than 429 by default.
+Executors MUST NOT retry on 4xx errors other than 408, 409, and 429 by
+default.
 
 ### §12.6 Rich Kinds
 

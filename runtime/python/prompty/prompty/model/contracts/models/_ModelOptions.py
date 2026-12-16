@@ -150,38 +150,51 @@ class ModelOptions:
         Args:
             provider (str): The provider to convert to (e.g., "openai", "anthropic").
         Returns:
-            dict[str, Any]: The wire-format dictionary with provider-specific field names.
+            dict[str, Any]: The wire-format dictionary with provider-specific field names and nesting.
 
         """
         data = self.save()
         result: dict[str, Any] = {}
-        wire_map: dict[str, dict[str, str]] = {
-            "frequencyPenalty": {"openai": "frequency_penalty"},
+        wire_map: dict[str, dict[str, list[str]]] = {
+            "frequencyPenalty": {"openai": ["frequency_penalty"]},
             "maxOutputTokens": {
-                "openai": "max_completion_tokens",
-                "responses": "max_output_tokens",
-                "anthropic": "max_tokens",
+                "openai": ["max_completion_tokens"],
+                "responses": ["max_output_tokens"],
+                "anthropic": ["max_tokens"],
             },
-            "presencePenalty": {"openai": "presence_penalty"},
+            "presencePenalty": {"openai": ["presence_penalty"]},
             "reasoningEffort": {
-                "openai": "reasoning_effort",
-                "responses": "reasoning_effort",
+                "openai": ["reasoning_effort"],
+                "responses": ["reasoning", "effort"],
             },
-            "seed": {"openai": "seed"},
+            "seed": {"openai": ["seed"]},
             "temperature": {
-                "openai": "temperature",
-                "responses": "temperature",
-                "anthropic": "temperature",
+                "openai": ["temperature"],
+                "responses": ["temperature"],
+                "anthropic": ["temperature"],
             },
-            "topK": {"openai": "top_k", "anthropic": "top_k"},
-            "topP": {"openai": "top_p", "responses": "top_p", "anthropic": "top_p"},
-            "stopSequences": {"openai": "stop", "anthropic": "stop_sequences"},
-            "allowMultipleToolCalls": {"openai": "parallel_tool_calls"},
+            "topK": {"openai": ["top_k"], "anthropic": ["top_k"]},
+            "topP": {
+                "openai": ["top_p"],
+                "responses": ["top_p"],
+                "anthropic": ["top_p"],
+            },
+            "stopSequences": {"openai": ["stop"], "anthropic": ["stop_sequences"]},
+            "allowMultipleToolCalls": {"openai": ["parallel_tool_calls"]},
         }
         for key, value in data.items():
             mapping = wire_map.get(key)
-            if mapping is not None and provider in mapping:
-                result[mapping[provider]] = value
+            if mapping is None or provider not in mapping:
+                continue
+            path = mapping[provider]
+            target = result
+            for segment in path[:-1]:
+                child = target.get(segment)
+                if not isinstance(child, dict):
+                    child = {}
+                    target[segment] = child
+                target = child
+            target[path[-1]] = value
         return result
 
     @staticmethod
@@ -189,43 +202,74 @@ class ModelOptions:
         """Load a ModelOptions instance from a provider-specific wire payload.
         Args:
             provider (str): The provider the payload came from (e.g., "openai", "anthropic").
-            data (dict[str, Any]): The wire-format dictionary with provider-specific field names.
+            data (dict[str, Any]): The wire-format dictionary with provider-specific field names and nesting.
             context (Optional[LoadContext]): Optional context with pre/post processing callbacks.
         Returns:
             ModelOptions: The loaded ModelOptions instance.
 
         """
-        wire_map: dict[str, dict[str, str]] = {
-            "frequencyPenalty": {"openai": "frequency_penalty"},
+        wire_map: dict[str, dict[str, list[str]]] = {
+            "frequencyPenalty": {"openai": ["frequency_penalty"]},
             "maxOutputTokens": {
-                "openai": "max_completion_tokens",
-                "responses": "max_output_tokens",
-                "anthropic": "max_tokens",
+                "openai": ["max_completion_tokens"],
+                "responses": ["max_output_tokens"],
+                "anthropic": ["max_tokens"],
             },
-            "presencePenalty": {"openai": "presence_penalty"},
+            "presencePenalty": {"openai": ["presence_penalty"]},
             "reasoningEffort": {
-                "openai": "reasoning_effort",
-                "responses": "reasoning_effort",
+                "openai": ["reasoning_effort"],
+                "responses": ["reasoning", "effort"],
             },
-            "seed": {"openai": "seed"},
+            "seed": {"openai": ["seed"]},
             "temperature": {
-                "openai": "temperature",
-                "responses": "temperature",
-                "anthropic": "temperature",
+                "openai": ["temperature"],
+                "responses": ["temperature"],
+                "anthropic": ["temperature"],
             },
-            "topK": {"openai": "top_k", "anthropic": "top_k"},
-            "topP": {"openai": "top_p", "responses": "top_p", "anthropic": "top_p"},
-            "stopSequences": {"openai": "stop", "anthropic": "stop_sequences"},
-            "allowMultipleToolCalls": {"openai": "parallel_tool_calls"},
+            "topK": {"openai": ["top_k"], "anthropic": ["top_k"]},
+            "topP": {
+                "openai": ["top_p"],
+                "responses": ["top_p"],
+                "anthropic": ["top_p"],
+            },
+            "stopSequences": {"openai": ["stop"], "anthropic": ["stop_sequences"]},
+            "allowMultipleToolCalls": {"openai": ["parallel_tool_calls"]},
         }
+
+        def take(container: dict[str, Any], path: list[str]) -> tuple[bool, Any]:
+            if len(path) == 1:
+                if path[0] in container:
+                    return True, container.pop(path[0])
+                return False, None
+            child = container.get(path[0])
+            if not isinstance(child, dict):
+                return False, None
+            child = dict(child)
+            found, value = take(child, path[1:])
+            if found:
+                if child:
+                    container[path[0]] = child
+                else:
+                    del container[path[0]]
+            return found, value
+
+        remaining: dict[str, Any] = dict(data)
+        extracted: dict[str, Any] = {}
         inverse: dict[str, str] = {}
         for field_name, m in wire_map.items():
-            w = m.get(provider)
-            if w:
-                inverse[w] = field_name
+            path = m.get(provider)
+            if not path:
+                continue
+            if len(path) == 1:
+                inverse[path[0]] = field_name
+                continue
+            found, value = take(remaining, path)
+            if found:
+                extracted[field_name] = value
         canonical: dict[str, Any] = {}
-        for k, v in data.items():
+        for k, v in remaining.items():
             canonical[inverse.get(k, k)] = v
+        canonical.update(extracted)
         return ModelOptions.load(canonical, context)
 
     def to_yaml(self, context: SaveContext | None = None) -> str:

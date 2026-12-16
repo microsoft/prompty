@@ -137,9 +137,10 @@ describe("ModelOptions", () => {
       expect(Object.keys(responsesWire).includes("maxOutputTokens")).toBe(
         false,
       );
-      expect(Object.keys(responsesWire).includes("reasoning_effort")).toBe(
-        true,
-      );
+      expect(Object.keys(responsesWire).includes("reasoning")).toBe(true);
+      expect(
+        Object.keys((responsesWire as any)["reasoning"]).includes("effort"),
+      ).toBe(true);
       expect(Object.keys(responsesWire).includes("reasoningEffort")).toBe(
         false,
       );

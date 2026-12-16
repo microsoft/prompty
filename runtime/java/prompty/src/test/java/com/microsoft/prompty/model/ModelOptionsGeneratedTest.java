@@ -118,7 +118,8 @@ final class ModelOptionsGeneratedTest {
     java.util.Map<String, Object> responsesWire = wireInstance.toWire("responses");
     assertTrue(responsesWire.containsKey("max_output_tokens"), "Expected responses wire output to include max_output_tokens");
     assertTrue(!responsesWire.containsKey("maxOutputTokens"), "Expected responses wire output to omit maxOutputTokens");
-    assertTrue(responsesWire.containsKey("reasoning_effort"), "Expected responses wire output to include reasoning_effort");
+    assertTrue(responsesWire.containsKey("reasoning"), "Expected responses wire output to include reasoning");
+    assertTrue(((java.util.Map<?, ?>) responsesWire.get("reasoning")).containsKey("effort"), "Expected responses wire output to include nested effort");
     assertTrue(!responsesWire.containsKey("reasoningEffort"), "Expected responses wire output to omit reasoningEffort");
     assertTrue(responsesWire.containsKey("temperature"), "Expected responses wire output to include temperature");
     assertTrue(responsesWire.containsKey("top_p"), "Expected responses wire output to include top_p");

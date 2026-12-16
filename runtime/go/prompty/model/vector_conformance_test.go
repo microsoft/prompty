@@ -9252,7 +9252,126 @@ func TestVector149WireConformanceToRequestOptionsStopSequences(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector150WireConformanceToRequestResponsesSimple(t *testing.T) {
+func TestVector150WireConformanceToRequestResponsesReasoningEffort(t *testing.T) {
+	vectorJSON := `{
+  "name": "responses_reasoning_effort",
+  "description": "§7.4.2 — Responses API: reasoningEffort MUST nest as reasoning.effort; the flat Chat Completions key reasoning_effort MUST be absent (the API rejects it with 400).",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "responses",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "responses",
+    "model_id": "gpt-5",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Think briefly"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {
+      "maxOutputTokens": 256,
+      "reasoningEffort": "low"
+    },
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "gpt-5",
+      "input": [
+        {
+          "role": "user",
+          "content": "Think briefly"
+        }
+      ],
+      "max_output_tokens": 256,
+      "reasoning": {
+        "effort": "low"
+      }
+    }
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector151WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties(t *testing.T) {
+	vectorJSON := `{
+  "name": "responses_reasoning_effort_merges_additional_properties",
+  "description": "§7.4.2 — Responses API: additionalProperties deep-merge into the reasoning container; typed reasoningEffort wins over a conflicting passthrough effort, and sibling keys such as summary survive.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "responses",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "responses",
+    "model_id": "gpt-5",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Think briefly"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {
+      "reasoningEffort": "low",
+      "additionalProperties": {
+        "reasoning": {
+          "effort": "high",
+          "summary": "auto"
+        }
+      }
+    },
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "gpt-5",
+      "input": [
+        {
+          "role": "user",
+          "content": "Think briefly"
+        }
+      ],
+      "reasoning": {
+        "effort": "low",
+        "summary": "auto"
+      }
+    }
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector152WireConformanceToRequestResponsesSimple(t *testing.T) {
 	vectorJSON := `{
   "name": "responses_simple",
   "description": "Responses API: system becomes instructions, messages become input items",
@@ -9312,7 +9431,7 @@ func TestVector150WireConformanceToRequestResponsesSimple(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector151WireConformanceToRequestResponsesStructuredOutput(t *testing.T) {
+func TestVector153WireConformanceToRequestResponsesStructuredOutput(t *testing.T) {
 	vectorJSON := `{
   "name": "responses_structured_output",
   "description": "Responses API: structured output uses text.format.json_schema",
@@ -9400,7 +9519,7 @@ func TestVector151WireConformanceToRequestResponsesStructuredOutput(t *testing.T
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector152WireConformanceToRequestResponsesWithTools(t *testing.T) {
+func TestVector154WireConformanceToRequestResponsesWithTools(t *testing.T) {
 	vectorJSON := `{
   "name": "responses_with_tools",
   "description": "Responses API: tools use flat format (no nested function key)",
@@ -9481,7 +9600,7 @@ func TestVector152WireConformanceToRequestResponsesWithTools(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector153WireConformanceToRequestStructuredOutput(t *testing.T) {
+func TestVector155WireConformanceToRequestStructuredOutput(t *testing.T) {
 	vectorJSON := `{
   "name": "structured_output",
   "description": "§7.1.6 — outputs converted to response_format with json_schema, strict=true, additionalProperties=false.",
@@ -9565,7 +9684,7 @@ func TestVector153WireConformanceToRequestStructuredOutput(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector154WireConformanceToRequestStructuredOutputNestedOptional(t *testing.T) {
+func TestVector156WireConformanceToRequestStructuredOutputNestedOptional(t *testing.T) {
 	vectorJSON := `{
   "name": "structured_output_nested_optional",
   "description": "§7.1.4/§7.1.6 — OpenAI strict mode recursively requires every object property and represents optional fields as nullable.",
@@ -9668,7 +9787,7 @@ func TestVector154WireConformanceToRequestStructuredOutputNestedOptional(t *test
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector155WireConformanceToRequestToolsBindingsStripped(t *testing.T) {
+func TestVector157WireConformanceToRequestToolsBindingsStripped(t *testing.T) {
 	vectorJSON := `{
   "name": "tools_bindings_stripped",
   "description": "§7.1.3 — Parameters listed in bindings MUST be stripped from wire tools (properties AND required).",
@@ -9761,7 +9880,7 @@ func TestVector155WireConformanceToRequestToolsBindingsStripped(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector156WireConformanceToRequestToolsFunctionWire(t *testing.T) {
+func TestVector158WireConformanceToRequestToolsFunctionWire(t *testing.T) {
 	vectorJSON := `{
   "name": "tools_function_wire",
   "description": "§7.1.3 — FunctionTool projected as OpenAI function definition with JSON Schema parameters.",
@@ -9844,7 +9963,7 @@ func TestVector156WireConformanceToRequestToolsFunctionWire(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector157WireConformanceToRequestToolsNullWhenEmpty(t *testing.T) {
+func TestVector159WireConformanceToRequestToolsNullWhenEmpty(t *testing.T) {
 	vectorJSON := `{
   "name": "tools_null_when_empty",
   "description": "§7.1.3 — When no tools are defined, the tools key MUST be absent from the request entirely.",
@@ -9894,7 +10013,7 @@ func TestVector157WireConformanceToRequestToolsNullWhenEmpty(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector158WireConformanceToRequestToolsStrictMode(t *testing.T) {
+func TestVector160WireConformanceToRequestToolsStrictMode(t *testing.T) {
 	vectorJSON := `{
   "name": "tools_strict_mode",
   "description": "§7.1.3 — FunctionTool with strict=true: strict lives on function def, additionalProperties=false in parameters schema.",

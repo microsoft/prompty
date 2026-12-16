@@ -275,23 +275,34 @@ public partial class ModelOptions
     {
         var data = Save();
         var result = new Dictionary<string, object?>();
-        var wireMap = new Dictionary<string, Dictionary<string, string>>
+        var wireMap = new Dictionary<string, Dictionary<string, string[]>>
         {
-            ["frequencyPenalty"] = new Dictionary<string, string> { ["openai"] = "frequency_penalty" },
-            ["maxOutputTokens"] = new Dictionary<string, string> { ["openai"] = "max_completion_tokens", ["responses"] = "max_output_tokens", ["anthropic"] = "max_tokens" },
-            ["presencePenalty"] = new Dictionary<string, string> { ["openai"] = "presence_penalty" },
-            ["reasoningEffort"] = new Dictionary<string, string> { ["openai"] = "reasoning_effort", ["responses"] = "reasoning_effort" },
-            ["seed"] = new Dictionary<string, string> { ["openai"] = "seed" },
-            ["temperature"] = new Dictionary<string, string> { ["openai"] = "temperature", ["responses"] = "temperature", ["anthropic"] = "temperature" },
-            ["topK"] = new Dictionary<string, string> { ["openai"] = "top_k", ["anthropic"] = "top_k" },
-            ["topP"] = new Dictionary<string, string> { ["openai"] = "top_p", ["responses"] = "top_p", ["anthropic"] = "top_p" },
-            ["stopSequences"] = new Dictionary<string, string> { ["openai"] = "stop", ["anthropic"] = "stop_sequences" },
-            ["allowMultipleToolCalls"] = new Dictionary<string, string> { ["openai"] = "parallel_tool_calls" },
+            ["frequencyPenalty"] = new Dictionary<string, string[]> { ["openai"] = new[] { "frequency_penalty" } },
+            ["maxOutputTokens"] = new Dictionary<string, string[]> { ["openai"] = new[] { "max_completion_tokens" }, ["responses"] = new[] { "max_output_tokens" }, ["anthropic"] = new[] { "max_tokens" } },
+            ["presencePenalty"] = new Dictionary<string, string[]> { ["openai"] = new[] { "presence_penalty" } },
+            ["reasoningEffort"] = new Dictionary<string, string[]> { ["openai"] = new[] { "reasoning_effort" }, ["responses"] = new[] { "reasoning", "effort" } },
+            ["seed"] = new Dictionary<string, string[]> { ["openai"] = new[] { "seed" } },
+            ["temperature"] = new Dictionary<string, string[]> { ["openai"] = new[] { "temperature" }, ["responses"] = new[] { "temperature" }, ["anthropic"] = new[] { "temperature" } },
+            ["topK"] = new Dictionary<string, string[]> { ["openai"] = new[] { "top_k" }, ["anthropic"] = new[] { "top_k" } },
+            ["topP"] = new Dictionary<string, string[]> { ["openai"] = new[] { "top_p" }, ["responses"] = new[] { "top_p" }, ["anthropic"] = new[] { "top_p" } },
+            ["stopSequences"] = new Dictionary<string, string[]> { ["openai"] = new[] { "stop" }, ["anthropic"] = new[] { "stop_sequences" } },
+            ["allowMultipleToolCalls"] = new Dictionary<string, string[]> { ["openai"] = new[] { "parallel_tool_calls" } },
         };
         foreach (var (key, value) in data)
         {
-            if (wireMap.TryGetValue(key, out var mapping) && mapping.TryGetValue(provider, out var wireName))
-                result[wireName] = value;
+            if (!wireMap.TryGetValue(key, out var mapping) || !mapping.TryGetValue(provider, out var path))
+                continue;
+            var target = result;
+            for (var i = 0; i < path.Length - 1; i++)
+            {
+                if (!target.TryGetValue(path[i], out var child) || child is not Dictionary<string, object?> childMap)
+                {
+                    childMap = new Dictionary<string, object?>();
+                    target[path[i]] = childMap;
+                }
+                target = childMap;
+            }
+            target[path[^1]] = value;
         }
         return result;
     }
@@ -305,28 +316,56 @@ public partial class ModelOptions
     /// <returns>The loaded ModelOptions instance.</returns>
     public static ModelOptions FromWire(string provider, Dictionary<string, object?> data, LoadContext? context = null)
     {
-        var wireMap = new Dictionary<string, Dictionary<string, string>>
+        var wireMap = new Dictionary<string, Dictionary<string, string[]>>
         {
-            ["frequencyPenalty"] = new Dictionary<string, string> { ["openai"] = "frequency_penalty" },
-            ["maxOutputTokens"] = new Dictionary<string, string> { ["openai"] = "max_completion_tokens", ["responses"] = "max_output_tokens", ["anthropic"] = "max_tokens" },
-            ["presencePenalty"] = new Dictionary<string, string> { ["openai"] = "presence_penalty" },
-            ["reasoningEffort"] = new Dictionary<string, string> { ["openai"] = "reasoning_effort", ["responses"] = "reasoning_effort" },
-            ["seed"] = new Dictionary<string, string> { ["openai"] = "seed" },
-            ["temperature"] = new Dictionary<string, string> { ["openai"] = "temperature", ["responses"] = "temperature", ["anthropic"] = "temperature" },
-            ["topK"] = new Dictionary<string, string> { ["openai"] = "top_k", ["anthropic"] = "top_k" },
-            ["topP"] = new Dictionary<string, string> { ["openai"] = "top_p", ["responses"] = "top_p", ["anthropic"] = "top_p" },
-            ["stopSequences"] = new Dictionary<string, string> { ["openai"] = "stop", ["anthropic"] = "stop_sequences" },
-            ["allowMultipleToolCalls"] = new Dictionary<string, string> { ["openai"] = "parallel_tool_calls" },
+            ["frequencyPenalty"] = new Dictionary<string, string[]> { ["openai"] = new[] { "frequency_penalty" } },
+            ["maxOutputTokens"] = new Dictionary<string, string[]> { ["openai"] = new[] { "max_completion_tokens" }, ["responses"] = new[] { "max_output_tokens" }, ["anthropic"] = new[] { "max_tokens" } },
+            ["presencePenalty"] = new Dictionary<string, string[]> { ["openai"] = new[] { "presence_penalty" } },
+            ["reasoningEffort"] = new Dictionary<string, string[]> { ["openai"] = new[] { "reasoning_effort" }, ["responses"] = new[] { "reasoning", "effort" } },
+            ["seed"] = new Dictionary<string, string[]> { ["openai"] = new[] { "seed" } },
+            ["temperature"] = new Dictionary<string, string[]> { ["openai"] = new[] { "temperature" }, ["responses"] = new[] { "temperature" }, ["anthropic"] = new[] { "temperature" } },
+            ["topK"] = new Dictionary<string, string[]> { ["openai"] = new[] { "top_k" }, ["anthropic"] = new[] { "top_k" } },
+            ["topP"] = new Dictionary<string, string[]> { ["openai"] = new[] { "top_p" }, ["responses"] = new[] { "top_p" }, ["anthropic"] = new[] { "top_p" } },
+            ["stopSequences"] = new Dictionary<string, string[]> { ["openai"] = new[] { "stop" }, ["anthropic"] = new[] { "stop_sequences" } },
+            ["allowMultipleToolCalls"] = new Dictionary<string, string[]> { ["openai"] = new[] { "parallel_tool_calls" } },
         };
+        static bool Take(Dictionary<string, object?> container, string[] path, int index, out object? value)
+        {
+            var head = path[index];
+            if (index == path.Length - 1)
+                return container.Remove(head, out value);
+            value = null;
+            if (!container.TryGetValue(head, out var child) || child is not IDictionary<string, object?> childMap)
+                return false;
+            var copy = new Dictionary<string, object?>(childMap);
+            if (!Take(copy, path, index + 1, out value))
+                return false;
+            if (copy.Count == 0)
+                container.Remove(head);
+            else
+                container[head] = copy;
+            return true;
+        }
+        var remaining = new Dictionary<string, object?>(data);
+        var extracted = new Dictionary<string, object?>();
         var inverse = new Dictionary<string, string>();
         foreach (var (field, mapping) in wireMap)
         {
-            if (mapping.TryGetValue(provider, out var wireName))
-                inverse[wireName] = field;
+            if (!mapping.TryGetValue(provider, out var path))
+                continue;
+            if (path.Length == 1)
+            {
+                inverse[path[0]] = field;
+                continue;
+            }
+            if (Take(remaining, path, 0, out var value))
+                extracted[field] = value;
         }
         var canonical = new Dictionary<string, object?>();
-        foreach (var (key, value) in data)
+        foreach (var (key, value) in remaining)
             canonical[inverse.TryGetValue(key, out var field) ? field : key] = value;
+        foreach (var (key, value) in extracted)
+            canonical[key] = value;
         return Load(canonical, context);
     }
 

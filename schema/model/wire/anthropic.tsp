@@ -27,9 +27,10 @@ using Prompty.Contracts.Models;
 // for dropping unsupported sampling params per target model.
 //
 // reasoningEffort is intentionally NOT mapped for Anthropic: its reasoning
-// control is the nested `thinking` object (`{type, budget_tokens}`), not a flat
-// scalar rename, so it cannot be expressed via @@knownAs. The Anthropic executor
-// translates reasoningEffort → thinking config when needed.
+// control is the `thinking` object (`{type, budget_tokens}`), which needs a value
+// translation (effort level → token budget). A nested @@knownAs path only moves
+// a value, so it cannot express this. The Anthropic executor translates
+// reasoningEffort → thinking config when needed.
 @@knownAs(ModelOptions.temperature, "anthropic", "temperature");
 @@knownAs(ModelOptions.maxOutputTokens, "anthropic", "max_tokens");
 @@knownAs(ModelOptions.topK, "anthropic", "top_k");

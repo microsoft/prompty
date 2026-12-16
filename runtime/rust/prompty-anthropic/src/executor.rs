@@ -51,8 +51,9 @@ impl Executor for AnthropicExecutor {
                 .text()
                 .await
                 .unwrap_or_else(|_| "unable to read body".to_string());
-            return Err(InvokerError::Execute(
-                format!("Anthropic API error (HTTP {status}): {body_text}").into(),
+            return Err(InvokerError::http_status_error(
+                status.as_u16(),
+                format!("Anthropic API error (HTTP {status}): {body_text}"),
             ));
         }
 
@@ -123,8 +124,9 @@ impl Executor for AnthropicExecutor {
                 .text()
                 .await
                 .unwrap_or_else(|_| "unable to read body".to_string());
-            return Err(InvokerError::Execute(
-                format!("Anthropic API error (HTTP {status}): {body_text}").into(),
+            return Err(InvokerError::http_status_error(
+                status.as_u16(),
+                format!("Anthropic API error (HTTP {status}): {body_text}"),
             ));
         }
 

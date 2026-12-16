@@ -17,8 +17,8 @@
       },
       {
         "name": "@typra/emitter",
-        "version": "2.1.8",
-        "supportedRange": "2.1.8",
+        "version": "2.1.9",
+        "supportedRange": "2.1.9",
         "supported": true
       }
     ]

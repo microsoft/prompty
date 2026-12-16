@@ -14,6 +14,8 @@ pub struct PortError {
     pub message: String,
     pub outcome_unknown: bool,
     pub configuration_error: bool,
+    /// False when retrying the same model request cannot succeed (e.g. HTTP 400).
+    pub retryable: bool,
     pub metadata: Value,
 }
 
@@ -23,6 +25,7 @@ impl PortError {
             message: message.into(),
             outcome_unknown: false,
             configuration_error: false,
+            retryable: true,
             metadata: Value::Null,
         }
     }
@@ -33,6 +36,7 @@ impl PortError {
             message: message.into(),
             outcome_unknown: true,
             configuration_error: false,
+            retryable: true,
             metadata: Value::Null,
         }
     }
@@ -43,7 +47,16 @@ impl PortError {
             message: message.into(),
             outcome_unknown: true,
             configuration_error: false,
+            retryable: true,
             metadata,
+        }
+    }
+
+    /// Report a deterministic model failure that the engine must not retry.
+    pub fn non_retryable(message: impl Into<String>) -> Self {
+        Self {
+            retryable: false,
+            ..Self::new(message)
         }
     }
 
@@ -53,6 +66,7 @@ impl PortError {
             message: message.into(),
             outcome_unknown: false,
             configuration_error: true,
+            retryable: true,
             metadata: Value::Null,
         }
     }

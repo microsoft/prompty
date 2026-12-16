@@ -224,55 +224,107 @@ func (obj ModelOptions) Save(ctx *SaveContext) map[string]interface{} {
 func (obj *ModelOptions) ToWire(provider string) map[string]interface{} {
 	data := obj.Save(nil)
 	result := make(map[string]interface{})
-	wireMap := map[string]map[string]string{
-		"frequencyPenalty":       {"openai": "frequency_penalty"},
-		"maxOutputTokens":        {"openai": "max_completion_tokens", "responses": "max_output_tokens", "anthropic": "max_tokens"},
-		"presencePenalty":        {"openai": "presence_penalty"},
-		"reasoningEffort":        {"openai": "reasoning_effort", "responses": "reasoning_effort"},
-		"seed":                   {"openai": "seed"},
-		"temperature":            {"openai": "temperature", "responses": "temperature", "anthropic": "temperature"},
-		"topK":                   {"openai": "top_k", "anthropic": "top_k"},
-		"topP":                   {"openai": "top_p", "responses": "top_p", "anthropic": "top_p"},
-		"stopSequences":          {"openai": "stop", "anthropic": "stop_sequences"},
-		"allowMultipleToolCalls": {"openai": "parallel_tool_calls"},
+	wireMap := map[string]map[string][]string{
+		"frequencyPenalty":       {"openai": {"frequency_penalty"}},
+		"maxOutputTokens":        {"openai": {"max_completion_tokens"}, "responses": {"max_output_tokens"}, "anthropic": {"max_tokens"}},
+		"presencePenalty":        {"openai": {"presence_penalty"}},
+		"reasoningEffort":        {"openai": {"reasoning_effort"}, "responses": {"reasoning", "effort"}},
+		"seed":                   {"openai": {"seed"}},
+		"temperature":            {"openai": {"temperature"}, "responses": {"temperature"}, "anthropic": {"temperature"}},
+		"topK":                   {"openai": {"top_k"}, "anthropic": {"top_k"}},
+		"topP":                   {"openai": {"top_p"}, "responses": {"top_p"}, "anthropic": {"top_p"}},
+		"stopSequences":          {"openai": {"stop"}, "anthropic": {"stop_sequences"}},
+		"allowMultipleToolCalls": {"openai": {"parallel_tool_calls"}},
 	}
 	for key, value := range data {
-		if mapping, ok := wireMap[key]; ok {
-			if wireName, ok := mapping[provider]; ok {
-				result[wireName] = value
-			}
+		path, ok := wireMap[key][provider]
+		if !ok {
+			continue
 		}
+		target := result
+		for _, segment := range path[:len(path)-1] {
+			child, ok := target[segment].(map[string]interface{})
+			if !ok {
+				child = make(map[string]interface{})
+				target[segment] = child
+			}
+			target = child
+		}
+		target[path[len(path)-1]] = value
 	}
 	return result
 }
 
 // ModelOptionsFromWire loads a ModelOptions from a provider-specific wire payload.
 func ModelOptionsFromWire(provider string, data map[string]interface{}, ctx *LoadContext) (ModelOptions, error) {
-	wireMap := map[string]map[string]string{
-		"frequencyPenalty":       {"openai": "frequency_penalty"},
-		"maxOutputTokens":        {"openai": "max_completion_tokens", "responses": "max_output_tokens", "anthropic": "max_tokens"},
-		"presencePenalty":        {"openai": "presence_penalty"},
-		"reasoningEffort":        {"openai": "reasoning_effort", "responses": "reasoning_effort"},
-		"seed":                   {"openai": "seed"},
-		"temperature":            {"openai": "temperature", "responses": "temperature", "anthropic": "temperature"},
-		"topK":                   {"openai": "top_k", "anthropic": "top_k"},
-		"topP":                   {"openai": "top_p", "responses": "top_p", "anthropic": "top_p"},
-		"stopSequences":          {"openai": "stop", "anthropic": "stop_sequences"},
-		"allowMultipleToolCalls": {"openai": "parallel_tool_calls"},
+	wireMap := map[string]map[string][]string{
+		"frequencyPenalty":       {"openai": {"frequency_penalty"}},
+		"maxOutputTokens":        {"openai": {"max_completion_tokens"}, "responses": {"max_output_tokens"}, "anthropic": {"max_tokens"}},
+		"presencePenalty":        {"openai": {"presence_penalty"}},
+		"reasoningEffort":        {"openai": {"reasoning_effort"}, "responses": {"reasoning", "effort"}},
+		"seed":                   {"openai": {"seed"}},
+		"temperature":            {"openai": {"temperature"}, "responses": {"temperature"}, "anthropic": {"temperature"}},
+		"topK":                   {"openai": {"top_k"}, "anthropic": {"top_k"}},
+		"topP":                   {"openai": {"top_p"}, "responses": {"top_p"}, "anthropic": {"top_p"}},
+		"stopSequences":          {"openai": {"stop"}, "anthropic": {"stop_sequences"}},
+		"allowMultipleToolCalls": {"openai": {"parallel_tool_calls"}},
 	}
+	var take func(container map[string]interface{}, path []string) (interface{}, bool)
+	take = func(container map[string]interface{}, path []string) (interface{}, bool) {
+		if len(path) == 1 {
+			value, ok := container[path[0]]
+			if ok {
+				delete(container, path[0])
+			}
+			return value, ok
+		}
+		child, ok := container[path[0]].(map[string]interface{})
+		if !ok {
+			return nil, false
+		}
+		copied := make(map[string]interface{}, len(child))
+		for k, v := range child {
+			copied[k] = v
+		}
+		value, found := take(copied, path[1:])
+		if found {
+			if len(copied) > 0 {
+				container[path[0]] = copied
+			} else {
+				delete(container, path[0])
+			}
+		}
+		return value, found
+	}
+	remaining := make(map[string]interface{}, len(data))
+	for key, value := range data {
+		remaining[key] = value
+	}
+	extracted := make(map[string]interface{})
 	inverse := make(map[string]string)
 	for field, m := range wireMap {
-		if wireName, ok := m[provider]; ok {
-			inverse[wireName] = field
+		path, ok := m[provider]
+		if !ok {
+			continue
+		}
+		if len(path) == 1 {
+			inverse[path[0]] = field
+			continue
+		}
+		if value, found := take(remaining, path); found {
+			extracted[field] = value
 		}
 	}
 	canonical := make(map[string]interface{})
-	for key, value := range data {
+	for key, value := range remaining {
 		if field, ok := inverse[key]; ok {
 			canonical[field] = value
 		} else {
 			canonical[key] = value
 		}
+	}
+	for field, value := range extracted {
+		canonical[field] = value
 	}
 	return LoadModelOptions(canonical, ctx)
 }

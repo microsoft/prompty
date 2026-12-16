@@ -1140,63 +1140,78 @@ async fn test_vector_149_wireconformance_torequest_options_stop_sequences() {
 }
 
 #[tokio::test]
-async fn test_vector_150_wireconformance_torequest_responses_simple() {
+async fn test_vector_150_wireconformance_torequest_responses_reasoning_effort() {
+    let vector: Value = serde_json::from_str("{\"name\":\"responses_reasoning_effort\",\"description\":\"\u{a7}7.4.2 \u{2014} Responses API: reasoningEffort MUST nest as reasoning.effort; the flat Chat Completions key reasoning_effort MUST be absent (the API rejects it with 400).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Think briefly\"}]}],\"tools\":[],\"options\":{\"maxOutputTokens\":256,\"reasoningEffort\":\"low\"},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-5\",\"input\":[{\"role\":\"user\",\"content\":\"Think briefly\"}],\"max_output_tokens\":256,\"reasoning\":{\"effort\":\"low\"}}},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_151_wireconformance_torequest_responses_reasoning_effort_merges_additional_properties()
+ {
+    let vector: Value = serde_json::from_str("{\"name\":\"responses_reasoning_effort_merges_additional_properties\",\"description\":\"\u{a7}7.4.2 \u{2014} Responses API: additionalProperties deep-merge into the reasoning container; typed reasoningEffort wins over a conflicting passthrough effort, and sibling keys such as summary survive.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Think briefly\"}]}],\"tools\":[],\"options\":{\"reasoningEffort\":\"low\",\"additionalProperties\":{\"reasoning\":{\"effort\":\"high\",\"summary\":\"auto\"}}},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-5\",\"input\":[{\"role\":\"user\",\"content\":\"Think briefly\"}],\"reasoning\":{\"effort\":\"low\",\"summary\":\"auto\"}}},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_152_wireconformance_torequest_responses_simple() {
     let vector: Value = serde_json::from_str("{\"name\":\"responses_simple\",\"description\":\"Responses API: system becomes instructions, messages become input items\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"instructions\":\"Be helpful\",\"input\":[{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_151_wireconformance_torequest_responses_structured_output() {
+async fn test_vector_153_wireconformance_torequest_responses_structured_output() {
     let vector: Value = serde_json::from_str("{\"name\":\"responses_structured_output\",\"description\":\"Responses API: structured output uses text.format.json_schema\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Give me data\"}]}],\"tools\":[],\"options\":{},\"outputs\":[{\"name\":\"city\",\"kind\":\"string\"},{\"name\":\"temp\",\"kind\":\"integer\"}]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"input\":[{\"role\":\"user\",\"content\":\"Give me data\"}],\"text\":{\"format\":{\"type\":\"json_schema\",\"name\":\"structured_output\",\"schema\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":[\"string\",\"null\"]},\"temp\":{\"type\":[\"integer\",\"null\"]}},\"required\":[\"city\",\"temp\"],\"additionalProperties\":false},\"strict\":true}}}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_152_wireconformance_torequest_responses_with_tools() {
+async fn test_vector_154_wireconformance_torequest_responses_with_tools() {
     let vector: Value = serde_json::from_str("{\"name\":\"responses_with_tools\",\"description\":\"Responses API: tools use flat format (no nested function key)\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Weather?\"}]}],\"tools\":[{\"name\":\"get_weather\",\"kind\":\"function\",\"description\":\"Get weather\",\"parameters\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"input\":[{\"role\":\"user\",\"content\":\"Weather?\"}],\"tools\":[{\"type\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}}]}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_153_wireconformance_torequest_structured_output() {
+async fn test_vector_155_wireconformance_torequest_structured_output() {
     let vector: Value = serde_json::from_str("{\"name\":\"structured_output\",\"description\":\"\u{a7}7.1.6 \u{2014} outputs converted to response_format with json_schema, strict=true, additionalProperties=false.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"What is the weather in Paris?\"}]}],\"tools\":[],\"options\":{},\"outputs\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true},{\"name\":\"temp\",\"kind\":\"integer\",\"required\":true}]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the weather in Paris?\"}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"structured_output\",\"strict\":true,\"schema\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"},\"temp\":{\"type\":\"integer\"}},\"required\":[\"city\",\"temp\"],\"additionalProperties\":false}}}}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_154_wireconformance_torequest_structured_output_nested_optional() {
+async fn test_vector_156_wireconformance_torequest_structured_output_nested_optional() {
     let vector: Value = serde_json::from_str("{\"name\":\"structured_output_nested_optional\",\"description\":\"\u{a7}7.1.4/\u{a7}7.1.6 \u{2014} OpenAI strict mode recursively requires every object property and represents optional fields as nullable.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Choose a visual style.\"}]}],\"tools\":[],\"options\":{},\"outputs\":[{\"name\":\"style\",\"kind\":\"object\",\"required\":true,\"properties\":[{\"name\":\"color\",\"kind\":\"string\",\"required\":true},{\"name\":\"border\",\"kind\":\"string\",\"required\":false}]}]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"Choose a visual style.\"}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"structured_output\",\"strict\":true,\"schema\":{\"type\":\"object\",\"properties\":{\"style\":{\"type\":\"object\",\"properties\":{\"color\":{\"type\":\"string\"},\"border\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"color\",\"border\"],\"additionalProperties\":false}},\"required\":[\"style\"],\"additionalProperties\":false}}}}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_155_wireconformance_torequest_tools_bindings_stripped() {
+async fn test_vector_157_wireconformance_torequest_tools_bindings_stripped() {
     let vector: Value = serde_json::from_str("{\"name\":\"tools_bindings_stripped\",\"description\":\"\u{a7}7.1.3 \u{2014} Parameters listed in bindings MUST be stripped from wire tools (properties AND required).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Get the weather\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":[{\"name\":\"location\",\"kind\":\"string\",\"required\":true},{\"name\":\"unit\",\"kind\":\"string\",\"required\":true}],\"bindings\":{\"unit\":{\"input\":\"preferred_unit\"}}}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Get the weather\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"location\":{\"type\":\"string\"}},\"required\":[\"location\"]}}}]}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_156_wireconformance_torequest_tools_function_wire() {
+async fn test_vector_158_wireconformance_torequest_tools_function_wire() {
     let vector: Value = serde_json::from_str("{\"name\":\"tools_function_wire\",\"description\":\"\u{a7}7.1.3 \u{2014} FunctionTool projected as OpenAI function definition with JSON Schema parameters.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"What is the weather?\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the weather?\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}}}]}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_157_wireconformance_torequest_tools_null_when_empty() {
+async fn test_vector_159_wireconformance_torequest_tools_null_when_empty() {
     let vector: Value = serde_json::from_str("{\"name\":\"tools_null_when_empty\",\"description\":\"\u{a7}7.1.3 \u{2014} When no tools are defined, the tools key MUST be absent from the request entirely.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_158_wireconformance_torequest_tools_strict_mode() {
+async fn test_vector_160_wireconformance_torequest_tools_strict_mode() {
     let vector: Value = serde_json::from_str("{\"name\":\"tools_strict_mode\",\"description\":\"\u{a7}7.1.3 \u{2014} FunctionTool with strict=true: strict lives on function def, additionalProperties=false in parameters schema.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Get the weather\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"strict\":true,\"parameters\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Get the weather\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\"Get weather\",\"strict\":true,\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"],\"additionalProperties\":false}}}]}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;

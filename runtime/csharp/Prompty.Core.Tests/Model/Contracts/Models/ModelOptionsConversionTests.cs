@@ -290,7 +290,8 @@ additionalProperties:
         var responsesWire = instance.ToWire("responses");
         Assert.Contains("max_output_tokens", responsesWire.Keys);
         Assert.DoesNotContain("maxOutputTokens", responsesWire.Keys);
-        Assert.Contains("reasoning_effort", responsesWire.Keys);
+        Assert.Contains("reasoning", responsesWire.Keys);
+        Assert.Contains("effort", ((Dictionary<string, object?>)responsesWire["reasoning"]!).Keys);
         Assert.DoesNotContain("reasoningEffort", responsesWire.Keys);
         Assert.Contains("temperature", responsesWire.Keys);
         Assert.Contains("top_p", responsesWire.Keys);

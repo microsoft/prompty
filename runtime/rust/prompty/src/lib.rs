@@ -95,7 +95,10 @@ pub use harness::{
     FunctionHostToolExecutor, InMemoryCheckpointStore, JsonlEventJournalWriter,
     ReferenceReplayVerifier, ReferenceTurnRunner,
 };
-pub use interfaces::{ExecuteError, Executor, InvokerError, Parser, Processor, Renderer};
+pub use interfaces::{
+    ExecuteError, Executor, HttpStatusError, InvokerError, Parser, Processor, Renderer,
+    is_retryable_http_status,
+};
 pub use loader::{
     LoadError, LoadOptions, load, load_async, load_async_with_options, load_from_string,
     load_from_string_with_options, load_with_options,

@@ -9121,7 +9121,124 @@ async def test_vector_149_wireconformance_torequest_options_stop_sequences():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_150_wireconformance_torequest_responses_simple():
+async def test_vector_150_wireconformance_torequest_responses_reasoning_effort():
+    vector_json = r"""
+    {
+      "name": "responses_reasoning_effort",
+      "description": "§7.4.2 — Responses API: reasoningEffort MUST nest as reasoning.effort; the flat Chat Completions key reasoning_effort MUST be absent (the API rejects it with 400).",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "responses",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "responses",
+        "model_id": "gpt-5",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Think briefly"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {
+          "maxOutputTokens": 256,
+          "reasoningEffort": "low"
+        },
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "gpt-5",
+          "input": [
+            {
+              "role": "user",
+              "content": "Think briefly"
+            }
+          ],
+          "max_output_tokens": 256,
+          "reasoning": {
+            "effort": "low"
+          }
+        }
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_151_wireconformance_torequest_responses_reasoning_effort_merges_additional_properties():
+    vector_json = r"""
+    {
+      "name": "responses_reasoning_effort_merges_additional_properties",
+      "description": "§7.4.2 — Responses API: additionalProperties deep-merge into the reasoning container; typed reasoningEffort wins over a conflicting passthrough effort, and sibling keys such as summary survive.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "responses",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "responses",
+        "model_id": "gpt-5",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Think briefly"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {
+          "reasoningEffort": "low",
+          "additionalProperties": {
+            "reasoning": {
+              "effort": "high",
+              "summary": "auto"
+            }
+          }
+        },
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "gpt-5",
+          "input": [
+            {
+              "role": "user",
+              "content": "Think briefly"
+            }
+          ],
+          "reasoning": {
+            "effort": "low",
+            "summary": "auto"
+          }
+        }
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_152_wireconformance_torequest_responses_simple():
     vector_json = r"""
     {
       "name": "responses_simple",
@@ -9180,7 +9297,7 @@ async def test_vector_150_wireconformance_torequest_responses_simple():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_151_wireconformance_torequest_responses_structured_output():
+async def test_vector_153_wireconformance_torequest_responses_structured_output():
     vector_json = r"""
     {
       "name": "responses_structured_output",
@@ -9267,7 +9384,7 @@ async def test_vector_151_wireconformance_torequest_responses_structured_output(
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_152_wireconformance_torequest_responses_with_tools():
+async def test_vector_154_wireconformance_torequest_responses_with_tools():
     vector_json = r"""
     {
       "name": "responses_with_tools",
@@ -9347,7 +9464,7 @@ async def test_vector_152_wireconformance_torequest_responses_with_tools():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_153_wireconformance_torequest_structured_output():
+async def test_vector_155_wireconformance_torequest_structured_output():
     vector_json = r"""
     {
       "name": "structured_output",
@@ -9430,7 +9547,7 @@ async def test_vector_153_wireconformance_torequest_structured_output():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_154_wireconformance_torequest_structured_output_nested_optional():
+async def test_vector_156_wireconformance_torequest_structured_output_nested_optional():
     vector_json = r"""
     {
       "name": "structured_output_nested_optional",
@@ -9532,7 +9649,7 @@ async def test_vector_154_wireconformance_torequest_structured_output_nested_opt
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_155_wireconformance_torequest_tools_bindings_stripped():
+async def test_vector_157_wireconformance_torequest_tools_bindings_stripped():
     vector_json = r"""
     {
       "name": "tools_bindings_stripped",
@@ -9624,7 +9741,7 @@ async def test_vector_155_wireconformance_torequest_tools_bindings_stripped():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_156_wireconformance_torequest_tools_function_wire():
+async def test_vector_158_wireconformance_torequest_tools_function_wire():
     vector_json = r"""
     {
       "name": "tools_function_wire",
@@ -9706,7 +9823,7 @@ async def test_vector_156_wireconformance_torequest_tools_function_wire():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_157_wireconformance_torequest_tools_null_when_empty():
+async def test_vector_159_wireconformance_torequest_tools_null_when_empty():
     vector_json = r"""
     {
       "name": "tools_null_when_empty",
@@ -9755,7 +9872,7 @@ async def test_vector_157_wireconformance_torequest_tools_null_when_empty():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_158_wireconformance_torequest_tools_strict_mode():
+async def test_vector_160_wireconformance_torequest_tools_strict_mode():
     vector_json = r"""
     {
       "name": "tools_strict_mode",

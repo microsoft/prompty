@@ -209,6 +209,14 @@ class TestToolErrorSafety:
 # ---------------------------------------------------------------------------
 
 
+class _StatusError(Exception):
+    """Mimics SDK HTTP errors (openai.APIStatusError, anthropic.APIStatusError)."""
+
+    def __init__(self, status_code: int) -> None:
+        super().__init__(f"HTTP {status_code}")
+        self.status_code = status_code
+
+
 class TestLlmRetry:
     """§9.10: LLM call retry."""
 
@@ -280,6 +288,70 @@ class TestLlmRetry:
 
         assert mock_execute.call_count == 1
         mock_sleep.assert_not_called()
+
+    @pytest.mark.parametrize("status", [400, 401, 403, 404, 422])
+    @patch("prompty.core.pipeline._invoke_executor")
+    @patch("prompty.core.pipeline.prepare")
+    @patch("prompty.core.pipeline.time.sleep")
+    def test_non_retryable_http_status_fails_fast(self, mock_sleep, mock_prepare, mock_execute, status):
+        from prompty.core.pipeline import turn
+        from prompty.core.types import Message, TextPart
+
+        mock_prepare.return_value = [Message(role="user", parts=[TextPart(value="hi")])]
+        mock_execute.side_effect = _StatusError(status)
+
+        with pytest.raises(_StatusError) as exc_info:
+            turn(MagicMock(), {}, tools={"dummy": lambda: "ok"}, max_llm_retries=3)
+
+        assert exc_info.value.status_code == status
+        assert mock_execute.call_count == 1
+        mock_sleep.assert_not_called()
+
+    @pytest.mark.parametrize("status", [408, 409, 429, 500, 503])
+    @patch("prompty.core.pipeline._invoke_executor")
+    @patch("prompty.core.pipeline.prepare")
+    @patch("prompty.core.pipeline.time.sleep")
+    def test_transient_http_status_is_retried(self, mock_sleep, mock_prepare, mock_execute, status):
+        from prompty.core.pipeline import ExecuteError, turn
+        from prompty.core.types import Message, TextPart
+
+        mock_prepare.return_value = [Message(role="user", parts=[TextPart(value="hi")])]
+        mock_execute.side_effect = _StatusError(status)
+
+        with pytest.raises(ExecuteError):
+            turn(MagicMock(), {}, tools={"dummy": lambda: "ok"}, max_llm_retries=2)
+
+        assert mock_execute.call_count == 2
+
+    @pytest.mark.asyncio
+    @patch("prompty.core.pipeline._invoke_executor_async")
+    @patch("prompty.core.pipeline.prepare_async")
+    @patch("prompty.core.pipeline.asyncio.sleep")
+    async def test_non_retryable_http_status_fails_fast_async(self, mock_sleep, mock_prepare, mock_execute):
+        from prompty.core.pipeline import turn_async
+        from prompty.core.types import Message, TextPart
+
+        mock_prepare.return_value = [Message(role="user", parts=[TextPart(value="hi")])]
+        mock_execute.side_effect = _StatusError(400)
+
+        with pytest.raises(_StatusError):
+            await turn_async(MagicMock(), {}, tools={"dummy": lambda: "ok"}, max_llm_retries=3)
+
+        assert mock_execute.call_count == 1
+        mock_sleep.assert_not_called()
+
+    def test_http_status_found_on_cause_chain(self):
+        from prompty.core.pipeline import _is_retryable_llm_error
+
+        try:
+            try:
+                raise _StatusError(400)
+            except _StatusError as inner:
+                raise RuntimeError("wrapped") from inner
+        except RuntimeError as outer:
+            assert not _is_retryable_llm_error(outer)
+        assert _is_retryable_llm_error(ConnectionError("reset"))
+        assert _is_retryable_llm_error(TimeoutError("slow"))
 
     def test_execute_error_has_messages(self):
         from prompty.core.pipeline import ExecuteError

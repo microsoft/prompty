@@ -526,6 +526,64 @@ public class LlmCallRetryTests : IDisposable
         Assert.NotEmpty(ex.Messages);
     }
 
+    [Theory]
+    [InlineData(System.Net.HttpStatusCode.BadRequest)]
+    [InlineData(System.Net.HttpStatusCode.Unauthorized)]
+    [InlineData(System.Net.HttpStatusCode.NotFound)]
+    [InlineData(System.Net.HttpStatusCode.UnprocessableEntity)]
+    public async Task LlmRetry_NonRetryableHttpStatus_FailsFast(System.Net.HttpStatusCode status)
+    {
+        var executor = new ThrowingMockExecutor();
+        InvokerRegistry.RegisterRenderer("test-resilience-passthrough", new PassthroughRenderer());
+        InvokerRegistry.RegisterParser("test-resilience-passthrough", new PassthroughParser());
+        InvokerRegistry.RegisterExecutor(ResilienceHelper.TestProvider, executor);
+        InvokerRegistry.RegisterProcessor(ResilienceHelper.TestProvider, new PassthroughProcessor());
+
+        executor.EnqueueException(new HttpRequestException("bad request", null, status));
+        executor.EnqueueResponse("must not be reached");
+
+        var agent = ResilienceHelper.CreateAgent();
+        agent.Tools = [new FunctionTool { Name = "dummy", Kind = "function" }];
+        var tools = new Dictionary<string, Func<string, Task<string>>>
+        {
+            ["dummy"] = s => Task.FromResult("ok")
+        };
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            Pipeline.TurnAsync(agent, tools: tools, maxLlmRetries: 3));
+
+        Assert.Equal(status, ex.StatusCode);
+        Assert.Single(executor.Calls);
+    }
+
+    [Theory]
+    [InlineData(408, true)]
+    [InlineData(409, true)]
+    [InlineData(429, true)]
+    [InlineData(500, true)]
+    [InlineData(503, true)]
+    [InlineData(400, false)]
+    [InlineData(403, false)]
+    [InlineData(422, false)]
+    public void IsRetryableLlmError_ClassifiesStatus(int status, bool retryable)
+    {
+        Assert.Equal(retryable, Pipeline.IsRetryableLlmError(new StatusException(status)));
+        Assert.Equal(retryable, Pipeline.IsRetryableLlmError(
+            new InvalidOperationException("wrapped", new HttpRequestException("x", null, (System.Net.HttpStatusCode)status))));
+    }
+
+    [Fact]
+    public void IsRetryableLlmError_NoStatus_IsRetryable()
+    {
+        Assert.True(Pipeline.IsRetryableLlmError(new HttpRequestException("connection reset")));
+        Assert.True(Pipeline.IsRetryableLlmError(new TimeoutException("slow")));
+    }
+
+    private sealed class StatusException(int status) : Exception($"HTTP {status}")
+    {
+        public int Status { get; } = status;
+    }
+
     [Fact]
     public async Task LlmRetry_ExecuteError_ContainsConversationState()
     {

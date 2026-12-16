@@ -547,16 +547,31 @@ function buildResponsesOptions(agent: Agent): Record<string, unknown> {
     "responses",
   );
 
-  // Pass through additionalProperties — but don't overwrite mapped keys
+  // Deep-merge additionalProperties; typed (mapped) values win (§7.4.2)
   if (opts.additionalProperties) {
-    for (const [k, v] of Object.entries(opts.additionalProperties)) {
-      if (!(k in result)) {
-        result[k] = v;
-      }
-    }
+    mergeMissing(result, opts.additionalProperties as Record<string, unknown>);
   }
 
   return result;
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/** Recursively copy `src` keys absent from `dst`; existing leaves win. */
+function mergeMissing(
+  dst: Record<string, unknown>,
+  src: Record<string, unknown>,
+): void {
+  for (const [k, v] of Object.entries(src)) {
+    const existing = dst[k];
+    if (isPlainObject(existing) && isPlainObject(v)) {
+      mergeMissing(existing, v);
+    } else if (!(k in dst)) {
+      dst[k] = isPlainObject(v) ? structuredClone(v) : v;
+    }
+  }
 }
 
 /** Convert agent tools to Responses API tool format. */

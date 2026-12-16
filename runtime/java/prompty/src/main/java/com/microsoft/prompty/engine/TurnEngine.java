@@ -294,13 +294,15 @@ public final class TurnEngine {
           }
           attempt++;
           boolean outcomeUnknown = source.outcomeUnknown();
-          boolean exhausted = outcomeUnknown || attempt >= state.maxModelAttempts;
+          boolean nonRetryable = !outcomeUnknown && !source.retryable();
+          boolean exhausted = outcomeUnknown || nonRetryable || attempt >= state.maxModelAttempts;
           String reason = source.getMessage();
 
           Map<String, Object> failedPayload = new LinkedHashMap<>();
           failedPayload.put("attempt", attempt - 1);
           failedPayload.put("exhausted", exhausted);
           failedPayload.put("outcomeUnknown", outcomeUnknown);
+          failedPayload.put("retryable", !nonRetryable);
           failedPayload.put("message", reason);
           emit(
               state,
@@ -322,6 +324,10 @@ public final class TurnEngine {
             state.modelReconciliation = reconciliation;
             persistModelReconciliationRequired(state, invocationId);
             return commitReconciliation(state, "model_outcome_unknown", reason, cancellation);
+          }
+          if (nonRetryable) {
+            // A deterministic rejection (e.g. HTTP 400) fails identically on every attempt.
+            return commitFailed(state, "model_non_retryable", reason, cancellation);
           }
           if (exhausted) {
             return commitFailed(state, "model_error", reason, cancellation);
