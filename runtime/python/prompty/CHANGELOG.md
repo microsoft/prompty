@@ -2,6 +2,14 @@
 
 All notable changes to the Prompty Python runtime will be documented here.
 
+## [2.1.1](https://github.com/microsoft/prompty/compare/python/2.1.0...python/2.1.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* send OpenAI Responses reasoning effort as nested `reasoning.effort` instead of the rejected flat `reasoning_effort` ([#612](https://github.com/microsoft/prompty/pull/612)) ([5fbc2af](https://github.com/microsoft/prompty/commit/5fbc2afd89647541911e70e9983764662ded06f4))
+* stop retrying deterministic 4xx errors; only 408, 409, 429, 5xx and connection/timeout errors are retried ([#612](https://github.com/microsoft/prompty/pull/612))
+
 ## [2.1.0](https://github.com/microsoft/prompty/compare/python/2.0.3...python/2.1.0) (2026-10-20)
 
 
