@@ -2,6 +2,12 @@
 
 All notable changes to the Prompty TypeScript runtime will be documented here.
 
+## [2.1.1] — 2026-12-16
+
+### Fixed
+- OpenAI Responses requests send reasoning effort as nested `reasoning.effort` instead of the flat `reasoning_effort`, which OpenAI and Foundry reject with 400 (#612)
+- Turn retries no longer repeat deterministic 4xx errors; only 408, 409, 429, 5xx and connection/timeout errors are retried (#612)
+
 ## [2.1.0] — 2026-10-20
 
 ### Security
