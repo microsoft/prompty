@@ -11,6 +11,7 @@ import { load as loadYaml } from 'js-yaml';
 import { ConnectionStore } from '../connections/store';
 import { ConnectionProviderRegistry } from '../connections/registry';
 import { ChatPanel } from './chatPanel';
+import { findLegacyProperties, legacyFormatHint } from '../utils/legacyFormat';
 
 function hasStructuredOutputs(agent: PromptAgent | undefined): boolean {
 	if (!agent) {return false;}
@@ -96,7 +97,13 @@ export class PromptyController implements Disposable {
 		private connectionRegistry?: ConnectionProviderRegistry
 	) {}
 
-	public async run(uri: Uri) {
+	public async run(uri?: Uri) {
+		// Keybindings and some palette paths invoke the command without a URI.
+		uri ??= window.activeTextEditor?.document.uri;
+		if (!uri || !uri.fsPath.endsWith('.prompty')) {
+			window.showErrorMessage('Prompty: open a .prompty file to run it.');
+			return;
+		}
 		const filePath = uri.fsPath;
 		const fileName = path.basename(filePath);
 
@@ -293,8 +300,36 @@ export class PromptyController implements Disposable {
 				message = String(error);
 			}
 
+			// Load failed: if the frontmatter is v1, say so instead of a schema error.
+			let legacyHint: string | undefined;
+			if (!agent) {
+				try {
+					const findings = findLegacyProperties(readFrontmatter(filePath));
+					if (findings.length > 0) {legacyHint = legacyFormatHint(findings);}
+				} catch {
+					// Unparseable frontmatter: keep the original error.
+				}
+			}
+			if (legacyHint) {
+				message += `\n  ${legacyHint.replace(/\n/g, '\n  ')}`;
+			}
+
+			// No sidebar connection and no key in the environment: point at the Connections view.
+			let credentialHint = false;
+			if (!legacyHint && /missing credentials|api[_ ]?key/i.test(message)) {
+				credentialHint = (await this.connectionStore.getProfiles()).length === 0;
+				if (credentialHint) {
+					message += '\n  Hint: No Prompty connections are configured. Add one with "Prompty: Add Connection",'
+						+ ' or set the provider\'s API key in a .env file next to the prompt.';
+				}
+			}
+
 			this.outputChannel.appendLine(`\n✗ ${message}`);
-			window.showErrorMessage(`Prompty: ${error instanceof Error ? error.message : message}`);
+			window.showErrorMessage(legacyHint
+				? `Prompty: ${fileName} uses legacy Prompty frontmatter. See the Prompty · Run output for what to change.`
+				: credentialHint
+					? 'Prompty: no connection or API key found. Add a connection in the Prompty view or set the API key in a .env file.'
+					: `Prompty: ${error instanceof Error ? error.message : message}`);
 		}
 	}
 
@@ -432,6 +467,17 @@ export class PromptyController implements Disposable {
 
 	private loadEnvFile(promptyFilePath: string) {
 		const workspaceFolders = workspace.workspaceFolders;
+		const configured = workspace.getConfiguration('prompty').get<string>('envFilePath')?.trim();
+		if (configured) {
+			const base = workspaceFolders?.[0]?.uri.fsPath ?? path.dirname(promptyFilePath);
+			const envPath = path.resolve(base, configured);
+			if (fs.existsSync(envPath)) {
+				this.parseEnvFile(envPath);
+			} else {
+				this.outputChannel.appendLine(`⚠ prompty.envFilePath not found: ${envPath}`);
+			}
+			return;
+		}
 		if (!workspaceFolders) {
 			return;
 		}
