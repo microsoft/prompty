@@ -981,6 +981,7 @@ public static partial class VectorAdapters
             {
                 Output = turn["output"]?.DeepClone(),
                 ToolCalls = toolCalls,
+                Assistant = (turn["assistant"] as JsonValue)?.GetValue<string>(),
                 NextPortability = (turn["nextPortability"] as JsonValue)?.GetValue<string>(),
                 DelegatedState = turn["delegatedState"] as JsonArray is { } ds ? (JsonArray)ds.DeepClone() : null,
             };
@@ -1006,6 +1007,7 @@ public static partial class VectorAdapters
             ["snapshotStablePrefixes"] = ToIntArray(result.SnapshotStablePrefixes),
             ["snapshotPortability"] = ToStringArray(result.SnapshotPortability),
             ["commitPortability"] = result.CommitPortability,
+            ["commitAssistantText"] = ToStringArray(result.CommitAssistantText),
             ["delegatedState"] = result.DelegatedStateCount,
             ["toolResults"] = result.ToolResults.Count,
             ["toolResultOrder"] = ToStringArray(result.ToolResultOrder),

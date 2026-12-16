@@ -188,7 +188,7 @@ model ModelInvocationResponse {
   @doc("Complete cumulative token usage for this completed invocation, when available")
   usage?: InvocationUsage;
 
-  @doc("Assistant messages to commit before tool results are made visible")
+  @doc("Assistant messages to commit to the turn transcript. Providers return these regardless of context portability: delegated continuation changes what is replayed to the provider, not what the turn records.")
   assistantMessages?: Message[];
 
   @doc("Tool requests returned by the provider")

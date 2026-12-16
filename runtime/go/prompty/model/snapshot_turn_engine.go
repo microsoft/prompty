@@ -46,8 +46,11 @@ type SnapshotTurnToolCall struct {
 // SnapshotModelTurn is a normalized single model turn. Output is set for a final
 // answer; ToolCalls for a tool round. NextPortability / DelegatedState declare
 // the provider-state portability transition that applies to the next snapshot.
+//
+// Assistant is the assistant message text the provider returned, if any.
 type SnapshotModelTurn struct {
 	Output          interface{}
+	Assistant       *string
 	ToolCalls       []SnapshotTurnToolCall
 	NextPortability interface{}
 	DelegatedState  []interface{}
@@ -79,6 +82,7 @@ type SnapshotTurnResult struct {
 	SnapshotStablePrefixes []int
 	SnapshotPortability    []string
 	CommitPortability      string
+	CommitAssistantText    []string
 	DelegatedStateCount    int
 	ToolResults            []SnapshotTurnToolResult
 	ToolResultOrder        []string
@@ -104,6 +108,7 @@ func RunSnapshotTurn(messages []interface{}, opts SnapshotTurnOptions) SnapshotT
 	result := SnapshotTurnResult{
 		Status:                 "success",
 		CommitPortability:      SnapshotPortabilityPortable,
+		CommitAssistantText:    []string{},
 		SnapshotStablePrefixes: []int{},
 		SnapshotPortability:    []string{},
 		ToolResults:            []SnapshotTurnToolResult{},
@@ -160,8 +165,17 @@ func RunSnapshotTurn(messages []interface{}, opts SnapshotTurnOptions) SnapshotT
 			}
 		}
 
+		if turn.Assistant != nil {
+			result.CommitAssistantText = append(result.CommitAssistantText, *turn.Assistant)
+		}
+
 		if len(turn.ToolCalls) == 0 {
 			result.Output = turn.Output
+			// A delegated final response may carry no assistant message; the turn
+			// still records the reply so the committed transcript is complete.
+			if text, ok := turn.Output.(string); ok && turn.Assistant == nil && text != "" {
+				result.CommitAssistantText = append(result.CommitAssistantText, text)
+			}
 			result.CommitPortability = pendingPortability
 			result.DelegatedStateCount = len(delegatedState)
 			emit("turn_committed")

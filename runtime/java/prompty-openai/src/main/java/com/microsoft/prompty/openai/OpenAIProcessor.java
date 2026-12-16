@@ -101,20 +101,21 @@ public class OpenAIProcessor implements Processor {
       toolRequests.add(toolRequest);
     }
 
-    InvocationContextState contextState = contextState(response, request);
+    // Assistant messages are always returned so the turn transcript is complete; the continuation
+    // boundary records them so a delegated follow-up does not replay them as new input.
+    List<Message> assistantMessages = portableAssistantMessages(response);
+    InvocationContextState contextState = contextState(response, request, assistantMessages);
     ModelInvocationResponse mapped = new ModelInvocationResponse();
     mapped.output = toolRequests.isEmpty() ? output : null;
     mapped.usage = invocationUsage(response);
-    mapped.assistantMessages =
-        contextState.portability == InvocationContextPortability.PORTABLE
-            ? portableAssistantMessages(response)
-            : new ArrayList<>();
+    mapped.assistantMessages = assistantMessages;
     mapped.toolRequests = toolRequests;
     mapped.nextContextState = contextState;
     return mapped;
   }
 
-  private InvocationContextState contextState(Object response, ModelInvocationRequest request) {
+  private InvocationContextState contextState(
+      Object response, ModelInvocationRequest request, List<Message> outputMessages) {
     InvocationContextState state = new InvocationContextState();
     state.delegatedState = new ArrayList<>();
 
@@ -133,6 +134,7 @@ public class OpenAIProcessor implements Processor {
         request == null || request.context == null ? List.of() : request.context.messages;
     Map<String, Object> boundary = new LinkedHashMap<>();
     boundary.put("inputMessages", messages == null ? List.of() : messages);
+    boundary.put("outputMessages", outputMessages);
     reference.metadata = Map.of(RESPONSES_CONTINUATION_BOUNDARY, boundary);
 
     state.portability = InvocationContextPortability.DELEGATED;

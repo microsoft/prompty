@@ -7708,7 +7708,61 @@ func TestVector125TurnConformanceRunTurnCancelBeforeContext(t *testing.T) {
 	vectorrunner.RunVector(t, "TurnConformance", "runTurn", vector, vcSeam())
 }
 
-func TestVector126TurnConformanceRunTurnDelegatedProviderState(t *testing.T) {
+func TestVector126TurnConformanceRunTurnDelegatedAssistantMessageNotDuplicated(t *testing.T) {
+	vectorJSON := `{
+  "name": "delegated_assistant_message_not_duplicated",
+  "stage": "turn",
+  "description": "When a delegated final response supplies its own assistant message, the turn commits that message once and does not also synthesize one from the output.",
+  "input": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Answer with a provider message"
+      }
+    ],
+    "model": [
+      {
+        "assistant": "provider answer",
+        "output": "provider answer",
+        "nextPortability": "delegated",
+        "delegatedState": [
+          {
+            "provider": "openai",
+            "kind": "previous_response",
+            "id": "resp_message"
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "status": "success",
+    "output": "provider answer",
+    "iterations": 1,
+    "snapshots": 1,
+    "snapshotStablePrefixes": [
+      1
+    ],
+    "snapshotPortability": [
+      "portable"
+    ],
+    "toolResults": 0,
+    "commitPortability": "delegated",
+    "delegatedState": 1,
+    "commitAssistantText": [
+      "provider answer"
+    ]
+  },
+  "operation": "runTurn"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "TurnConformance", "runTurn", vector, vcSeam())
+}
+
+func TestVector127TurnConformanceRunTurnDelegatedProviderState(t *testing.T) {
 	vectorJSON := `{
   "name": "delegated_provider_state",
   "stage": "turn",
@@ -7765,7 +7819,10 @@ func TestVector126TurnConformanceRunTurnDelegatedProviderState(t *testing.T) {
       "call-state"
     ],
     "commitPortability": "delegated",
-    "delegatedState": 1
+    "delegatedState": 1,
+    "commitAssistantText": [
+      "continued"
+    ]
   },
   "operation": "runTurn"
 }`
@@ -7776,7 +7833,60 @@ func TestVector126TurnConformanceRunTurnDelegatedProviderState(t *testing.T) {
 	vectorrunner.RunVector(t, "TurnConformance", "runTurn", vector, vcSeam())
 }
 
-func TestVector127TurnConformanceRunTurnFinalOutput(t *testing.T) {
+func TestVector128TurnConformanceRunTurnDelegatedTextOnly(t *testing.T) {
+	vectorJSON := `{
+  "name": "delegated_text_only",
+  "stage": "turn",
+  "description": "A delegated final response that carries no assistant messages still commits exactly one assistant message whose text is the final output. Delegation changes what is replayed to the provider, not what the turn records.",
+  "input": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Answer from provider-managed state"
+      }
+    ],
+    "model": [
+      {
+        "output": "delegated answer",
+        "nextPortability": "delegated",
+        "delegatedState": [
+          {
+            "provider": "openai",
+            "kind": "previous_response",
+            "id": "resp_text"
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "status": "success",
+    "output": "delegated answer",
+    "iterations": 1,
+    "snapshots": 1,
+    "snapshotStablePrefixes": [
+      1
+    ],
+    "snapshotPortability": [
+      "portable"
+    ],
+    "toolResults": 0,
+    "commitPortability": "delegated",
+    "delegatedState": 1,
+    "commitAssistantText": [
+      "delegated answer"
+    ]
+  },
+  "operation": "runTurn"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "TurnConformance", "runTurn", vector, vcSeam())
+}
+
+func TestVector129TurnConformanceRunTurnFinalOutput(t *testing.T) {
 	vectorJSON := `{
   "name": "final_output",
   "stage": "turn",
@@ -7802,6 +7912,9 @@ func TestVector127TurnConformanceRunTurnFinalOutput(t *testing.T) {
       1
     ],
     "toolResults": 0,
+    "commitAssistantText": [
+      "Hello back"
+    ],
     "eventKinds": [
       "turn_started",
       "context_prepared",
@@ -7822,7 +7935,7 @@ func TestVector127TurnConformanceRunTurnFinalOutput(t *testing.T) {
 	vectorrunner.RunVector(t, "TurnConformance", "runTurn", vector, vcSeam())
 }
 
-func TestVector128TurnConformanceRunTurnMemoryContextIsModelVisible(t *testing.T) {
+func TestVector130TurnConformanceRunTurnMemoryContextIsModelVisible(t *testing.T) {
 	vectorJSON := `{
   "name": "memory_context_is_model_visible",
   "stage": "turn",
@@ -7885,7 +7998,7 @@ func TestVector128TurnConformanceRunTurnMemoryContextIsModelVisible(t *testing.T
 	vectorrunner.RunVector(t, "TurnConformance", "runTurn", vector, vcSeam())
 }
 
-func TestVector129TurnConformanceRunTurnOrderedToolRound(t *testing.T) {
+func TestVector131TurnConformanceRunTurnOrderedToolRound(t *testing.T) {
 	vectorJSON := `{
   "name": "ordered_tool_round",
   "stage": "turn",
@@ -7939,6 +8052,10 @@ func TestVector129TurnConformanceRunTurnOrderedToolRound(t *testing.T) {
       "call-a",
       "call-b"
     ],
+    "commitAssistantText": [
+      "I will use the tools.",
+      "A then B"
+    ],
     "eventKinds": [
       "turn_started",
       "context_prepared",
@@ -7977,7 +8094,7 @@ func TestVector129TurnConformanceRunTurnOrderedToolRound(t *testing.T) {
 	vectorrunner.RunVector(t, "TurnConformance", "runTurn", vector, vcSeam())
 }
 
-func TestVector130TurnConformanceRunTurnPermissionDenialIsModelVisible(t *testing.T) {
+func TestVector132TurnConformanceRunTurnPermissionDenialIsModelVisible(t *testing.T) {
 	vectorJSON := `{
   "name": "permission_denial_is_model_visible",
   "stage": "turn",
@@ -8029,7 +8146,7 @@ func TestVector130TurnConformanceRunTurnPermissionDenialIsModelVisible(t *testin
 	vectorrunner.RunVector(t, "TurnConformance", "runTurn", vector, vcSeam())
 }
 
-func TestVector131WireConformanceToRequestAnthropicImageFormat(t *testing.T) {
+func TestVector133WireConformanceToRequestAnthropicImageFormat(t *testing.T) {
 	vectorJSON := `{
   "name": "anthropic_image_format",
   "description": "§7.5 — Anthropic: ImagePart uses base64 source block with media_type, not image_url format.",
@@ -8100,7 +8217,7 @@ func TestVector131WireConformanceToRequestAnthropicImageFormat(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector132WireConformanceToRequestAnthropicMaxTokensRequired(t *testing.T) {
+func TestVector134WireConformanceToRequestAnthropicMaxTokensRequired(t *testing.T) {
 	vectorJSON := `{
   "name": "anthropic_max_tokens_required",
   "description": "§7.5 — Anthropic: when maxOutputTokens is not set, max_tokens MUST default to 4096 (required by API).",
@@ -8156,7 +8273,7 @@ func TestVector132WireConformanceToRequestAnthropicMaxTokensRequired(t *testing.
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector133WireConformanceToRequestAnthropicOptions(t *testing.T) {
+func TestVector135WireConformanceToRequestAnthropicOptions(t *testing.T) {
 	vectorJSON := `{
   "name": "anthropic_options",
   "description": "Anthropic: option names map correctly (topK, stopSequences)",
@@ -8226,7 +8343,7 @@ func TestVector133WireConformanceToRequestAnthropicOptions(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector134WireConformanceToRequestAnthropicSystemSeparate(t *testing.T) {
+func TestVector136WireConformanceToRequestAnthropicSystemSeparate(t *testing.T) {
 	vectorJSON := `{
   "name": "anthropic_system_separate",
   "description": "§7.5 — Anthropic: system message extracted to top-level 'system' field; messages array contains only non-system messages.",
@@ -8294,7 +8411,7 @@ func TestVector134WireConformanceToRequestAnthropicSystemSeparate(t *testing.T) 
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector135WireConformanceToRequestAnthropicToolWire(t *testing.T) {
+func TestVector137WireConformanceToRequestAnthropicToolWire(t *testing.T) {
 	vectorJSON := `{
   "name": "anthropic_tool_wire",
   "description": "Anthropic: tools use input_schema (not parameters), name at top level",
@@ -8380,7 +8497,7 @@ func TestVector135WireConformanceToRequestAnthropicToolWire(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector136WireConformanceToRequestChatAudioMp3(t *testing.T) {
+func TestVector138WireConformanceToRequestChatAudioMp3(t *testing.T) {
 	vectorJSON := `{
   "name": "chat_audio_mp3",
   "description": "§7.1.2 — AudioPart with mediaType audio/mpeg MUST map to format 'mp3', not 'mpeg'.",
@@ -8439,7 +8556,7 @@ func TestVector136WireConformanceToRequestChatAudioMp3(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector137WireConformanceToRequestChatAudioPart(t *testing.T) {
+func TestVector139WireConformanceToRequestChatAudioPart(t *testing.T) {
 	vectorJSON := `{
   "name": "chat_audio_part",
   "description": "§7.1.2 — AudioPart with mediaType audio/wav maps to input_audio with format 'wav'.",
@@ -8498,7 +8615,7 @@ func TestVector137WireConformanceToRequestChatAudioPart(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector138WireConformanceToRequestChatImageBase64(t *testing.T) {
+func TestVector140WireConformanceToRequestChatImageBase64(t *testing.T) {
 	vectorJSON := `{
   "name": "chat_image_base64",
   "description": "Base64 data URI image part preserved as-is in image_url",
@@ -8563,7 +8680,7 @@ func TestVector138WireConformanceToRequestChatImageBase64(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector139WireConformanceToRequestChatImagePart(t *testing.T) {
+func TestVector141WireConformanceToRequestChatImagePart(t *testing.T) {
 	vectorJSON := `{
   "name": "chat_image_part",
   "description": "Image content part converted to OpenAI image_url format",
@@ -8628,7 +8745,7 @@ func TestVector139WireConformanceToRequestChatImagePart(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector140WireConformanceToRequestChatMultipartContent(t *testing.T) {
+func TestVector142WireConformanceToRequestChatMultipartContent(t *testing.T) {
 	vectorJSON := `{
   "name": "chat_multipart_content",
   "description": "§7.1.1/§7.1.2 — Message with TextPart + ImagePart MUST produce an array of typed content blocks.",
@@ -8693,7 +8810,7 @@ func TestVector140WireConformanceToRequestChatMultipartContent(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector141WireConformanceToRequestChatSimple(t *testing.T) {
+func TestVector143WireConformanceToRequestChatSimple(t *testing.T) {
 	vectorJSON := `{
   "name": "chat_simple",
   "description": "§7.1.7 — Two messages (system + user), no tools, no options. Minimal chat request.",
@@ -8756,7 +8873,7 @@ func TestVector141WireConformanceToRequestChatSimple(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector142WireConformanceToRequestChatSingleTextOptimized(t *testing.T) {
+func TestVector144WireConformanceToRequestChatSingleTextOptimized(t *testing.T) {
 	vectorJSON := `{
   "name": "chat_single_text_optimized",
   "description": "§7.1.1 — Message with exactly 1 TextPart MUST produce a plain string content, not an array.",
@@ -8806,7 +8923,7 @@ func TestVector142WireConformanceToRequestChatSingleTextOptimized(t *testing.T) 
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector143WireConformanceToRequestChatWithOptions(t *testing.T) {
+func TestVector145WireConformanceToRequestChatWithOptions(t *testing.T) {
 	vectorJSON := `{
   "name": "chat_with_options",
   "description": "§7.1.5 — All standard ModelOptions mapped to OpenAI parameter names.",
@@ -8875,7 +8992,7 @@ func TestVector143WireConformanceToRequestChatWithOptions(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector144WireConformanceToRequestEmbeddingWire(t *testing.T) {
+func TestVector146WireConformanceToRequestEmbeddingWire(t *testing.T) {
 	vectorJSON := `{
   "name": "embedding_wire",
   "description": "§7.2 — Embedding request: text extracted from messages, single string input (not array).",
@@ -8920,7 +9037,7 @@ func TestVector144WireConformanceToRequestEmbeddingWire(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector145WireConformanceToRequestImageWire(t *testing.T) {
+func TestVector147WireConformanceToRequestImageWire(t *testing.T) {
 	vectorJSON := `{
   "name": "image_wire",
   "description": "§7.3 — Image generation request: prompt extracted from last user message.",
@@ -8965,7 +9082,7 @@ func TestVector145WireConformanceToRequestImageWire(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector146WireConformanceToRequestKindToJsonTypeMapping(t *testing.T) {
+func TestVector148WireConformanceToRequestKindToJsonTypeMapping(t *testing.T) {
 	vectorJSON := `{
   "name": "kind_to_json_type_mapping",
   "description": "§7.1.4 — All Property kind values mapped to JSON Schema types: string→string, integer→integer, float→number, boolean→boolean, array→array, object→object.",
@@ -9085,7 +9202,7 @@ func TestVector146WireConformanceToRequestKindToJsonTypeMapping(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector147WireConformanceToRequestOptionsAdditionalProperties(t *testing.T) {
+func TestVector149WireConformanceToRequestOptionsAdditionalProperties(t *testing.T) {
 	vectorJSON := `{
   "name": "options_additional_properties",
   "description": "§7.1.5 — additionalProperties from ModelOptions MUST be merged into the request as top-level keys.",
@@ -9140,7 +9257,7 @@ func TestVector147WireConformanceToRequestOptionsAdditionalProperties(t *testing
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector148WireConformanceToRequestOptionsMaxCompletionTokens(t *testing.T) {
+func TestVector150WireConformanceToRequestOptionsMaxCompletionTokens(t *testing.T) {
 	vectorJSON := `{
   "name": "options_max_completion_tokens",
   "description": "§7.1.5 — maxOutputTokens MUST map to max_completion_tokens, NOT the deprecated max_tokens.",
@@ -9193,7 +9310,7 @@ func TestVector148WireConformanceToRequestOptionsMaxCompletionTokens(t *testing.
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector149WireConformanceToRequestOptionsStopSequences(t *testing.T) {
+func TestVector151WireConformanceToRequestOptionsStopSequences(t *testing.T) {
 	vectorJSON := `{
   "name": "options_stop_sequences",
   "description": "§7.1.5 — stopSequences MUST map to 'stop' in the OpenAI wire format.",
@@ -9252,7 +9369,7 @@ func TestVector149WireConformanceToRequestOptionsStopSequences(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector150WireConformanceToRequestResponsesSimple(t *testing.T) {
+func TestVector152WireConformanceToRequestResponsesSimple(t *testing.T) {
 	vectorJSON := `{
   "name": "responses_simple",
   "description": "Responses API: system becomes instructions, messages become input items",
@@ -9312,7 +9429,7 @@ func TestVector150WireConformanceToRequestResponsesSimple(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector151WireConformanceToRequestResponsesStructuredOutput(t *testing.T) {
+func TestVector153WireConformanceToRequestResponsesStructuredOutput(t *testing.T) {
 	vectorJSON := `{
   "name": "responses_structured_output",
   "description": "Responses API: structured output uses text.format.json_schema",
@@ -9400,7 +9517,7 @@ func TestVector151WireConformanceToRequestResponsesStructuredOutput(t *testing.T
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector152WireConformanceToRequestResponsesWithTools(t *testing.T) {
+func TestVector154WireConformanceToRequestResponsesWithTools(t *testing.T) {
 	vectorJSON := `{
   "name": "responses_with_tools",
   "description": "Responses API: tools use flat format (no nested function key)",
@@ -9481,7 +9598,7 @@ func TestVector152WireConformanceToRequestResponsesWithTools(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector153WireConformanceToRequestStructuredOutput(t *testing.T) {
+func TestVector155WireConformanceToRequestStructuredOutput(t *testing.T) {
 	vectorJSON := `{
   "name": "structured_output",
   "description": "§7.1.6 — outputs converted to response_format with json_schema, strict=true, additionalProperties=false.",
@@ -9565,7 +9682,7 @@ func TestVector153WireConformanceToRequestStructuredOutput(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector154WireConformanceToRequestStructuredOutputNestedOptional(t *testing.T) {
+func TestVector156WireConformanceToRequestStructuredOutputNestedOptional(t *testing.T) {
 	vectorJSON := `{
   "name": "structured_output_nested_optional",
   "description": "§7.1.4/§7.1.6 — OpenAI strict mode recursively requires every object property and represents optional fields as nullable.",
@@ -9668,7 +9785,7 @@ func TestVector154WireConformanceToRequestStructuredOutputNestedOptional(t *test
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector155WireConformanceToRequestToolsBindingsStripped(t *testing.T) {
+func TestVector157WireConformanceToRequestToolsBindingsStripped(t *testing.T) {
 	vectorJSON := `{
   "name": "tools_bindings_stripped",
   "description": "§7.1.3 — Parameters listed in bindings MUST be stripped from wire tools (properties AND required).",
@@ -9761,7 +9878,7 @@ func TestVector155WireConformanceToRequestToolsBindingsStripped(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector156WireConformanceToRequestToolsFunctionWire(t *testing.T) {
+func TestVector158WireConformanceToRequestToolsFunctionWire(t *testing.T) {
 	vectorJSON := `{
   "name": "tools_function_wire",
   "description": "§7.1.3 — FunctionTool projected as OpenAI function definition with JSON Schema parameters.",
@@ -9844,7 +9961,7 @@ func TestVector156WireConformanceToRequestToolsFunctionWire(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector157WireConformanceToRequestToolsNullWhenEmpty(t *testing.T) {
+func TestVector159WireConformanceToRequestToolsNullWhenEmpty(t *testing.T) {
 	vectorJSON := `{
   "name": "tools_null_when_empty",
   "description": "§7.1.3 — When no tools are defined, the tools key MUST be absent from the request entirely.",
@@ -9894,7 +10011,7 @@ func TestVector157WireConformanceToRequestToolsNullWhenEmpty(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector158WireConformanceToRequestToolsStrictMode(t *testing.T) {
+func TestVector160WireConformanceToRequestToolsStrictMode(t *testing.T) {
 	vectorJSON := `{
   "name": "tools_strict_mode",
   "description": "§7.1.3 — FunctionTool with strict=true: strict lives on function def, additionalProperties=false in parameters schema.",

@@ -43,18 +43,21 @@ public enum TurnEngine {
   ///
   /// `output` is set for a final answer; `toolCalls` for a tool round.
   /// `nextPortability`/`delegatedState` declare the provider-state portability
-  /// transition that applies to the *next* snapshot.
+  /// transition that applies to the *next* snapshot. `assistant` is the assistant
+  /// message text the provider returned, if any.
   public struct ModelTurn {
     public let output: Any?
+    public let assistant: String?
     public let toolCalls: [ToolCall]
     public let nextPortability: String?
     public let delegatedState: [Any]?
 
     public init(
-      output: Any? = nil, toolCalls: [ToolCall] = [], nextPortability: String? = nil,
-      delegatedState: [Any]? = nil
+      output: Any? = nil, assistant: String? = nil, toolCalls: [ToolCall] = [],
+      nextPortability: String? = nil, delegatedState: [Any]? = nil
     ) {
       self.output = output
+      self.assistant = assistant
       self.toolCalls = toolCalls
       self.nextPortability = nextPortability
       self.delegatedState = delegatedState
@@ -77,6 +80,7 @@ public enum TurnEngine {
     public var snapshotStablePrefixes: [Int] = []
     public var snapshotPortability: [String] = []
     public var commitPortability: String
+    public var commitAssistantText: [String] = []
     public var delegatedStateCount = 0
     public var toolResults: [ToolResult] = []
     public var toolResultOrder: [String] = []
@@ -133,8 +137,17 @@ public enum TurnEngine {
         delegatedState = turn.delegatedState ?? []
       }
 
+      if let assistant = turn.assistant {
+        result.commitAssistantText.append(assistant)
+      }
+
       if turn.toolCalls.isEmpty {
         result.output = turn.output
+        // A delegated final response may carry no assistant message; the turn
+        // still records the reply so the committed transcript is complete.
+        if turn.assistant == nil, let text = turn.output as? String, !text.isEmpty {
+          result.commitAssistantText.append(text)
+        }
         result.commitPortability = pendingPortability
         result.delegatedStateCount = delegatedState.count
         emit("turn_committed")

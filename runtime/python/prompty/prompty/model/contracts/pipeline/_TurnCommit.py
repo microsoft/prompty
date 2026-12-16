@@ -31,7 +31,7 @@ class TurnCommit:
     output : Optional[Any]
         Final output when the turn succeeded
     messages : list[Message]
-        Canonical conversation messages at commit time
+        Canonical conversation messages at commit time; a complete transcript of the turn, including the final assistant reply, whatever the context portability
     iterations : int
         Number of model loop iterations executed
     last_sequence : int

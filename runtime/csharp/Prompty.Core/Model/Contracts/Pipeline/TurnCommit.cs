@@ -51,7 +51,7 @@ public partial class TurnCommit
     public object? Output { get; set; }
 
     /// <summary>
-    /// Canonical conversation messages at commit time
+    /// Canonical conversation messages at commit time; a complete transcript of the turn, including the final assistant reply, whatever the context portability
     /// </summary>
     public IList<Message> Messages { get; set; } = [];
 
