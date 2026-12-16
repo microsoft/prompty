@@ -277,7 +277,7 @@ def _resolve_contained_path(
     if not candidate.is_absolute():
         candidate = prompt_root / candidate
 
-    resolved = candidate.resolve()
+    resolved = _canonicalize(candidate, subject or f"Path '{reference}'")
     if not any(resolved == root or resolved.is_relative_to(root) for root in allowed_roots):
         roots = ", ".join(str(root) for root in allowed_roots)
         label = subject or f"Path '{reference}'"
@@ -288,6 +288,27 @@ def _resolve_contained_path(
         )
 
     return resolved
+
+
+def _canonicalize(candidate: Path, label: str) -> Path:
+    """Fully resolve every symlink in ``candidate``, failing closed when that is not possible.
+
+    Non-strict ``Path.resolve()`` can return a path that still contains link
+    components when the OS refuses to resolve one (e.g. Windows link text the
+    final-path API rejects), while opening that path still follows the links.
+    Strict resolution is used instead; a missing target falls back to non-strict
+    resolution only when the result does not exist, so nothing is ever read
+    through an unresolved component.
+    """
+    try:
+        return candidate.resolve(strict=True)
+    except FileNotFoundError:
+        resolved = candidate.resolve()
+        if not os.path.lexists(resolved):
+            return resolved
+    except (OSError, RuntimeError):
+        pass
+    raise PromptyLoadError("file_reference", f"{label} could not be canonicalized")
 
 
 def _load_file_content(path: Path) -> Any:

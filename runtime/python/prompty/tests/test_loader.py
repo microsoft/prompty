@@ -404,6 +404,56 @@ class TestReferenceResolution:
         with pytest.raises(ValueError, match="outside allowed roots"):
             load(prompt)
 
+    @staticmethod
+    def _two_hop_fixture(tmp_path: Path) -> Path:
+        """Create root/external/secret.txt, root/prompts, and prompts/sub -> .. (relative)."""
+        external = tmp_path / "external"
+        external.mkdir()
+        (external / "secret.txt").write_text("secret", encoding="utf-8")
+        prompt_dir = tmp_path / "prompts"
+        prompt_dir.mkdir()
+        try:
+            (prompt_dir / "sub").symlink_to("..", target_is_directory=True)
+        except OSError as exc:
+            pytest.skip(f"symlinks are not available: {exc}")
+        return prompt_dir
+
+    def test_load_file_two_hop_directory_symlink_escape_raises(self, tmp_path: Path):
+        """A directory link whose target passes through another link is fully resolved."""
+        prompt_dir = self._two_hop_fixture(tmp_path)
+        (prompt_dir / "assets").symlink_to("sub/external", target_is_directory=True)
+        prompt = prompt_dir / "bad.prompty"
+        prompt.write_text('---\nname: bad\ndescription: "${file:assets/secret.txt}"\n---\nHello\n', encoding="utf-8")
+
+        with pytest.raises(ValueError, match="outside allowed roots|could not be canonicalized"):
+            load(prompt)
+
+    def test_load_file_two_hop_leaf_symlink_escape_raises(self, tmp_path: Path):
+        """A file link whose target passes through another link is fully resolved."""
+        prompt_dir = self._two_hop_fixture(tmp_path)
+        (prompt_dir / "notes.txt").symlink_to("sub/external/secret.txt")
+        prompt = prompt_dir / "bad.prompty"
+        prompt.write_text('---\nname: bad\ndescription: "${file:notes.txt}"\n---\nHello\n', encoding="utf-8")
+
+        with pytest.raises(ValueError, match="outside allowed roots|could not be canonicalized"):
+            load(prompt)
+
+    def test_load_file_in_bundle_symlink_loads(self, tmp_path: Path):
+        """Links that stay inside the prompt directory still resolve."""
+        prompt_dir = tmp_path / "prompts"
+        (prompt_dir / "real").mkdir(parents=True)
+        (prompt_dir / "real" / "description.txt").write_text("in bundle", encoding="utf-8")
+        try:
+            (prompt_dir / "docs").symlink_to("real", target_is_directory=True)
+        except OSError as exc:
+            pytest.skip(f"symlinks are not available: {exc}")
+        prompt = prompt_dir / "ok.prompty"
+        prompt.write_text('---\nname: ok\ndescription: "${file:docs/description.txt}"\n---\nHello\n', encoding="utf-8")
+
+        agent = load(prompt)
+
+        assert agent.description == "in bundle"
+
 
 # ---------------------------------------------------------------------------
 # Shared config via ${file:} references

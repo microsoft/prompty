@@ -356,7 +356,15 @@ Loads file content relative to the `.prompty` file's directory.
 - If the file has a `.yaml` or `.yml` extension, it MUST be parsed as YAML.
 - All other extensions MUST be read as raw text.
 - If the file does not exist, implementations MUST raise a `FileNotFoundError`.
-- Implementations MUST resolve the target to its canonical path before reading.
+- Implementations MUST resolve the target to its canonical path before reading. The
+  canonical path MUST be fully resolved: every symbolic link or junction in every path
+  component (directories and the final file) MUST be followed, including links that
+  appear inside another link's target (multi-hop links), so that no component of the
+  result is itself a link. Containment checks MUST be made against this fully resolved
+  path, and the file MUST be read from it.
+- If the path cannot be canonicalized (for example, a link cannot be read, or resolution
+  exceeds 40 link hops), implementations MUST reject the reference rather than fall back
+  to a partially resolved path.
 - By default, implementations MUST reject absolute paths, `..` traversal, and symlink
   escapes that resolve outside the containing `.prompty` file's directory tree.
 - Host applications MAY provide additional explicit allowed file roots through runtime
