@@ -92,8 +92,9 @@ public static class PromptyLoader
         }
 
         // 2. Endpoint trust (spec §2.5.1) runs on the RAW connection, before references resolve.
+        //    File-backed model/connection content is inlined first so the load uses the checked content.
         EndpointTrust.CheckConnectionTrust(
-            ReferenceResolver.RawConnection(data, fullPath, options?.AllowedFileRoots),
+            ReferenceResolver.InlineRawConnection(data, fullPath, options?.AllowedFileRoots),
             options?.TrustedEndpoints);
 
         // 3. Load via typed model with ${env:}/${file:} resolution

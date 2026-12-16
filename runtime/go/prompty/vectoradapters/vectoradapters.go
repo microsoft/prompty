@@ -648,7 +648,7 @@ func loadErrorPayload(err error) (map[string]any, bool) {
 	switch le.Kind {
 	case "env":
 		kind = "env_var_not_set"
-	case "file_traversal":
+	case "file_traversal", "file_reference":
 		kind = "file_reference"
 	case "file_missing", "not_found":
 		kind = "file_not_found"

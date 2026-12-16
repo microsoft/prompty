@@ -97,7 +97,10 @@ public enum References {
     throw LoadError.envVarNotSet(varName: name, key: key)
   }
 
-  private static func resolveFile(
+  /// Test seam invoked after each `${file:}` read.
+  static var fileReadHook: ((URL) -> Void)?
+
+  static func resolveFile(
     _ relativePath: String,
     key: String,
     agentDirectory: URL,
@@ -126,12 +129,18 @@ public enum References {
       )
     }
 
+    let type = (try? FileManager.default.attributesOfItem(atPath: full.path))?[.type] as? FileAttributeType
+    guard type == .typeRegular else {
+      throw LoadError.fileReference(path: full.path, detail: "Not a regular file")
+    }
+
     let contents: String
     do {
       contents = try String(contentsOf: full, encoding: .utf8)
     } catch {
       throw LoadError.fileReference(path: full.path, detail: String(describing: error))
     }
+    fileReadHook?(full)
 
     switch full.pathExtension.lowercased() {
     case "json":

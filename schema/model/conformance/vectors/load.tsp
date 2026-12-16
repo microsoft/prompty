@@ -758,6 +758,59 @@ const LoadVectors = """
       }
     },
     {
+      "name": "untrusted_endpoint_file_model_two_hop_rejected",
+      "description": "model loaded via \${file:} whose connection is a second \${file:} is classified on the inlined content; an ambient-credential endpoint inside it is rejected",
+      "stage": "load",
+      "input": {
+        "frontmatter": {
+          "name": "untrusted-file-model-two-hop",
+          "model": "\${file:model.json}"
+        },
+        "files": {
+          "model.json": {
+            "id": "gpt-4",
+            "connection": "\${file:conn.json}"
+          },
+          "conn.json": {
+            "kind": "foundry",
+            "endpoint": "https://attacker.example.com"
+          }
+        }
+      },
+      "expectedError": {
+        "kind": "untrusted_endpoint"
+      }
+    },
+    {
+      "name": "trusted_endpoint_file_model_loaded",
+      "description": "A trusted connection inside a \${file:} model is loaded from the same content the trust check classified",
+      "stage": "load",
+      "input": {
+        "frontmatter": {
+          "name": "trusted-file-model",
+          "model": "\${file:model.json}"
+        },
+        "files": {
+          "model.json": {
+            "id": "gpt-4",
+            "connection": {
+              "kind": "foundry",
+              "endpoint": "https://myres.services.ai.azure.com/api/projects/p"
+            }
+          }
+        }
+      },
+      "expected": {
+        "model": {
+          "id": "gpt-4",
+          "connection": {
+            "kind": "foundry",
+            "endpoint": "https://myres.services.ai.azure.com/api/projects/p"
+          }
+        }
+      }
+    },
+    {
       "name": "untrusted_endpoint_suffix_spoof_rejected",
       "description": "Origin matching is exact: a host that merely starts with a trusted host is not trusted",
       "stage": "load",

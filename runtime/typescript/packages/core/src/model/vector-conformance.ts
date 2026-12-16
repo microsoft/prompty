@@ -718,6 +718,20 @@ export async function runLoadConformanceConformance(
       "trusted_endpoint_env_list_allowed misrouted",
     );
   }
+  // vector: trusted_endpoint_file_model_loaded
+  {
+    const sourceJson = "null";
+    const source = JSON.parse(sourceJson) as unknown;
+    const actual = await seam.load(source);
+    const expected = JSON.parse(
+      '{"model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://myres.services.ai.azure.com/api/projects/p"}}}',
+    );
+    seamConformanceAssert(
+      seamConformanceCanonical(JSON.parse(JSON.stringify(actual))) ===
+        seamConformanceCanonical(expected),
+      "trusted_endpoint_file_model_loaded misrouted",
+    );
+  }
   // vector: trusted_endpoint_literal_key_allowed
   {
     const sourceJson = "null";
@@ -862,6 +876,21 @@ export async function runLoadConformanceConformance(
     seamConformanceAssert(
       caught !== undefined,
       "untrusted_endpoint_file_connection_rejected: expected an error",
+    );
+  }
+  // vector: untrusted_endpoint_file_model_two_hop_rejected
+  {
+    const sourceJson = "null";
+    const source = JSON.parse(sourceJson) as unknown;
+    let caught: unknown;
+    try {
+      await seam.load(source);
+    } catch (error) {
+      caught = error;
+    }
+    seamConformanceAssert(
+      caught !== undefined,
+      "untrusted_endpoint_file_model_two_hop_rejected: expected an error",
     );
   }
   // vector: untrusted_endpoint_fragment_before_at_rejected

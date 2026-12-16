@@ -1222,6 +1222,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "futures",
+ "libc",
  "minijinja",
  "opentelemetry",
  "opentelemetry-stdout",

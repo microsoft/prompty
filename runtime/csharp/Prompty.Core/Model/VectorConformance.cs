@@ -416,6 +416,13 @@ public static class VectorConformance
                 throw new SeamConformanceException("trusted_endpoint_env_list_allowed misrouted");
         }
         {
+            // vector: trusted_endpoint_file_model_loaded
+            var source = JsonSerializer.Deserialize<object>("null")!;
+            var actual = await seam.LoadAsync(source);
+            if (Canonical(actual.ToJson()) != Canonical("{\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://myres.services.ai.azure.com/api/projects/p\"}}}"))
+                throw new SeamConformanceException("trusted_endpoint_file_model_loaded misrouted");
+        }
+        {
             // vector: trusted_endpoint_literal_key_allowed
             var source = JsonSerializer.Deserialize<object>("null")!;
             var actual = await seam.LoadAsync(source);
@@ -526,6 +533,20 @@ public static class VectorConformance
                 caught = error;
             }
             if (caught is null) throw new SeamConformanceException("untrusted_endpoint_file_connection_rejected: expected an error");
+        }
+        {
+            // vector: untrusted_endpoint_file_model_two_hop_rejected
+            var source = JsonSerializer.Deserialize<object>("null")!;
+            Exception? caught = null;
+            try
+            {
+                await seam.LoadAsync(source);
+            }
+            catch (Exception error)
+            {
+                caught = error;
+            }
+            if (caught is null) throw new SeamConformanceException("untrusted_endpoint_file_model_two_hop_rejected: expected an error");
         }
         {
             // vector: untrusted_endpoint_fragment_before_at_rejected

@@ -30,6 +30,9 @@ opentelemetry = { version = "0.32", optional = true }
 opentelemetry_sdk = { version = "0.32", optional = true }
 opentelemetry-stdout = { version = "0.32", features = ["trace"], optional = true }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [features]
 default = ["serde"]
 # Enables the Typra-generated native serde implementations (opt-in native

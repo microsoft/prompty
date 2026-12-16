@@ -1479,6 +1479,38 @@ pub async fn run_load_conformance_conformance<S: crate::model::LoadConformance +
             "trusted_endpoint_env_list_allowed misrouted"
         );
     }
+    // vector: trusted_endpoint_file_model_loaded
+    {
+        let source: serde_json::Value = serde_json::from_str(
+            r####"
+{}
+"####,
+        )
+        .expect("source parses");
+        let actual = seam
+            .load(&source)
+            .await
+            .expect("trusted_endpoint_file_model_loaded: seam ok");
+        let expected = crate::model::Agent::from_json(
+            r####"
+{
+  "model": {
+    "id": "gpt-4",
+    "connection": {
+      "kind": "foundry",
+      "endpoint": "https://myres.services.ai.azure.com/api/projects/p"
+    }
+  }
+}
+"####,
+            &ctx,
+        )
+        .expect("trusted_endpoint_file_model_loaded: expected parses");
+        assert_eq!(
+            actual, expected,
+            "trusted_endpoint_file_model_loaded misrouted"
+        );
+    }
     // vector: trusted_endpoint_literal_key_allowed
     {
         let source: serde_json::Value = serde_json::from_str(
@@ -1685,6 +1717,20 @@ pub async fn run_load_conformance_conformance<S: crate::model::LoadConformance +
         assert!(
             result.is_err(),
             "untrusted_endpoint_file_connection_rejected: expected an error"
+        );
+    }
+    // vector: untrusted_endpoint_file_model_two_hop_rejected
+    {
+        let source: serde_json::Value = serde_json::from_str(
+            r####"
+{}
+"####,
+        )
+        .expect("source parses");
+        let result = seam.load(&source).await;
+        assert!(
+            result.is_err(),
+            "untrusted_endpoint_file_model_two_hop_rejected: expected an error"
         );
     }
     // vector: untrusted_endpoint_fragment_before_at_rejected

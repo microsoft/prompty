@@ -497,6 +497,17 @@ def run_load_conformance_conformance(seam: LoadConformance) -> None:
     assert json.dumps(result.save(), sort_keys=True) == json.dumps(expected, sort_keys=True), (
         "trusted_endpoint_env_list_allowed misrouted"
     )
+    # vector: trusted_endpoint_file_model_loaded
+    source = json.loads("null")
+    result = seam.load(source)
+    if inspect.isawaitable(result):
+        result = asyncio.run(result)
+    expected = json.loads(
+        '{"model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://myres.services.ai.azure.com/api/projects/p"}}}'
+    )
+    assert json.dumps(result.save(), sort_keys=True) == json.dumps(expected, sort_keys=True), (
+        "trusted_endpoint_file_model_loaded misrouted"
+    )
     # vector: trusted_endpoint_literal_key_allowed
     source = json.loads("null")
     result = seam.load(source)
@@ -595,6 +606,16 @@ def run_load_conformance_conformance(seam: LoadConformance) -> None:
     except Exception as error:  # noqa: BLE001
         caught = error
     assert caught is not None, "untrusted_endpoint_file_connection_rejected: expected an error"
+    # vector: untrusted_endpoint_file_model_two_hop_rejected
+    source = json.loads("null")
+    caught = None
+    try:
+        result = seam.load(source)
+        if inspect.isawaitable(result):
+            asyncio.run(result)
+    except Exception as error:  # noqa: BLE001
+        caught = error
+    assert caught is not None, "untrusted_endpoint_file_model_two_hop_rejected: expected an error"
     # vector: untrusted_endpoint_fragment_before_at_rejected
     source = json.loads("null")
     caught = None

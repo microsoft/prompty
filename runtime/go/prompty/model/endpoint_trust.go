@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -175,44 +174,72 @@ func CheckConnectionTrust(connection interface{}, trustedEndpoints []string) err
 }
 
 // CheckEndpointTrust applies spec §2.5.1 to RAW (unresolved) frontmatter. It
-// follows whole-value ${file:} references for `model` and `model.connection`
-// with the same containment as reference resolution, so it must run before
-// ResolveReferences.
+// inlines whole-value ${file:} references for `model` and `model.connection`
+// into data (same containment as reference resolution), so each file is read
+// once and the trust check and the load use the same content. It must run
+// before ResolveReferences.
 func CheckEndpointTrust(data map[string]interface{}, parentDir string, allowedRoots, trustedEndpoints []string) error {
-	conn, err := rawConnection(data, parentDir, allowedRoots)
+	conn, err := inlineRawConnection(data, parentDir, allowedRoots)
 	if err != nil {
 		return err
 	}
 	return CheckConnectionTrust(conn, trustedEndpoints)
 }
 
-func rawConnection(data map[string]interface{}, parentDir string, allowedRoots []string) (interface{}, error) {
-	follow := func(value interface{}) (interface{}, error) {
-		str, ok := value.(string)
-		if !ok || !isReference(str) {
-			return value, nil
-		}
-		protocol, ref, _ := strings.Cut(str[2:len(str)-1], ":")
-		if strings.ToLower(protocol) != "file" {
-			return value, nil
-		}
-		full := ref
-		if !filepath.IsAbs(full) {
-			full = filepath.Join(parentDir, ref)
-		}
-		// A missing file is reported by reference resolution, not here.
-		if _, err := os.Stat(full); err != nil {
-			return nil, nil
-		}
-		return resolveFile(ref, parentDir, allowedRoots)
+// fileReferenceTarget returns the path of a whole-value ${file:...} reference.
+func fileReferenceTarget(value interface{}) (string, bool) {
+	str, ok := value.(string)
+	if !ok || !isReference(str) {
+		return "", false
 	}
-	model, err := follow(data["model"])
+	protocol, ref, found := strings.Cut(str[2:len(str)-1], ":")
+	if !found || strings.ToLower(protocol) != "file" {
+		return "", false
+	}
+	return ref, true
+}
+
+func inlineRawConnection(data map[string]interface{}, parentDir string, allowedRoots []string) (interface{}, error) {
+	follow := func(value interface{}, key string) (interface{}, error) {
+		ref, ok := fileReferenceTarget(value)
+		if !ok {
+			return value, nil
+		}
+		content, err := resolveFile(ref, parentDir, allowedRoots)
+		if err != nil {
+			return nil, err
+		}
+		if str, isStr := content.(string); isStr {
+			if _, chained := fileReferenceTarget(strings.TrimSpace(str)); chained {
+				return nil, &LoadError{
+					Kind:    "file_reference",
+					Message: fmt.Sprintf("File reference '%s' for key '%s' must not itself be a ${file:...} reference", ref, key),
+				}
+			}
+		}
+		return content, nil
+	}
+	rawModel, ok := data["model"]
+	if !ok {
+		return nil, nil
+	}
+	model, err := follow(rawModel, "model")
 	if err != nil {
 		return nil, err
 	}
+	data["model"] = model
 	modelMap, ok := model.(map[string]interface{})
 	if !ok {
 		return nil, nil
 	}
-	return follow(modelMap["connection"])
+	rawConn, ok := modelMap["connection"]
+	if !ok {
+		return nil, nil
+	}
+	conn, err := follow(rawConn, "connection")
+	if err != nil {
+		return nil, err
+	}
+	modelMap["connection"] = conn
+	return conn, nil
 }

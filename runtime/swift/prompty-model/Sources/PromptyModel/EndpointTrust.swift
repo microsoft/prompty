@@ -61,24 +61,46 @@ public enum EndpointTrust {
     }
   }
 
-  /// Return the unresolved `model.connection`, following whole-value `${file:}` references.
+  /// Return the path of a whole-value `${file:...}` reference, else `nil`.
+  public static func fileReferenceTarget(_ value: Any?, trimming: Bool = false) -> String? {
+    guard var string = value as? String else { return nil }
+    if trimming { string = string.trimmingCharacters(in: .whitespacesAndNewlines) }
+    guard isReference(string) else { return nil }
+    let inner = String(string.dropFirst(2).dropLast())
+    guard let colon = inner.firstIndex(of: ":"), inner[..<colon].lowercased() == "file" else { return nil }
+    return String(inner[inner.index(after: colon)...])
+  }
+
+  /// Return the unresolved `model.connection` after inlining whole-value `${file:}` references.
   ///
-  /// `resolveFile` receives the reference path and returns the loaded content, or
-  /// `nil` when the file does not exist (resolution reports that later).
-  public static func rawConnection(
-    _ data: [String: Any], resolveFile: (String) throws -> Any?
-  ) rethrows -> Any? {
-    func follow(_ value: Any?) throws -> Any? {
-      if let string = value as? String, isReference(string) {
-        let inner = String(string.dropFirst(2).dropLast())
-        if let colon = inner.firstIndex(of: ":"), inner[..<colon].lowercased() == "file" {
-          return try resolveFile(String(inner[inner.index(after: colon)...]))
-        }
+  /// Whole-value `${file:}` references for `model` and `model.connection` are read
+  /// exactly once and their parsed content replaces the reference in `data`, so the
+  /// trust check and reference resolution see the same content.
+  ///
+  /// `resolveFile(reference, key)` loads the file (throwing if it is missing or not
+  /// permitted); `chainedReference(reference, key)` builds the error thrown when the
+  /// loaded content is itself a whole-value `${file:}` reference.
+  public static func inlineRawConnection(
+    _ data: inout [String: Any],
+    resolveFile: (_ reference: String, _ key: String) throws -> Any,
+    chainedReference: (_ reference: String, _ key: String) -> Error
+  ) throws -> Any? {
+    func follow(_ value: Any, key: String) throws -> Any {
+      guard let reference = fileReferenceTarget(value) else { return value }
+      let content = try resolveFile(reference, key)
+      if fileReferenceTarget(content, trimming: true) != nil {
+        throw chainedReference(reference, key)
       }
-      return value
+      return content
     }
-    guard let model = try follow(data["model"]) as? [String: Any] else { return nil }
-    return try follow(model["connection"])
+    guard let rawModel = data["model"] else { return nil }
+    let model = try follow(rawModel, key: "model")
+    data["model"] = model
+    guard var modelMap = model as? [String: Any], let rawConnection = modelMap["connection"] else { return nil }
+    let connection = try follow(rawConnection, key: "connection")
+    modelMap["connection"] = connection
+    data["model"] = modelMap
+    return connection
   }
 
   // MARK: - Internals

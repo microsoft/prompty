@@ -34,11 +34,12 @@ public static class ReferenceResolver
     }
 
     /// <summary>
-    /// Return the unresolved <c>model.connection</c> from raw frontmatter, following
-    /// whole-value <c>${file:...}</c> references for <c>model</c> and <c>model.connection</c>
-    /// with the same containment rules as reference resolution (spec §2.5.1).
+    /// Inline whole-value <c>${file:...}</c> references for <c>model</c> and <c>model.connection</c>
+    /// into <paramref name="data"/> and return the (still env-unresolved) connection for the
+    /// endpoint trust check (spec §2.5.1). Each file is read once, so the trust check and the
+    /// subsequent load use the same content.
     /// </summary>
-    internal static object? RawConnection(
+    internal static object? InlineRawConnection(
         Dictionary<string, object?> data,
         string promptyFilePath,
         IEnumerable<string>? allowedFileRoots = null)
@@ -52,45 +53,38 @@ public static class ReferenceResolver
 
         object? Follow(object? value, string key)
         {
-            if (value is string str && str.StartsWith(RefPrefix) && str.EndsWith(RefSuffix))
+            if (FileReferenceTarget(value) is not { } relativePath)
+                return value;
+            var content = ResolveFileRef(relativePath, parentDir, allowedRoots, key);
+            if (content is string text && FileReferenceTarget(text.Trim()) is not null)
             {
-                var inner = str[RefPrefix.Length..^RefSuffix.Length];
-                var colonIndex = inner.IndexOf(':');
-                if (colonIndex >= 0 && inner[..colonIndex].Equals("file", StringComparison.OrdinalIgnoreCase))
-                    return LoadContainedFile(inner[(colonIndex + 1)..], parentDir, allowedRoots, key);
+                throw new PromptyLoadException(
+                    "file_reference",
+                    $"File reference '{relativePath}' for key '{key}' must not itself be a ${{file:...}} reference.");
             }
-            return value;
+            return content;
         }
 
-        var model = Follow(data.GetValueOrDefault("model"), "model");
-        if (model is not System.Collections.IDictionary modelDict)
+        if (!data.TryGetValue("model", out var rawModel))
             return null;
-        return Follow(modelDict.Contains("connection") ? modelDict["connection"] : null, "connection");
+        var model = data["model"] = Follow(rawModel, "model");
+        if (model is not System.Collections.IDictionary modelDict || !modelDict.Contains("connection"))
+            return null;
+        var connection = Follow(modelDict["connection"], "connection");
+        modelDict["connection"] = connection;
+        return connection;
     }
 
-    /// <summary>
-    /// Containment-check then load a ${file:} target; returns <c>null</c> if it does not exist.
-    /// </summary>
-    private static object? LoadContainedFile(
-        string relativePath,
-        string parentDir,
-        IReadOnlyCollection<string> allowedRoots,
-        string key)
+    /// <summary>Return the path of a whole-value <c>${file:...}</c> reference, else <c>null</c>.</summary>
+    private static string? FileReferenceTarget(object? value)
     {
-        var fullPath = GetCanonicalPath(Path.IsPathRooted(relativePath)
-            ? Path.GetFullPath(relativePath)
-            : Path.GetFullPath(Path.Combine(parentDir, relativePath)));
-        if (!allowedRoots.Any(root => IsWithinRoot(fullPath, root)))
-        {
-            throw new PromptyLoadException(
-                "file_reference",
-                $"File reference '{relativePath}' resolves outside allowed roots (resolved to '{fullPath}', key: '{key}').");
-        }
-
-        if (!File.Exists(fullPath))
+        if (value is not string str || !str.StartsWith(RefPrefix) || !str.EndsWith(RefSuffix))
             return null;
-
-        return LoadFileContent(File.ReadAllText(fullPath), fullPath);
+        var inner = str[RefPrefix.Length..^RefSuffix.Length];
+        var colonIndex = inner.IndexOf(':');
+        if (colonIndex < 0 || !inner[..colonIndex].Equals("file", StringComparison.OrdinalIgnoreCase))
+            return null;
+        return inner[(colonIndex + 1)..];
     }
 
     /// <summary>
@@ -192,7 +186,7 @@ public static class ReferenceResolver
                 $"File reference '{relativePath}' resolves outside allowed roots (resolved to '{fullPath}', key: '{key}').");
         }
 
-        return LoadFileContent(File.ReadAllText(fullPath), fullPath);
+        return LoadFileContent(RegularFileReader.ReadAllText(fullPath), fullPath);
     }
 
     private static object LoadFileContent(string content, string fullPath)

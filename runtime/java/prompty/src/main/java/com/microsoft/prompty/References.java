@@ -4,11 +4,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import org.yaml.snakeyaml.error.YAMLException;
 
 /**
@@ -100,20 +102,33 @@ public final class References {
     return tryResolveString(value, "<preProcess>", agentDir, allowedFileRoots, false);
   }
 
+  /** Test seam invoked with the canonical path after each {@code ${file:}} read; null when unused. */
+  static volatile Consumer<Path> afterFileRead;
+
   /**
-   * Read a {@code ${file:...}} target under the same containment rules as reference resolution.
-   *
-   * <p>A target that escapes the allowed roots throws {@link LoadException.Kind#FILE_REFERENCE}; a
-   * contained target that does not exist yields empty, leaving the error to normal resolution.
+   * The target of a whole-value {@code ${file:...}} reference, using the same detection as
+   * reference resolution, or empty if {@code value} is not one.
    */
-  static Optional<Object> readContainedFile(
-      String relativePath, Path agentDir, List<Path> allowedFileRoots, String key) {
-    Path requested = Path.of(relativePath);
-    Path full = requested.isAbsolute() ? requested : agentDir.resolve(requested);
-    if (!Files.exists(full)) {
+  static Optional<String> fileReferenceTarget(Object value) {
+    if (!(value instanceof String s) || !s.startsWith("${") || !s.endsWith("}")) {
       return Optional.empty();
     }
-    return resolveFile(relativePath, agentDir, allowedFileRoots, key);
+    String inner = s.substring(2, s.length() - 1);
+    int colon = inner.indexOf(':');
+    if (colon < 0 || !"file".equals(inner.substring(0, colon).toLowerCase(Locale.ROOT))) {
+      return Optional.empty();
+    }
+    return Optional.of(inner.substring(colon + 1));
+  }
+
+  /**
+   * Read and parse a {@code ${file:...}} target under the same containment rules as reference
+   * resolution, throwing {@link LoadException.Kind#FILE_REFERENCE} if it escapes the allowed roots
+   * or does not exist.
+   */
+  static Object readFileReference(
+      String relativePath, Path agentDir, List<Path> allowedFileRoots, String key) {
+    return resolveFile(relativePath, agentDir, allowedFileRoots, key).orElse(null);
   }
 
   private static Optional<Object> tryResolveString(
@@ -187,9 +202,20 @@ public final class References {
 
     String content;
     try {
+      // Reject FIFOs, devices and sockets. Java cannot open without blocking, so the type is checked
+      // just before the read; a narrow window remains if the path is swapped in between.
+      if (!Files.readAttributes(canonical, BasicFileAttributes.class).isRegularFile()) {
+        throw LoadException.fileReference(
+            canonical.toString(),
+            "File reference '" + relativePath + "' for key '" + key + "' is not a regular file");
+      }
       content = Files.readString(canonical, StandardCharsets.UTF_8);
     } catch (IOException e) {
       throw LoadException.fileReference(canonical.toString(), e.toString());
+    }
+    Consumer<Path> hook = afterFileRead;
+    if (hook != null) {
+      hook.accept(canonical);
     }
 
     String extension = extensionOf(canonical);
