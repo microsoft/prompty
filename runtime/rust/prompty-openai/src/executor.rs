@@ -314,13 +314,30 @@ fn responses_continuation(
                 format!("Invalid OpenAI Responses continuation boundary: {error}").into(),
             )
         })?;
-    let input_message_count = input_messages.len();
+    let mut input_message_count = input_messages.len();
 
     // A delegated response ID can only continue the exact provider-visible
     // prefix that produced it. If a host policy or context source has changed
     // that prefix, use portable replay rather than risk a mixed context.
     if request.context.messages.get(..input_message_count) != Some(input_messages.as_slice()) {
         return Ok(None);
+    }
+
+    // The provider already holds its own output for this response; skip the
+    // committed copy of it so it is not replayed as new input.
+    if let Some(output_messages) = boundary.get("outputMessages") {
+        let output_messages: Vec<Message> = serde_json::from_value(output_messages.clone())
+            .map_err(|error| {
+                InvokerError::Execute(
+                    format!("Invalid OpenAI Responses continuation boundary: {error}").into(),
+                )
+            })?;
+        let end = input_message_count + output_messages.len();
+        if request.context.messages.get(input_message_count..end)
+            == Some(output_messages.as_slice())
+        {
+            input_message_count = end;
+        }
     }
 
     Ok(Some(ResponsesContinuation {
@@ -771,6 +788,57 @@ mod tests {
         assert_eq!(replay_input[call_index]["call_id"], "call_weather");
         assert_eq!(replay_input[call_index + 1]["type"], "function_call_output");
         assert_eq!(replay_input[call_index + 1]["call_id"], "call_weather");
+    }
+
+    #[test]
+    fn test_responses_continuation_skips_committed_assistant_reply() {
+        use prompty::model::ModelInvocationContextSnapshot;
+        use prompty::types::Role;
+
+        let agent = make_agent(json!({"id": "gpt-4", "apiType": "responses"}));
+        let initial_messages = vec![Message::with_text(Role::User, "Hello")];
+        let response = json!({
+            "object": "response",
+            "id": "resp_text",
+            "output_text": "Hi there"
+        });
+        let processed = process_invocation_response_with_context(
+            &agent,
+            &response,
+            "openai",
+            true,
+            &ModelInvocationRequest {
+                context: ModelInvocationContextSnapshot {
+                    messages: initial_messages.clone(),
+                    ..Default::default()
+                },
+            },
+        )
+        .unwrap();
+        let assistant_messages = processed.assistant_messages.clone().unwrap();
+        assert_eq!(assistant_messages.len(), 1);
+        assert_eq!(assistant_messages[0].text_content(), "Hi there");
+
+        let messages = [
+            initial_messages.as_slice(),
+            assistant_messages.as_slice(),
+            &[Message::with_text(Role::User, "Tell me more")],
+        ]
+        .concat();
+        let request = ModelInvocationRequest {
+            context: ModelInvocationContextSnapshot {
+                messages: messages.clone(),
+                context_state: processed.next_context_state.unwrap(),
+                ..Default::default()
+            },
+        };
+        let args = OpenAIExecutor::build_request_args(&agent, &messages, Some(&request)).unwrap();
+
+        assert_eq!(args["previous_response_id"], "resp_text");
+        assert_eq!(
+            args["input"],
+            json!([{"role": "user", "content": "Tell me more"}])
+        );
     }
 
     #[tokio::test]
