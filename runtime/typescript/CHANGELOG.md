@@ -2,6 +2,15 @@
 
 All notable changes to the Prompty TypeScript runtime will be documented here.
 
+## [2.1.2] — 2026-12-16
+
+### Security
+- Security hardening: endpoint trust is validated on the connection actually executed, and `${file:}` references must resolve to regular files (#616)
+- Security hardening: file reference containment fully resolves multi-hop symlinks (#615)
+
+### Changed
+- `@prompty/foundry` raises its `@azure/identity` minimum to 4.14.1 (#617)
+
 ## [2.1.1] — 2026-12-16
 
 ### Fixed
