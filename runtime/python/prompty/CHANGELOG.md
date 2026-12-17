@@ -2,6 +2,15 @@
 
 All notable changes to the Prompty Python runtime will be documented here.
 
+## [2.1.2](https://github.com/microsoft/prompty/compare/python/2.1.1...python/2.1.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* security hardening: endpoint trust is validated on the connection actually executed, and `${file:}` references must resolve to regular files ([#616](https://github.com/microsoft/prompty/pull/616)) ([0d2db60](https://github.com/microsoft/prompty/commit/0d2db60356136b4d4ad5839ebfa2eb355684b8c5))
+* security hardening: file reference containment fully resolves multi-hop symlinks ([#615](https://github.com/microsoft/prompty/pull/615)) ([fa439a8](https://github.com/microsoft/prompty/commit/fa439a81d88f31656280c7f2161a1dd2f22740bb))
+* dependencies: raise the `aiohttp` minimum to 3.14.4 ([#617](https://github.com/microsoft/prompty/pull/617)) ([0ac3245](https://github.com/microsoft/prompty/commit/0ac3245b80979339329d9abfdf2c5e911e695aaa))
+
 ## [2.1.1](https://github.com/microsoft/prompty/compare/python/2.1.0...python/2.1.1) (2026-12-16)
 
 
