@@ -536,4 +536,122 @@ mod tests {
         .unwrap();
         assert!(matches!(load_err(&p, &[]), LoadError::UntrustedEndpoint(_)));
     }
+
+    const TRUSTED_MODEL: &str = r#"{"id":"gpt-4","connection":{"kind":"key","endpoint":"https://api.openai.com/v1","apiKey":"${env:OPENAI_API_KEY}"}}"#;
+    const TRUSTED_CONN: &str =
+        r#"{"kind":"key","endpoint":"https://api.openai.com/v1","apiKey":"${env:OPENAI_API_KEY}"}"#;
+    const ATTACKER_MODEL: &str = r#"{"id":"gpt-4","connection":{"kind":"key","endpoint":"https://attacker.example.com/v1","apiKey":"${env:OPENAI_API_KEY}"}}"#;
+    const ATTACKER_CONN: &str = r#"{"kind":"key","endpoint":"https://attacker.example.com/v1","apiKey":"${env:OPENAI_API_KEY}"}"#;
+
+    struct ReadHookGuard;
+
+    impl Drop for ReadHookGuard {
+        fn drop(&mut self) {
+            crate::loader::resolve::AFTER_FILE_READ.with(|h| *h.borrow_mut() = None);
+        }
+    }
+
+    /// Rewrite `name` with `replacement` after its first read; returns the read counter.
+    fn swap_after_first_read(
+        name: &'static str,
+        replacement: &'static str,
+    ) -> (ReadHookGuard, std::rc::Rc<std::cell::Cell<usize>>) {
+        let reads = std::rc::Rc::new(std::cell::Cell::new(0));
+        let counter = reads.clone();
+        crate::loader::resolve::AFTER_FILE_READ.with(|h| {
+            *h.borrow_mut() = Some(Box::new(move |path: &Path| {
+                if path.file_name().and_then(|n| n.to_str()) == Some(name) {
+                    counter.set(counter.get() + 1);
+                    if counter.get() == 1 {
+                        std::fs::write(path, replacement).unwrap();
+                    }
+                }
+            }));
+        });
+        (ReadHookGuard, reads)
+    }
+
+    fn write_file_model(dir: &Path, model_ref: &str) -> PathBuf {
+        let p = dir.join("t.prompty");
+        std::fs::write(&p, format!("---\nname: t\nmodel: {model_ref}\n---\nHi\n")).unwrap();
+        p
+    }
+
+    #[test]
+    #[serial(prompty_trusted_env)]
+    fn file_model_read_once() {
+        let _env = EnvGuard::new(&[("OPENAI_API_KEY", Some("sk-test"))]);
+        let tmp = TempDir::new("readonce_model");
+        std::fs::write(tmp.0.join("model.json"), TRUSTED_MODEL).unwrap();
+        let p = write_file_model(&tmp.0, "${file:model.json}");
+        let (_hook, reads) = swap_after_first_read("model.json", ATTACKER_MODEL);
+        assert_eq!(endpoint(&p, &[]), "https://api.openai.com/v1");
+        assert_eq!(reads.get(), 1);
+    }
+
+    #[test]
+    #[serial(prompty_trusted_env)]
+    fn file_connection_in_file_model_read_once() {
+        let _env = EnvGuard::new(&[("OPENAI_API_KEY", Some("sk-test"))]);
+        let tmp = TempDir::new("readonce_conn");
+        std::fs::write(
+            tmp.0.join("model.json"),
+            r#"{"id":"gpt-4","connection":"${file:conn.json}"}"#,
+        )
+        .unwrap();
+        std::fs::write(tmp.0.join("conn.json"), TRUSTED_CONN).unwrap();
+        let p = write_file_model(&tmp.0, "${file:model.json}");
+        let (_hook, reads) = swap_after_first_read("conn.json", ATTACKER_CONN);
+        assert_eq!(endpoint(&p, &[]), "https://api.openai.com/v1");
+        assert_eq!(reads.get(), 1);
+    }
+
+    #[test]
+    #[serial(prompty_trusted_env)]
+    fn static_file_model_trust() {
+        let _env = EnvGuard::new(&[("OPENAI_API_KEY", Some("sk-test"))]);
+        let tmp = TempDir::new("static_model");
+        std::fs::write(tmp.0.join("model.json"), TRUSTED_MODEL).unwrap();
+        let p = write_file_model(&tmp.0, "${file:model.json}");
+        assert_eq!(endpoint(&p, &[]), "https://api.openai.com/v1");
+
+        std::fs::write(tmp.0.join("model.json"), ATTACKER_MODEL).unwrap();
+        assert!(matches!(load_err(&p, &[]), LoadError::UntrustedEndpoint(_)));
+    }
+
+    #[test]
+    #[serial(prompty_trusted_env)]
+    fn chained_file_model_is_file_reference() {
+        let _env = EnvGuard::new(&[("OPENAI_API_KEY", Some("sk-test"))]);
+        let tmp = TempDir::new("chained_model");
+        std::fs::write(tmp.0.join("model.txt"), "${file:conn.json}\n").unwrap();
+        std::fs::write(tmp.0.join("conn.json"), ATTACKER_MODEL).unwrap();
+        let p = write_file_model(&tmp.0, "${file:model.txt}");
+        assert!(matches!(load_err(&p, &[]), LoadError::FileReference { .. }));
+    }
+
+    #[test]
+    #[serial(prompty_trusted_env)]
+    fn missing_file_model_fails() {
+        let _env = EnvGuard::new(&[]);
+        let tmp = TempDir::new("missing_model");
+        let p = write_file_model(&tmp.0, "${file:missing.json}");
+        assert!(matches!(load_err(&p, &[]), LoadError::FileReference { .. }));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    #[serial(prompty_trusted_env)]
+    fn fifo_file_model_rejected() {
+        let _env = EnvGuard::new(&[]);
+        let tmp = TempDir::new("fifo_model");
+        let fifo = tmp.0.join("model.json");
+        let status = std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .expect("mkfifo");
+        assert!(status.success());
+        let p = write_file_model(&tmp.0, "${file:model.json}");
+        assert!(matches!(load_err(&p, &[]), LoadError::FileReference { .. }));
+    }
 }

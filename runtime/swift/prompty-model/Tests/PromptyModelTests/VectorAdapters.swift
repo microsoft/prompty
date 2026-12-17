@@ -386,7 +386,7 @@ enum VectorAdapters {
     }
     var frontmatter = input["frontmatter"] as? [String: Any] ?? [:]
     let root = agentDir.standardizedFileURL
-    try checkEndpointTrust(frontmatter, parentDir: agentDir, allowedRoots: [root], trustedEndpoints: trustedEndpoints)
+    try checkEndpointTrust(&frontmatter, parentDir: agentDir, allowedRoots: [root], trustedEndpoints: trustedEndpoints)
     try resolveReferences(&frontmatter, parentDir: agentDir, allowedRoots: [root])
     return try buildAgentFromData(frontmatter)
   }

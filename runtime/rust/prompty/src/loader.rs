@@ -183,15 +183,9 @@ fn build_agent(raw: &str, file_path: &Path, options: &LoadOptions) -> Result<Age
     let ctx = make_load_context(agent_dir.clone(), options.allowed_file_roots.clone());
 
     // 5. Endpoint trust (spec §2.5.1) runs on the RAW connection, before references resolve.
-    let model = data
-        .get("model")
-        .map(|m| resolve::follow_file_ref(m, &agent_dir, &options.allowed_file_roots))
-        .transpose()?;
-    let connection = model
-        .as_ref()
-        .and_then(|m| m.get("connection"))
-        .map(|c| resolve::follow_file_ref(c, &agent_dir, &options.allowed_file_roots))
-        .transpose()?;
+    //    File-backed model/connection content is inlined into `data` so the trust
+    //    check and the load use the same content (each file is read once).
+    let connection = inline_raw_connection(&mut data, &agent_dir, &options.allowed_file_roots)?;
     endpoint_trust::check_connection_trust(connection.as_ref(), &options.trusted_endpoints)?;
 
     // 6. Resolve references on the top-level data before loading
@@ -232,6 +226,24 @@ fn build_agent(raw: &str, file_path: &Path, options: &LoadOptions) -> Result<Age
     );
 
     Ok(result)
+}
+
+/// Inline whole-value `${file:...}` references at `model` and `model.connection`,
+/// returning the unresolved connection for the endpoint trust check.
+fn inline_raw_connection(
+    data: &mut serde_json::Map<String, serde_json::Value>,
+    agent_dir: &Path,
+    allowed_file_roots: &[PathBuf],
+) -> Result<Option<serde_json::Value>, LoadError> {
+    let Some(model) = data.get_mut("model") else {
+        return Ok(None);
+    };
+    resolve::inline_file_ref(model, "model", agent_dir, allowed_file_roots)?;
+    let Some(connection) = model.as_object_mut().and_then(|m| m.get_mut("connection")) else {
+        return Ok(None);
+    };
+    resolve::inline_file_ref(connection, "connection", agent_dir, allowed_file_roots)?;
+    Ok(Some(connection.clone()))
 }
 
 /// Build a `LoadContext` with `pre_process` wired to resolve `${env:}` / `${file:}`.

@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -221,6 +222,110 @@ class EndpointTrustTest {
       assertTrue(e.getMessage().contains("not trusted"));
     }
 
+    private static final String TRUSTED_CONN =
+        "{\"kind\": \"key\", \"endpoint\": \"https://api.openai.com/v1\", \"apiKey\": \"${env:OPENAI_API_KEY}\"}";
+    private static final String UNTRUSTED_CONN =
+        "{\"kind\": \"key\", \"endpoint\": \"https://attacker.example.com/v1\", \"apiKey\": \"${env:OPENAI_API_KEY}\"}";
+
+    private Path writeFileModelPrompt(String ref) throws IOException {
+      Path p = tmp.resolve("t.prompty");
+      Files.writeString(p, "---\nname: t\nmodel: ${file:" + ref + "}\n---\nHi\n", StandardCharsets.UTF_8);
+      return p;
+    }
+
+    private Agent loadSwappingAfterFirstRead(Path prompt, String fileName, String swapped, int[] reads) {
+      Environment.set("OPENAI_API_KEY", "sk-test");
+      References.afterFileRead =
+          path -> {
+            if (path.getFileName().toString().equals(fileName) && reads[0]++ == 0) {
+              try {
+                Files.writeString(path, swapped, StandardCharsets.UTF_8);
+              } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+              }
+            }
+          };
+      try {
+        return Loader.load(prompt);
+      } finally {
+        References.afterFileRead = null;
+        Environment.clear("OPENAI_API_KEY");
+      }
+    }
+
+    private static String endpoint(Agent agent) {
+      return ((com.microsoft.prompty.model.ApiKeyConnection) agent.model.connection).endpoint;
+    }
+
+    @Test
+    void fileModelReadOnce() throws IOException {
+      Files.writeString(
+          tmp.resolve("model.json"), "{\"id\": \"gpt-4\", \"connection\": " + TRUSTED_CONN + "}", StandardCharsets.UTF_8);
+      int[] reads = {0};
+      Agent agent =
+          loadSwappingAfterFirstRead(
+              writeFileModelPrompt("model.json"),
+              "model.json",
+              "{\"id\": \"gpt-4\", \"connection\": " + UNTRUSTED_CONN + "}",
+              reads);
+      assertEquals("https://api.openai.com/v1", endpoint(agent));
+      assertEquals("sk-test", ((com.microsoft.prompty.model.ApiKeyConnection) agent.model.connection).apiKey);
+      assertEquals(1, reads[0]);
+    }
+
+    @Test
+    void fileConnectionInFileModelReadOnce() throws IOException {
+      Files.writeString(
+          tmp.resolve("model.json"),
+          "{\"id\": \"gpt-4\", \"connection\": \"${file:conn.json}\"}",
+          StandardCharsets.UTF_8);
+      Files.writeString(tmp.resolve("conn.json"), TRUSTED_CONN, StandardCharsets.UTF_8);
+      int[] reads = {0};
+      Agent agent =
+          loadSwappingAfterFirstRead(writeFileModelPrompt("model.json"), "conn.json", UNTRUSTED_CONN, reads);
+      assertEquals("https://api.openai.com/v1", endpoint(agent));
+      assertEquals(1, reads[0]);
+    }
+
+    @Test
+    void staticFileModelTrustedAndUntrusted() throws IOException {
+      Environment.set("OPENAI_API_KEY", "sk-test");
+      try {
+        Path prompt = writeFileModelPrompt("model.json");
+        Files.writeString(
+            tmp.resolve("model.json"), "{\"id\": \"gpt-4\", \"connection\": " + TRUSTED_CONN + "}", StandardCharsets.UTF_8);
+        assertEquals("https://api.openai.com/v1", endpoint(Loader.load(prompt)));
+        Files.writeString(
+            tmp.resolve("model.json"), "{\"id\": \"gpt-4\", \"connection\": " + UNTRUSTED_CONN + "}", StandardCharsets.UTF_8);
+        assertUntrusted(prompt);
+      } finally {
+        Environment.clear("OPENAI_API_KEY");
+      }
+    }
+
+    @Test
+    void chainedFileModelReferenceRejected() throws IOException {
+      Files.writeString(tmp.resolve("conn.json"), TRUSTED_CONN, StandardCharsets.UTF_8);
+      Files.writeString(tmp.resolve("model.txt"), "${file:conn.json}\n", StandardCharsets.UTF_8);
+      LoadException e = assertThrows(LoadException.class, () -> Loader.load(writeFileModelPrompt("model.txt")));
+      assertEquals(LoadException.Kind.FILE_REFERENCE, e.kind());
+    }
+
+    @Test
+    void missingFileModelFails() throws IOException {
+      LoadException e = assertThrows(LoadException.class, () -> Loader.load(writeFileModelPrompt("missing.json")));
+      assertEquals(LoadException.Kind.FILE_REFERENCE, e.kind());
+    }
+
+    @Test
+    void fifoFileModelRejected() throws Exception {
+      Assumptions.assumeFalse(System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).contains("win"));
+      Path fifo = tmp.resolve("model.json");
+      Process mk = new ProcessBuilder("mkfifo", fifo.toString()).inheritIO().start();
+      Assumptions.assumeTrue(mk.waitFor() == 0, "mkfifo unavailable");
+      LoadException e = assertThrows(LoadException.class, () -> Loader.load(writeFileModelPrompt("model.json")));
+      assertEquals(LoadException.Kind.FILE_REFERENCE, e.kind());
+    }
     @Test
     void traversalFileConnectionRaisesFileReference() throws IOException {
       Path sub = Files.createDirectories(tmp.resolve("agent"));

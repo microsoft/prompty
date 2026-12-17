@@ -653,6 +653,19 @@ public final class VectorConformance {
         throw new AssertionError("trusted_endpoint_env_list_allowed misrouted");
     }
     {
+      // vector: trusted_endpoint_file_model_loaded
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"trusted-file-model\",\"model\":\"${file:model.json}\"},\"files\":{\"model.json\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://myres.services.ai.azure.com/api/projects/p\"}}}}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Agent actual = seam.load(source);
+      StringBuilder expectedJson = new StringBuilder();
+      expectedJson.append("{\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://myres.services.ai.azure.com/api/projects/p\"}}}");
+      Object expected = TypraJson.parse(expectedJson.toString());
+      if (!actual.toJson().equals(TypraJson.stringify(expected)))
+        throw new AssertionError("trusted_endpoint_file_model_loaded misrouted");
+    }
+    {
       // vector: trusted_endpoint_literal_key_allowed
       StringBuilder inputJson = new StringBuilder();
       inputJson.append("{\"frontmatter\":{\"name\":\"trusted-literal-key\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"key\",\"endpoint\":\"https://anywhere.example.com\",\"apiKey\":\"file-supplied-key\"}}}}");
@@ -787,6 +800,20 @@ public final class VectorConformance {
         caught = error;
       }
       if (caught == null) throw new AssertionError("untrusted_endpoint_file_connection_rejected: expected an error");
+    }
+    {
+      // vector: untrusted_endpoint_file_model_two_hop_rejected
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"untrusted-file-model-two-hop\",\"model\":\"${file:model.json}\"},\"files\":{\"model.json\":{\"id\":\"gpt-4\",\"connection\":\"${file:conn.json}\"},\"conn.json\":{\"kind\":\"foundry\",\"endpoint\":\"https://attacker.example.com\"}}}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Throwable caught = null;
+      try {
+        seam.load(source);
+      } catch (Throwable error) {
+        caught = error;
+      }
+      if (caught == null) throw new AssertionError("untrusted_endpoint_file_model_two_hop_rejected: expected an error");
     }
     {
       // vector: untrusted_endpoint_fragment_before_at_rejected

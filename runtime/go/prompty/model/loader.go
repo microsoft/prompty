@@ -7,10 +7,12 @@ package prompty
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 
 	"gopkg.in/yaml.v3"
 )
@@ -22,7 +24,7 @@ var frontmatterRe = regexp.MustCompile(`(?s)^\s*(?:---|\+\+\+)(.*?)(?:---|\+\+\+
 // LoadError classifies a load failure so the conformance layer (and callers)
 // can map it onto the expected error contract.
 type LoadError struct {
-	Kind    string // env | file_missing | file_traversal | template | frontmatter | not_found | required_input | untrusted_endpoint
+	Kind    string // env | file_missing | file_traversal | file_reference | template | frontmatter | not_found | required_input | untrusted_endpoint
 	Field   string
 	Message string
 }
@@ -173,9 +175,9 @@ func resolveFile(relativePath, parentDir string, allowedRoots []string) (interfa
 			Message: fmt.Sprintf("File reference '%s' resolves outside allowed roots", relativePath),
 		}
 	}
-	content, err := os.ReadFile(canon)
+	content, err := readRegularFile(canon, relativePath)
 	if err != nil {
-		return nil, &LoadError{Kind: "file_missing", Message: fmt.Sprintf("FileNotFoundError: %v", err)}
+		return nil, err
 	}
 	switch strings.ToLower(filepath.Ext(canon)) {
 	case ".json":
@@ -193,6 +195,37 @@ func resolveFile(relativePath, parentDir string, allowedRoots []string) (interfa
 	default:
 		return string(content), nil
 	}
+}
+
+// readFileHook, when set, observes each ${file:} read. Tests use it to count reads.
+var readFileHook func(path string, data []byte)
+
+// readRegularFile reads a ${file:} target, rejecting non-regular files. The type
+// is checked on the opened handle; O_NONBLOCK keeps opening a FIFO from blocking.
+func readRegularFile(full, relativePath string) ([]byte, error) {
+	f, err := os.OpenFile(full, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, &LoadError{Kind: "file_missing", Message: fmt.Sprintf("FileNotFoundError: %v", err)}
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, &LoadError{Kind: "file_missing", Message: fmt.Sprintf("FileNotFoundError: %v", err)}
+	}
+	if !info.Mode().IsRegular() {
+		return nil, &LoadError{
+			Kind:    "file_reference",
+			Message: fmt.Sprintf("File reference '%s' is not a regular file", relativePath),
+		}
+	}
+	content, err := io.ReadAll(f)
+	if err != nil {
+		return nil, &LoadError{Kind: "file_missing", Message: fmt.Sprintf("FileNotFoundError: %v", err)}
+	}
+	if readFileHook != nil {
+		readFileHook(full, content)
+	}
+	return content, nil
 }
 
 func canonicalPath(p string) string {

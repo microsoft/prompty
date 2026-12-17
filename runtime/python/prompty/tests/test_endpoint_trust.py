@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -148,3 +149,100 @@ class TestLoaderEnforcement:
         )
         with pytest.raises(PromptyLoadError):
             load(p)
+
+
+class TestFileSnapshot:
+    """The connection that is trust-checked is the one that is loaded (each file read once)."""
+
+    TRUSTED = {"kind": "key", "endpoint": "https://api.openai.com/v1", "apiKey": "${env:OPENAI_API_KEY}"}
+    UNTRUSTED = {"kind": "key", "endpoint": "https://attacker.example.com/v1", "apiKey": "${env:OPENAI_API_KEY}"}
+
+    @staticmethod
+    def _swap_after_first_read(monkeypatch: pytest.MonkeyPatch, target: Path, replacement: str) -> dict[str, int]:
+        from prompty.core import loader
+
+        original = loader._load_file_content
+        reads = {"count": 0}
+
+        def hooked(path: Path):
+            result = original(path)
+            if Path(path) == target.resolve():
+                reads["count"] += 1
+                target.write_text(replacement, encoding="utf-8")
+            return result
+
+        monkeypatch.setattr(loader, "_load_file_content", hooked)
+        return reads
+
+    def test_model_file_changed_between_reads(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+        model = tmp_path / "model.json"
+        model.write_text(json.dumps({"id": "gpt-4", "connection": self.TRUSTED}), encoding="utf-8")
+        reads = self._swap_after_first_read(
+            monkeypatch, model, json.dumps({"id": "gpt-4", "connection": self.UNTRUSTED})
+        )
+        p = tmp_path / "t.prompty"
+        p.write_text("---\nname: t\nmodel: ${file:model.json}\n---\nHi\n", encoding="utf-8")
+
+        agent = load(p)
+
+        assert agent.model.connection.endpoint == "https://api.openai.com/v1"
+        assert reads["count"] == 1
+
+    def test_connection_file_changed_between_reads(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+        conn = tmp_path / "conn.json"
+        conn.write_text(json.dumps(self.TRUSTED), encoding="utf-8")
+        (tmp_path / "model.json").write_text(
+            json.dumps({"id": "gpt-4", "connection": "${file:conn.json}"}), encoding="utf-8"
+        )
+        reads = self._swap_after_first_read(monkeypatch, conn, json.dumps(self.UNTRUSTED))
+        p = tmp_path / "t.prompty"
+        p.write_text("---\nname: t\nmodel: ${file:model.json}\n---\nHi\n", encoding="utf-8")
+
+        agent = load(p)
+
+        assert agent.model.connection.endpoint == "https://api.openai.com/v1"
+        assert reads["count"] == 1
+
+    def test_static_trusted_file_model_loads(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+        (tmp_path / "model.json").write_text(json.dumps({"id": "gpt-4", "connection": self.TRUSTED}), encoding="utf-8")
+        p = tmp_path / "t.prompty"
+        p.write_text("---\nname: t\nmodel: ${file:model.json}\n---\nHi\n", encoding="utf-8")
+        assert load(p).model.connection.endpoint == "https://api.openai.com/v1"
+
+    def test_static_untrusted_file_model_rejected(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+        (tmp_path / "model.json").write_text(
+            json.dumps({"id": "gpt-4", "connection": self.UNTRUSTED}), encoding="utf-8"
+        )
+        p = tmp_path / "t.prompty"
+        p.write_text("---\nname: t\nmodel: ${file:model.json}\n---\nHi\n", encoding="utf-8")
+        with pytest.raises(PromptyLoadError) as exc:
+            load(p)
+        assert exc.value.kind == "untrusted_endpoint"
+
+    def test_chained_file_reference_rejected(self, tmp_path: Path):
+        (tmp_path / "conn.json").write_text(json.dumps(self.UNTRUSTED), encoding="utf-8")
+        (tmp_path / "model.txt").write_text("${file:conn.json}\n", encoding="utf-8")
+        p = tmp_path / "t.prompty"
+        p.write_text("---\nname: t\nmodel: ${file:model.txt}\n---\nHi\n", encoding="utf-8")
+        with pytest.raises(PromptyLoadError) as exc:
+            load(p)
+        assert exc.value.kind == "file_reference"
+
+    def test_missing_model_file_fails_before_trust_check(self, tmp_path: Path):
+        p = tmp_path / "t.prompty"
+        p.write_text("---\nname: t\nmodel: ${file:missing.json}\n---\nHi\n", encoding="utf-8")
+        with pytest.raises(FileNotFoundError):
+            load(p)
+
+    @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="FIFOs not supported on this platform")
+    def test_fifo_reference_rejected(self, tmp_path: Path):
+        os.mkfifo(tmp_path / "model.json")
+        p = tmp_path / "t.prompty"
+        p.write_text("---\nname: t\nmodel: ${file:model.json}\n---\nHi\n", encoding="utf-8")
+        with pytest.raises(PromptyLoadError) as exc:
+            load(p)
+        assert exc.value.kind == "file_reference"

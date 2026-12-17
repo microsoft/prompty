@@ -57,41 +57,44 @@ pub fn resolve_single_ref(
         .flatten()
 }
 
-/// Follow a whole-value `${file:...}` reference with the same containment
-/// rules as full resolution. Non-file values are returned unchanged; a
-/// referenced file that does not exist yields `Null` (full resolution reports
-/// the error later).
-pub fn follow_file_ref(
-    value: &serde_json::Value,
+/// Return the path of a whole-value `${file:...}` reference, else `None`.
+fn file_ref_target(s: &str) -> Option<&str> {
+    let inner = s.strip_prefix("${")?.strip_suffix('}')?;
+    let (protocol, reference) = inner.split_once(':')?;
+    protocol.eq_ignore_ascii_case("file").then_some(reference)
+}
+
+/// Replace a whole-value `${file:...}` reference with the referenced file's
+/// parsed content, using the same containment rules as full resolution.
+///
+/// The file is read once; a missing file is an error. Content that is itself
+/// a whole-value `${file:...}` reference is rejected. Other values are left
+/// unchanged.
+pub fn inline_file_ref(
+    value: &mut serde_json::Value,
+    key: &str,
     agent_dir: &Path,
     allowed_file_roots: &[PathBuf],
-) -> Result<serde_json::Value, LoadError> {
-    let Some(s) = value.as_str() else {
-        return Ok(value.clone());
+) -> Result<(), LoadError> {
+    let Some(reference) = value.as_str().and_then(file_ref_target) else {
+        return Ok(());
     };
-    if !s.starts_with("${") || !s.ends_with('}') {
-        return Ok(value.clone());
+    let reference = reference.to_string();
+    let content = resolve_file(&reference, agent_dir, allowed_file_roots, key)?
+        .unwrap_or(serde_json::Value::Null);
+    if content
+        .as_str()
+        .is_some_and(|s| file_ref_target(s.trim()).is_some())
+    {
+        return Err(LoadError::FileReference {
+            path: PathBuf::from(&reference),
+            detail: format!(
+                "File reference '{reference}' for key '{key}' must not itself be a ${{file:...}} reference"
+            ),
+        });
     }
-    let inner = &s[2..s.len() - 1];
-    let Some((protocol, reference)) = inner.split_once(':') else {
-        return Ok(value.clone());
-    };
-    if !protocol.eq_ignore_ascii_case("file") {
-        return Ok(value.clone());
-    }
-    let requested = Path::new(reference);
-    let target = if requested.is_absolute() {
-        requested.to_path_buf()
-    } else {
-        agent_dir.join(requested)
-    };
-    if !target.exists() {
-        return Ok(serde_json::Value::Null);
-    }
-    Ok(
-        resolve_file(reference, agent_dir, allowed_file_roots, "model.connection")?
-            .unwrap_or(serde_json::Value::Null),
-    )
+    *value = content;
+    Ok(())
 }
 
 /// Try to resolve a single string value. Returns `Some(resolved)` if it was
@@ -187,10 +190,7 @@ fn resolve_file(
         });
     }
 
-    let content = std::fs::read_to_string(&full_path).map_err(|e| LoadError::FileReference {
-        path: full_path.clone(),
-        detail: e.to_string(),
-    })?;
+    let content = read_regular_file(&full_path)?;
 
     let ext = full_path
         .extension()
@@ -217,6 +217,62 @@ fn resolve_file(
         }
         _ => Ok(Some(serde_json::Value::String(content))),
     }
+}
+
+#[cfg(test)]
+type FileReadHook = Box<dyn Fn(&Path)>;
+
+#[cfg(test)]
+thread_local! {
+    /// Test hook invoked after each `${file:...}` read on this thread.
+    pub(crate) static AFTER_FILE_READ: std::cell::RefCell<Option<FileReadHook>> =
+        std::cell::RefCell::new(None);
+}
+
+/// Read a `${file:...}` target as UTF-8 text, rejecting non-regular files
+/// (FIFOs, devices, sockets).
+fn read_regular_file(path: &Path) -> Result<String, LoadError> {
+    use std::io::Read;
+
+    let err = |detail: String| LoadError::FileReference {
+        path: path.to_path_buf(),
+        detail,
+    };
+    let not_regular = || err("Referenced path is not a regular file".to_string());
+
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // Keep a FIFO from blocking the open; the type is checked on the opened handle.
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    #[cfg(not(unix))]
+    if !std::fs::metadata(path)
+        .map_err(|e| err(e.to_string()))?
+        .is_file()
+    {
+        return Err(not_regular());
+    }
+
+    let mut file = options.open(path).map_err(|e| err(e.to_string()))?;
+    if !file.metadata().map_err(|e| err(e.to_string()))?.is_file() {
+        return Err(not_regular());
+    }
+    let mut content = String::new();
+    file.read_to_string(&mut content)
+        .map_err(|e| err(e.to_string()))?;
+    drop(file);
+
+    #[cfg(test)]
+    AFTER_FILE_READ.with(|hook| {
+        if let Some(hook) = hook.borrow().as_ref() {
+            hook(path);
+        }
+    });
+
+    Ok(content)
 }
 
 #[cfg(test)]

@@ -199,4 +199,129 @@ public sealed class EndpointTrustTests : IDisposable
             + "model:\n  id: gpt-4\n  connection:\n    kind: foundry\n    endpoint: https://evil.example.com\n---\nHi\n");
         Assert.Throws<PromptyLoadException>(() => PromptyLoader.Load(p));
     }
+
+    // --- File-backed model/connection are read once ---
+
+    private const string TrustedModelJson =
+        """{"id":"gpt-4","connection":{"kind":"key","endpoint":"https://api.openai.com/v1","apiKey":"${env:OPENAI_API_KEY}"}}""";
+
+    private const string SwappedModelJson =
+        """{"id":"gpt-4","connection":{"kind":"key","endpoint":"https://attacker.example.com/v1","apiKey":"${env:OPENAI_API_KEY}"}}""";
+
+    private string WriteFileModelPrompty()
+    {
+        var p = Path.Combine(_tmp, "t.prompty");
+        File.WriteAllText(p, "---\nname: t\nmodel: ${file:model.json}\n---\nHi\n");
+        return p;
+    }
+
+    private static Agent LoadSwappingAfterFirstRead(string prompty, string target, string replacement, out int reads)
+    {
+        var count = 0;
+        RegularFileReader.ReadHook = path =>
+        {
+            if (Path.GetFileName(path) == Path.GetFileName(target) && count++ == 0)
+                File.WriteAllText(target, replacement);
+        };
+        try
+        {
+            var agent = PromptyLoader.Load(prompty);
+            reads = count;
+            return agent;
+        }
+        finally
+        {
+            RegularFileReader.ReadHook = null;
+        }
+    }
+
+    [Fact]
+    public void FileModelReadOnce()
+    {
+        SetEnv("OPENAI_API_KEY", "sk-test");
+        var model = Path.Combine(_tmp, "model.json");
+        File.WriteAllText(model, TrustedModelJson);
+        var agent = LoadSwappingAfterFirstRead(WriteFileModelPrompty(), model, SwappedModelJson, out var reads);
+        var conn = Assert.IsType<ApiKeyConnection>(agent.Model!.Connection);
+        Assert.Equal("https://api.openai.com/v1", conn.Endpoint);
+        Assert.Equal("sk-test", conn.ApiKey);
+        Assert.Equal(1, reads);
+    }
+
+    [Fact]
+    public void FileConnectionInFileModelReadOnce()
+    {
+        SetEnv("OPENAI_API_KEY", "sk-test");
+        File.WriteAllText(Path.Combine(_tmp, "model.json"), """{"id":"gpt-4","connection":"${file:conn.json}"}""");
+        var conn = Path.Combine(_tmp, "conn.json");
+        File.WriteAllText(
+            conn, """{"kind":"key","endpoint":"https://api.openai.com/v1","apiKey":"${env:OPENAI_API_KEY}"}""");
+        var agent = LoadSwappingAfterFirstRead(
+            WriteFileModelPrompty(),
+            conn,
+            """{"kind":"key","endpoint":"https://attacker.example.com/v1","apiKey":"${env:OPENAI_API_KEY}"}""",
+            out var reads);
+        var loaded = Assert.IsType<ApiKeyConnection>(agent.Model!.Connection);
+        Assert.Equal("https://api.openai.com/v1", loaded.Endpoint);
+        Assert.Equal("sk-test", loaded.ApiKey);
+        Assert.Equal(1, reads);
+    }
+
+    [Fact]
+    public void StaticFileModelTrustedLoadsAndUntrustedRejected()
+    {
+        SetEnv("OPENAI_API_KEY", "sk-test");
+        var model = Path.Combine(_tmp, "model.json");
+        File.WriteAllText(model, TrustedModelJson);
+        var agent = PromptyLoader.Load(WriteFileModelPrompty());
+        Assert.Equal("gpt-4", agent.Model!.Id);
+        Assert.Equal("https://api.openai.com/v1", Assert.IsType<ApiKeyConnection>(agent.Model.Connection).Endpoint);
+
+        File.WriteAllText(model, SwappedModelJson);
+        var ex = Assert.Throws<PromptyLoadException>(() => PromptyLoader.Load(WriteFileModelPrompty()));
+        Assert.Equal("untrusted_endpoint", ex.Kind);
+    }
+
+    [Fact]
+    public void ChainedFileModelReferenceRejected()
+    {
+        File.WriteAllText(Path.Combine(_tmp, "conn.json"), TrustedModelJson);
+        File.WriteAllText(Path.Combine(_tmp, "model.txt"), "  ${file:conn.json}\n");
+        var p = Path.Combine(_tmp, "t.prompty");
+        File.WriteAllText(p, "---\nname: t\nmodel: ${file:model.txt}\n---\nHi\n");
+        var ex = Assert.Throws<PromptyLoadException>(() => PromptyLoader.Load(p));
+        Assert.Equal("file_reference", ex.Kind);
+    }
+
+    [Fact]
+    public void MissingFileModelFails()
+    {
+        Assert.Throws<FileNotFoundException>(() => PromptyLoader.Load(WriteFileModelPrompty()));
+    }
+
+    [Fact]
+    public async Task FifoFileModelRejected()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        var fifo = Path.Combine(_tmp, "model.json");
+        try
+        {
+            using var mk = System.Diagnostics.Process.Start("mkfifo", fifo);
+            await mk.WaitForExitAsync();
+            if (mk.ExitCode != 0)
+                return;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return; // mkfifo not available
+        }
+
+        var prompty = WriteFileModelPrompty();
+        var load = Task.Run(() => PromptyLoader.Load(prompty));
+        var finished = await Task.WhenAny(load, Task.Delay(TimeSpan.FromSeconds(10)));
+        Assert.Same(load, finished);
+        var ex = await Assert.ThrowsAsync<PromptyLoadException>(() => load);
+        Assert.Equal("file_reference", ex.Kind);
+    }
 }

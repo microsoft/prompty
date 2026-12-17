@@ -115,8 +115,9 @@ public final class Loader {
     Path agentDir = filePath.getParent() == null ? Path.of(".") : filePath.getParent();
 
     // Endpoint trust (spec §2.5.1) runs on the RAW connection, before references resolve.
+    // File-backed model/connection content is inlined first so the load uses the checked content.
     EndpointTrust.checkConnectionTrust(
-        rawConnection(data, agentDir, options.allowedFileRoots()), options.trustedEndpoints());
+        inlineRawConnection(data, agentDir, options.allowedFileRoots()), options.trustedEndpoints());
 
     References.resolveReferences(data, agentDir, options.allowedFileRoots());
 
@@ -131,31 +132,54 @@ public final class Loader {
     return agent;
   }
 
-  /** The unresolved {@code model.connection}, following whole-value {@code ${file:}} references. */
-  private static Object rawConnection(
+  /**
+   * The unresolved {@code model.connection}, after inlining whole-value {@code ${file:}} references
+   * at {@code model} and {@code model.connection}.
+   *
+   * <p>Each referenced file is read once and its parsed content replaces the reference in {@code
+   * data}, so the trust check and the load use the same content.
+   */
+  private static Object inlineRawConnection(
       Map<String, Object> data, Path agentDir, List<Path> allowedFileRoots) {
-    Object model = followFileReference(data.get("model"), agentDir, allowedFileRoots, "model");
-    if (!(model instanceof Map<?, ?> modelMap)) {
+    if (!data.containsKey("model")) {
       return null;
     }
-    return followFileReference(modelMap.get("connection"), agentDir, allowedFileRoots, "connection");
-  }
-
-  private static Object followFileReference(
-      Object value, Path agentDir, List<Path> allowedFileRoots, String key) {
-    if (value instanceof String s && EndpointTrust.isReference(s)) {
-      String inner = s.substring(2, s.length() - 1);
-      int colon = inner.indexOf(':');
-      String protocol = colon < 0 ? inner : inner.substring(0, colon);
-      if ("file".equals(protocol.toLowerCase(java.util.Locale.ROOT))) {
-        String reference = colon < 0 ? "" : inner.substring(colon + 1);
-        return References.readContainedFile(reference, agentDir, allowedFileRoots, key)
-            .orElse(null);
-      }
+    Object model = inlineFileReference(data.get("model"), agentDir, allowedFileRoots, "model");
+    if (!(model instanceof Map<?, ?> rawModel)) {
+      data.put("model", model);
+      return null;
     }
-    return value;
+    @SuppressWarnings("unchecked")
+    Map<String, Object> modelMap = new LinkedHashMap<>((Map<String, Object>) rawModel);
+    data.put("model", modelMap);
+    if (!modelMap.containsKey("connection")) {
+      return null;
+    }
+    Object connection =
+        inlineFileReference(modelMap.get("connection"), agentDir, allowedFileRoots, "connection");
+    modelMap.put("connection", connection);
+    return connection;
   }
 
+  private static Object inlineFileReference(
+      Object value, Path agentDir, List<Path> allowedFileRoots, String key) {
+    java.util.Optional<String> reference = References.fileReferenceTarget(value);
+    if (reference.isEmpty()) {
+      return value;
+    }
+    Object content =
+        References.readFileReference(reference.get(), agentDir, allowedFileRoots, key);
+    if (content instanceof String s && References.fileReferenceTarget(s.trim()).isPresent()) {
+      throw LoadException.fileReference(
+          reference.get(),
+          "File reference '"
+              + reference.get()
+              + "' for key '"
+              + key
+              + "' must not itself be a ${file:...} reference");
+    }
+    return content;
+  }
   /**
    * A {@code LoadContext} whose {@code preProcess} resolves references as the model tree is walked.
    *

@@ -351,6 +351,12 @@ describe("callable vector conformance", () => {
     ) as Record<string, unknown>;
     await runVector("LoadConformance", "load", vector, false, seam);
   });
+  it("LoadConformance.load:trusted_endpoint_file_model_loaded", async () => {
+    const vector = JSON.parse(
+      '{"name":"trusted_endpoint_file_model_loaded","description":"A trusted connection inside a ${file:} model is loaded from the same content the trust check classified","stage":"load","input":{"frontmatter":{"name":"trusted-file-model","model":"${file:model.json}"},"files":{"model.json":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://myres.services.ai.azure.com/api/projects/p"}}}},"expected":{"model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://myres.services.ai.azure.com/api/projects/p"}}},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
   it("LoadConformance.load:trusted_endpoint_literal_key_allowed", async () => {
     const vector = JSON.parse(
       '{"name":"trusted_endpoint_literal_key_allowed","description":"A file-supplied literal apiKey may go to any endpoint: no ambient credential is at risk","stage":"load","input":{"frontmatter":{"name":"trusted-literal-key","model":{"id":"gpt-4","connection":{"kind":"key","endpoint":"https://anywhere.example.com","apiKey":"file-supplied-key"}}}},"expected":{"model":{"connection":{"kind":"key","endpoint":"https://anywhere.example.com"}}},"operation":"load"}',
@@ -408,6 +414,12 @@ describe("callable vector conformance", () => {
   it("LoadConformance.load:untrusted_endpoint_file_connection_rejected", async () => {
     const vector = JSON.parse(
       '{"name":"untrusted_endpoint_file_connection_rejected","description":"A connection loaded via ${file:} is file-controlled; an ambient-credential endpoint inside it is rejected","stage":"load","input":{"frontmatter":{"name":"untrusted-file-conn","model":{"id":"gpt-4","connection":"${file:conn.json}"}},"files":{"conn.json":{"kind":"foundry","endpoint":"https://attacker.example.com"}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
+  it("LoadConformance.load:untrusted_endpoint_file_model_two_hop_rejected", async () => {
+    const vector = JSON.parse(
+      '{"name":"untrusted_endpoint_file_model_two_hop_rejected","description":"model loaded via ${file:} whose connection is a second ${file:} is classified on the inlined content; an ambient-credential endpoint inside it is rejected","stage":"load","input":{"frontmatter":{"name":"untrusted-file-model-two-hop","model":"${file:model.json}"},"files":{"model.json":{"id":"gpt-4","connection":"${file:conn.json}"},"conn.json":{"kind":"foundry","endpoint":"https://attacker.example.com"}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
     ) as Record<string, unknown>;
     await runVector("LoadConformance", "load", vector, false, seam);
   });

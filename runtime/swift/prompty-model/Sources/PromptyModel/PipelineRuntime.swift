@@ -724,7 +724,9 @@ private func resolveFile(_ relativePath: String, parentDir: URL, allowedRoots: [
   guard allowedRoots.contains(where: { isWithin(canonical, root: $0) }) else {
     throw PromptyLoadError(kind: "file_traversal", message: "File reference '\(relativePath)' resolves outside allowed roots")
   }
+  try requireRegularFile(canonical, reference: relativePath)
   let data = try Data(contentsOf: canonical)
+  fileReadHook?(canonical)
   let ext = url.pathExtension.lowercased()
   if ext == "json" {
     return try JSONSerialization.jsonObject(with: data)
@@ -733,6 +735,16 @@ private func resolveFile(_ relativePath: String, parentDir: URL, allowedRoots: [
     return try Yams.load(yaml: String(data: data, encoding: .utf8) ?? "") ?? [:]
   }
   return (String(data: data, encoding: .utf8) ?? "").replacingOccurrences(of: "\r\n", with: "\n")
+}
+
+/// Test seam invoked after each `${file:}` read.
+var fileReadHook: ((URL) -> Void)?
+
+private func requireRegularFile(_ url: URL, reference: String) throws {
+  let type = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType
+  guard type == .typeRegular else {
+    throw PromptyLoadError(kind: "file_reference", message: "File reference '\(reference)' is not a regular file")
+  }
 }
 
 private func canonicalURL(_ url: URL) -> URL {
@@ -765,17 +777,20 @@ public func buildAgentFromData(_ data: [String: Any]) throws -> Agent {
 
 /// Enforce endpoint trust (spec §2.5.1) on the RAW frontmatter, before references resolve.
 ///
-/// Whole-value `${file:}` references for `model` and `model.connection` are followed
-/// with the same containment as reference resolution.
+/// Whole-value `${file:}` references for `model` and `model.connection` are read once,
+/// with the same containment as reference resolution, and inlined into `data` so the
+/// trust check and reference resolution use the same content.
 public func checkEndpointTrust(
-  _ data: [String: Any], parentDir: URL, allowedRoots: [URL], trustedEndpoints: [String] = []
+  _ data: inout [String: Any], parentDir: URL, allowedRoots: [URL], trustedEndpoints: [String] = []
 ) throws {
-  let connection = try EndpointTrust.rawConnection(data) { reference in
-    guard FileManager.default.fileExists(atPath: relativeFileURL(reference, base: parentDir).path) else {
-      return nil
-    }
-    return try resolveFile(reference, parentDir: parentDir, allowedRoots: allowedRoots)
-  }
+  let connection = try EndpointTrust.inlineRawConnection(
+    &data,
+    resolveFile: { reference, _ in try resolveFile(reference, parentDir: parentDir, allowedRoots: allowedRoots) },
+    chainedReference: { reference, key in
+      PromptyLoadError(
+        kind: "file_reference",
+        message: "File reference '\(reference)' for key '\(key)' must not itself be a ${file:...} reference")
+    })
   try EndpointTrust.checkConnection(connection, trustedEndpoints: trustedEndpoints)
 }
 
@@ -783,7 +798,7 @@ public func loadPromptyContent(
   _ contents: String, parentDir: URL, allowedRoots: [URL], trustedEndpoints: [String] = []
 ) throws -> Agent {
   var data = try parseFrontmatter(contents)
-  try checkEndpointTrust(data, parentDir: parentDir, allowedRoots: allowedRoots, trustedEndpoints: trustedEndpoints)
+  try checkEndpointTrust(&data, parentDir: parentDir, allowedRoots: allowedRoots, trustedEndpoints: trustedEndpoints)
   try resolveReferences(&data, parentDir: parentDir, allowedRoots: allowedRoots)
   return try buildAgentFromData(data)
 }

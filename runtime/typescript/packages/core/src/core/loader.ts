@@ -8,7 +8,15 @@
  * @module
  */
 
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+} from "node:fs";
 import { dirname, extname, isAbsolute, relative, resolve } from "node:path";
 import matter from "gray-matter";
 import { LoadContext, SaveContext } from "../model/context.js";
@@ -141,9 +149,10 @@ function buildAgent(
   }
 
   // Endpoint trust (spec §2.5.1) runs on the RAW connection, before references resolve.
+  // File-backed model/connection content is inlined so Agent.load consumes the checked snapshot.
   const { agentDir, allowedRoots } = fileRoots(filePath, options);
   checkConnectionTrust(
-    rawConnection(frontmatter, agentDir, allowedRoots),
+    inlineRawConnection(frontmatter, agentDir, allowedRoots),
     options.trustedEndpoints,
   );
 
@@ -178,50 +187,58 @@ function fileRoots(
   return { agentDir, allowedRoots };
 }
 
+/** Return the path of a whole-value `${file:...}` reference, else undefined. */
+function fileReferenceTarget(value: unknown, trim = false): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const v = trim ? value.trim() : value;
+  if (!v.startsWith("${") || !v.endsWith("}")) return undefined;
+  const inner = v.slice(2, -1);
+  const colon = inner.indexOf(":");
+  if (colon === -1 || inner.slice(0, colon).toLowerCase() !== "file") {
+    return undefined;
+  }
+  return inner.slice(colon + 1);
+}
+
 /**
- * Return the unresolved `model.connection`, following whole-value `${file:}`
- * references (with the same containment as reference resolution).
+ * Return the unresolved `model.connection` after inlining whole-value `${file:}`
+ * references for `model` and `model.connection` (with the same containment as
+ * reference resolution). Each referenced file is read exactly once and its
+ * parsed content replaces the reference in `data`, so the trust check and
+ * `Agent.load` see the same value.
  */
-function rawConnection(
+function inlineRawConnection(
   data: Record<string, unknown>,
   agentDir: string,
   allowedRoots: string[],
 ): unknown {
   const follow = (value: unknown, key: string): unknown => {
-    if (
-      typeof value === "string" &&
-      value.startsWith("${") &&
-      value.endsWith("}")
-    ) {
-      const inner = value.slice(2, -1);
-      const colon = inner.indexOf(":");
-      if (colon !== -1 && inner.slice(0, colon).toLowerCase() === "file") {
-        const reference = inner.slice(colon + 1);
-        const candidate = isAbsolute(reference)
-          ? resolve(reference)
-          : resolve(agentDir, reference);
-        // Missing files are reported by reference resolution; only containment is enforced here.
-        if (!existsSync(candidate)) {
-          if (!isWithinAnyRoot(candidate, allowedRoots)) {
-            resolveFileReference(agentDir, reference, allowedRoots, key);
-          }
-          return undefined;
-        }
-        return loadFileContent(
-          resolveFileReference(agentDir, reference, allowedRoots, key),
-        );
-      }
+    const reference = fileReferenceTarget(value);
+    if (reference === undefined) return value;
+    const content = loadFileContent(
+      resolveFileReference(agentDir, reference, allowedRoots, key),
+    );
+    if (fileReferenceTarget(content, true) !== undefined) {
+      throw new PromptyLoadError(
+        "file_reference",
+        `File reference '${reference}' for key '${key}' must not itself be a \${file:...} reference`,
+      );
     }
-    return value;
+    return content;
   };
 
+  if (!("model" in data)) return undefined;
   const model = follow(data["model"], "model");
+  data["model"] = model;
   if (typeof model !== "object" || model === null || Array.isArray(model)) {
     return undefined;
   }
-  return follow((model as Record<string, unknown>)["connection"], "connection");
+  const record = model as Record<string, unknown>;
+  if (!("connection" in record)) return undefined;
+  const connection = follow(record["connection"], "connection");
+  record["connection"] = connection;
+  return connection;
 }
-
 function rejectExecutableFrontmatter(): never {
   throw new Error("JavaScript frontmatter is not supported in .prompty files");
 }
@@ -339,8 +356,28 @@ function canonicalizeExistingPath(path: string): string {
   return existsSync(path) ? realpathSync(path) : resolve(path);
 }
 
+/**
+ * Read a regular file, rejecting FIFOs, devices and sockets. The file is opened
+ * non-blocking and its type is checked on the opened descriptor, so the type
+ * cannot change between the check and the read.
+ */
+function readRegularFile(path: string): string {
+  const fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+  try {
+    if (!fstatSync(fd).isFile()) {
+      throw new PromptyLoadError(
+        "file_reference",
+        `Referenced path '${path}' is not a regular file`,
+      );
+    }
+    return readFileSync(fd, "utf-8");
+  } finally {
+    closeSync(fd);
+  }
+}
+
 function loadFileContent(path: string): unknown {
-  const raw = readFileSync(path, "utf-8");
+  const raw = readRegularFile(path);
   const ext = extname(path).toLowerCase();
 
   if (ext === ".json") {

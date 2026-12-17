@@ -726,6 +726,20 @@ public func runLoadConformanceConformance<S: LoadConformance>(_ seam: S) async t
       throw SeamConformanceError("trusted_endpoint_env_list_allowed misrouted")
     }
   }
+  // vector: trusted_endpoint_file_model_loaded
+  do {
+    let inputData = "{\"frontmatter\":{\"name\":\"trusted-file-model\",\"model\":\"${file:model.json}\"},\"files\":{\"model.json\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://myres.services.ai.azure.com/api/projects/p\"}}}}".data(using: .utf8)!
+    guard let input = try JSONSerialization.jsonObject(with: inputData) as? [String: Any] else {
+      throw SeamConformanceError("trusted_endpoint_file_model_loaded: failed to parse embedded vector input")
+    }
+    let source = input["source"] as! Any
+    let actual = try await seam.load(source: source)
+    let expectedData = "{\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://myres.services.ai.azure.com/api/projects/p\"}}}".data(using: .utf8)!
+    let expected = try JSONSerialization.jsonObject(with: expectedData, options: [.fragmentsAllowed])
+    guard try seamConformanceCanonicalJSON(try actual.save()) == seamConformanceCanonicalJSON(expected) else {
+      throw SeamConformanceError("trusted_endpoint_file_model_loaded misrouted")
+    }
+  }
   // vector: trusted_endpoint_literal_key_allowed
   do {
     let inputData = "{\"frontmatter\":{\"name\":\"trusted-literal-key\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"key\",\"endpoint\":\"https://anywhere.example.com\",\"apiKey\":\"file-supplied-key\"}}}}".data(using: .utf8)!
@@ -882,6 +896,23 @@ public func runLoadConformanceConformance<S: LoadConformance>(_ seam: S) async t
     }
     guard let caughtError = caught else {
       throw SeamConformanceError("untrusted_endpoint_file_connection_rejected: expected an error")
+    }
+  }
+  // vector: untrusted_endpoint_file_model_two_hop_rejected
+  do {
+    let inputData = "{\"frontmatter\":{\"name\":\"untrusted-file-model-two-hop\",\"model\":\"${file:model.json}\"},\"files\":{\"model.json\":{\"id\":\"gpt-4\",\"connection\":\"${file:conn.json}\"},\"conn.json\":{\"kind\":\"foundry\",\"endpoint\":\"https://attacker.example.com\"}}}".data(using: .utf8)!
+    guard let input = try JSONSerialization.jsonObject(with: inputData) as? [String: Any] else {
+      throw SeamConformanceError("untrusted_endpoint_file_model_two_hop_rejected: failed to parse embedded vector input")
+    }
+    let source = input["source"] as! Any
+    var caught: Error? = nil
+    do {
+      _ = try await seam.load(source: source)
+    } catch {
+      caught = error
+    }
+    guard let caughtError = caught else {
+      throw SeamConformanceError("untrusted_endpoint_file_model_two_hop_rejected: expected an error")
     }
   }
   // vector: untrusted_endpoint_fragment_before_at_rejected

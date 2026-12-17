@@ -93,7 +93,7 @@ public enum Loader {
     // 4. Endpoint trust (spec §2.5.1) runs on the RAW connection, before references resolve.
     let agentDirectory = filePath.deletingLastPathComponent()
     try EndpointTrustCheck.check(
-      data, agentDirectory: agentDirectory, allowedRoots: options.allowedFileRoots,
+      &data, agentDirectory: agentDirectory, allowedRoots: options.allowedFileRoots,
       trustedEndpoints: options.trustedEndpoints)
 
     // 5. Resolve ${env:} / ${file:} before handing the tree to the model.

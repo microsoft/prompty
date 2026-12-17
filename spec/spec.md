@@ -311,6 +311,16 @@ Loaders MUST enforce this at load time (§4.2 step 5) on `model.connection`:
 
 When `model` or `model.connection` is itself a `${file:...}` reference, loaders MUST
 resolve it (with §2.11 containment) and apply the same classification to its contents.
+The connection that is classified MUST be the connection that is loaded:
+
+- Each such file MUST be read exactly once per load, and its parsed content MUST replace
+  the reference in the frontmatter before reference resolution (§2.11). Resolution then
+  loads that same value; it MUST NOT read the file again.
+- A missing file MUST fail at this step (`FileNotFoundError` or equivalent), not later.
+- If the parsed content is itself a whole-value `${file:...}` reference, raise
+  `file_reference`.
+- `${env:}` references inside the inlined content stay unresolved for classification and
+  are resolved normally afterwards.
 
 **Trusted origins** are the union of:
 
@@ -553,6 +563,10 @@ Loads file content relative to the `.prompty` file's directory.
 - If the path cannot be canonicalized (for example, a link cannot be read, or resolution
   exceeds 40 link hops), implementations MUST reject the reference rather than fall back
   to a partially resolved path.
+- The canonical target MUST be a regular file. Implementations MUST reject FIFOs,
+  devices, sockets, and directories with `file_reference`. Where the platform allows it,
+  implementations SHOULD open the file non-blocking and verify its type on the opened
+  handle, then read from that same handle.
 - By default, implementations MUST reject absolute paths, `..` traversal, and symlink
   escapes that resolve outside the containing `.prompty` file's directory tree.
 - Host applications MAY provide additional explicit allowed file roots through runtime
@@ -904,6 +918,8 @@ function load(path):
        i. RETURN parsed
   5. check_endpoint_trust(data, base_dir=parent(path), options):
        // §2.5.1 — inspects RAW (unresolved) model.connection
+       // Whole-value ${file:} at data.model / data.model.connection is read ONCE
+       // and inlined into data, so step 6 loads the same content that is checked.
        IF credential is ambient AND a file-controlled destination is untrusted:
          RAISE untrusted_endpoint
   6. data ← resolve_references(data, base_dir=parent(path)):

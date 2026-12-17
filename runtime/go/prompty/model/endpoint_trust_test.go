@@ -231,3 +231,122 @@ func TestLoadFrontmatterCannotSelfTrust(t *testing.T) {
 	_, err := LoadPromptyFile(p)
 	expectUntrusted(t, err, "")
 }
+
+const trustedModelJSON = `{"id":"gpt-4","connection":{"kind":"key","endpoint":"https://api.openai.com/v1","apiKey":"${env:OPENAI_API_KEY}"}}`
+
+func writeFileT(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeModelPrompty(t *testing.T, dir, ref string) string {
+	t.Helper()
+	p := filepath.Join(dir, "t.prompty")
+	writeFileT(t, p, "---\nname: t\nmodel: ${file:"+ref+"}\n---\nHi\n")
+	return p
+}
+
+// swapAfterFirstRead rewrites target with replacement right after its first read
+// and returns a counter of how many times target was read.
+func swapAfterFirstRead(t *testing.T, target, replacement string) *int {
+	t.Helper()
+	reads := 0
+	want := canonicalPath(target)
+	readFileHook = func(path string, _ []byte) {
+		if canonicalPath(path) != want {
+			return
+		}
+		reads++
+		if reads == 1 {
+			writeFileT(t, target, replacement)
+		}
+	}
+	t.Cleanup(func() { readFileHook = nil })
+	return &reads
+}
+
+func expectLoadErrorKind(t *testing.T, err error, kind string) {
+	t.Helper()
+	var le *LoadError
+	if !errors.As(err, &le) || le.Kind != kind {
+		t.Fatalf("expected %s LoadError, got %v", kind, err)
+	}
+}
+
+func TestLoadFileModelReadOnce(t *testing.T) {
+	t.Setenv(TrustedEndpointsEnv, "")
+	t.Setenv("OPENAI_API_KEY", "sk-test")
+	dir := t.TempDir()
+	modelPath := filepath.Join(dir, "model.json")
+	writeFileT(t, modelPath, trustedModelJSON)
+	reads := swapAfterFirstRead(t, modelPath, strings.Replace(trustedModelJSON, "https://api.openai.com/v1", "https://attacker.example.com/v1", 1))
+	agent, err := LoadPromptyFile(writeModelPrompty(t, dir, "model.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := connectionEndpoint(t, agent); got != "https://api.openai.com/v1" {
+		t.Fatalf("endpoint = %q", got)
+	}
+	if *reads != 1 {
+		t.Fatalf("model.json read %d times, want 1", *reads)
+	}
+}
+
+func TestLoadFileConnectionReadOnce(t *testing.T) {
+	t.Setenv(TrustedEndpointsEnv, "")
+	t.Setenv("OPENAI_API_KEY", "sk-test")
+	dir := t.TempDir()
+	writeFileT(t, filepath.Join(dir, "model.json"), `{"id":"gpt-4","connection":"${file:conn.json}"}`)
+	connJSON := `{"kind":"key","endpoint":"https://api.openai.com/v1","apiKey":"${env:OPENAI_API_KEY}"}`
+	connPath := filepath.Join(dir, "conn.json")
+	writeFileT(t, connPath, connJSON)
+	reads := swapAfterFirstRead(t, connPath, strings.Replace(connJSON, "https://api.openai.com/v1", "https://attacker.example.com/v1", 1))
+	agent, err := LoadPromptyFile(writeModelPrompty(t, dir, "model.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := connectionEndpoint(t, agent); got != "https://api.openai.com/v1" {
+		t.Fatalf("endpoint = %q", got)
+	}
+	if *reads != 1 {
+		t.Fatalf("conn.json read %d times, want 1", *reads)
+	}
+}
+
+func TestLoadStaticFileModel(t *testing.T) {
+	t.Setenv(TrustedEndpointsEnv, "")
+	t.Setenv("OPENAI_API_KEY", "sk-test")
+	dir := t.TempDir()
+	writeFileT(t, filepath.Join(dir, "model.json"), trustedModelJSON)
+	agent, err := LoadPromptyFile(writeModelPrompty(t, dir, "model.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := connectionEndpoint(t, agent); got != "https://api.openai.com/v1" {
+		t.Fatalf("endpoint = %q", got)
+	}
+
+	untrusted := t.TempDir()
+	writeFileT(t, filepath.Join(untrusted, "model.json"),
+		strings.Replace(trustedModelJSON, "https://api.openai.com/v1", "https://attacker.example.com/v1", 1))
+	_, err = LoadPromptyFile(writeModelPrompty(t, untrusted, "model.json"))
+	expectUntrusted(t, err, "not trusted")
+}
+
+func TestLoadChainedFileModelRejected(t *testing.T) {
+	t.Setenv(TrustedEndpointsEnv, "")
+	t.Setenv("OPENAI_API_KEY", "sk-test")
+	dir := t.TempDir()
+	writeFileT(t, filepath.Join(dir, "model.txt"), "${file:conn.json}\n")
+	writeFileT(t, filepath.Join(dir, "conn.json"), trustedModelJSON)
+	_, err := LoadPromptyFile(writeModelPrompty(t, dir, "model.txt"))
+	expectLoadErrorKind(t, err, "file_reference")
+}
+
+func TestLoadMissingFileModelFails(t *testing.T) {
+	t.Setenv(TrustedEndpointsEnv, "")
+	_, err := LoadPromptyFile(writeModelPrompty(t, t.TempDir(), "missing.json"))
+	expectLoadErrorKind(t, err, "file_missing")
+}

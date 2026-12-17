@@ -1191,6 +1191,32 @@ func RunLoadConformanceConformance(t *testing.T, seam fixtures.LoadConformance) 
 			t.Fatalf("trusted_endpoint_env_list_allowed misrouted: got %#v, want %#v", actualValue, expectedValue)
 		}
 	}
+	// vector: trusted_endpoint_file_model_loaded
+	{
+		var source interface{}
+		if err := json.Unmarshal([]byte("null"), &source); err != nil {
+			t.Fatalf("trusted_endpoint_file_model_loaded: decode source: %v", err)
+		}
+		actual, err := seam.Load(source)
+		if err != nil {
+			t.Fatalf("trusted_endpoint_file_model_loaded: unexpected error: %v", err)
+		}
+		actualBytes, marshalErr := json.Marshal(actual)
+		if marshalErr != nil {
+			t.Fatalf("trusted_endpoint_file_model_loaded: marshal actual: %v", marshalErr)
+		}
+		var actualValue any
+		if err := json.Unmarshal(actualBytes, &actualValue); err != nil {
+			t.Fatalf("trusted_endpoint_file_model_loaded: decode actual: %v", err)
+		}
+		var expectedValue any
+		if err := json.Unmarshal([]byte("{\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://myres.services.ai.azure.com/api/projects/p\"}}}"), &expectedValue); err != nil {
+			t.Fatalf("trusted_endpoint_file_model_loaded: decode expected: %v", err)
+		}
+		if !reflect.DeepEqual(actualValue, expectedValue) {
+			t.Fatalf("trusted_endpoint_file_model_loaded misrouted: got %#v, want %#v", actualValue, expectedValue)
+		}
+	}
 	// vector: trusted_endpoint_literal_key_allowed
 	{
 		var source interface{}
@@ -1359,6 +1385,17 @@ func RunLoadConformanceConformance(t *testing.T, seam fixtures.LoadConformance) 
 		_, err := seam.Load(source)
 		if err == nil {
 			t.Fatalf("untrusted_endpoint_file_connection_rejected: expected an error, got nil")
+		}
+	}
+	// vector: untrusted_endpoint_file_model_two_hop_rejected
+	{
+		var source interface{}
+		if err := json.Unmarshal([]byte("null"), &source); err != nil {
+			t.Fatalf("untrusted_endpoint_file_model_two_hop_rejected: decode source: %v", err)
+		}
+		_, err := seam.Load(source)
+		if err == nil {
+			t.Fatalf("untrusted_endpoint_file_model_two_hop_rejected: expected an error, got nil")
 		}
 	}
 	// vector: untrusted_endpoint_fragment_before_at_rejected

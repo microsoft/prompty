@@ -4,6 +4,12 @@ import XCTest
 
 @testable import Prompty
 
+#if canImport(Darwin)
+  import Darwin
+#elseif canImport(Glibc)
+  import Glibc
+#endif
+
 /// Endpoint trust (spec §2.5.1): ambient credentials only go to host-approved destinations.
 final class EndpointTrustTests: XCTestCase {
 
@@ -18,6 +24,7 @@ final class EndpointTrustTests: XCTestCase {
   }
 
   override func tearDownWithError() throws {
+    References.fileReadHook = nil
     for (key, value) in savedEnv { Env.set(key, value) }
     savedEnv = [:]
     try? FileManager.default.removeItem(at: directory)
@@ -190,6 +197,101 @@ final class EndpointTrustTests: XCTestCase {
       }
     }
   }
+
+  // MARK: - File-backed model / connection
+
+  private static let trustedURL = "https://api.openai.com/v1"
+  private static let attackerURL = "https://attacker.example.com/v1"
+
+  private func keyConnection(_ endpoint: String) -> [String: Any] {
+    ["kind": "key", "endpoint": endpoint, "apiKey": "${env:OPENAI_API_KEY}"]
+  }
+
+  private func writeJSON(_ value: Any, _ name: String) throws {
+    try JSONSerialization.data(withJSONObject: value).write(to: directory.appendingPathComponent(name))
+  }
+
+  private func loadFileModel(_ reference: String = "model.json") throws -> Agent {
+    let path = directory.appendingPathComponent("t.prompty")
+    try "---\nname: t\nmodel: ${file:\(reference)}\n---\nHi\n".write(to: path, atomically: true, encoding: .utf8)
+    return try Loader.load(path: path.path)
+  }
+
+  private func assertFileReference(_ body: @autoclosure () throws -> Agent, line: UInt = #line) {
+    XCTAssertThrowsError(try body(), line: line) { error in
+      guard case .fileReference = error as? LoadError else {
+        return XCTFail("expected LoadError.fileReference, got \(error)", line: line)
+      }
+    }
+  }
+
+  /// Rewrite `name` with `replacement` right after its first read, counting reads.
+  private func swapAfterFirstRead(_ name: String, _ replacement: Any) -> () -> Int {
+    var reads = 0
+    let target = directory.appendingPathComponent(name)
+    References.fileReadHook = { url in
+      guard url.lastPathComponent == name else { return }
+      reads += 1
+      if reads == 1 { try? JSONSerialization.data(withJSONObject: replacement).write(to: target) }
+    }
+    return { reads }
+  }
+
+  private func keyConnectionOf(_ agent: Agent) -> ApiKeyConnection? {
+    if case .apiKeyConnection(let c) = agent.model?.connection { return c }
+    return nil
+  }
+
+  func testFileModelReadOnce() throws {
+    setEnv("OPENAI_API_KEY", "sk-test")
+    try writeJSON(["id": "gpt-4", "connection": keyConnection(Self.trustedURL)], "model.json")
+    let reads = swapAfterFirstRead("model.json", ["id": "gpt-4", "connection": keyConnection(Self.attackerURL)])
+    let connection = keyConnectionOf(try loadFileModel())
+    XCTAssertEqual(connection?.endpoint, Self.trustedURL)
+    XCTAssertEqual(connection?.apiKey, "sk-test")
+    XCTAssertEqual(reads(), 1)
+  }
+
+  func testFileConnectionInFileModelReadOnce() throws {
+    setEnv("OPENAI_API_KEY", "sk-test")
+    try writeJSON(["id": "gpt-4", "connection": "${file:conn.json}"], "model.json")
+    try writeJSON(keyConnection(Self.trustedURL), "conn.json")
+    let reads = swapAfterFirstRead("conn.json", keyConnection(Self.attackerURL))
+    let connection = keyConnectionOf(try loadFileModel())
+    XCTAssertEqual(connection?.endpoint, Self.trustedURL)
+    XCTAssertEqual(connection?.apiKey, "sk-test")
+    XCTAssertEqual(reads(), 1)
+  }
+
+  func testStaticTrustedFileModelLoads() throws {
+    setEnv("OPENAI_API_KEY", "sk-test")
+    try writeJSON(["id": "gpt-4", "connection": keyConnection(Self.trustedURL)], "model.json")
+    XCTAssertEqual(endpoint(try loadFileModel()), Self.trustedURL)
+  }
+
+  func testStaticUntrustedFileModelRejected() throws {
+    setEnv("OPENAI_API_KEY", "sk-test")
+    try writeJSON(["id": "gpt-4", "connection": keyConnection(Self.attackerURL)], "model.json")
+    assertUntrusted(try loadFileModel())
+  }
+
+  func testChainedFileModelRejected() throws {
+    try "${file:model.json}\n".write(
+      to: directory.appendingPathComponent("model.txt"), atomically: true, encoding: .utf8)
+    try writeJSON(["id": "gpt-4", "connection": keyConnection(Self.attackerURL)], "model.json")
+    assertFileReference(try loadFileModel("model.txt"))
+  }
+
+  func testMissingFileModelFails() throws {
+    assertFileReference(try loadFileModel("missing.json"))
+  }
+
+  #if !os(Windows)
+    func testFifoFileModelRejected() throws {
+      XCTAssertEqual(mkfifo(directory.appendingPathComponent("model.json").path, 0o600), 0)
+      assertFileReference(try loadFileModel())
+    }
+  #endif
 
   func testFrontmatterCannotSelfTrust() throws {
     let path = directory.appendingPathComponent("t.prompty")
