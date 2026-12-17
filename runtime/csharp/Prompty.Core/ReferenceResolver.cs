@@ -234,6 +234,14 @@ public static class ReferenceResolver
                 && !Path.IsPathRooted(relative));
     }
 
+    private const int MaxLinkHops = 40;
+
+    /// <summary>
+    /// Returns <paramref name="path"/> with every symbolic link and junction resolved, so that no
+    /// component of the result is a link (realpath semantics). Links are followed one hop at a time
+    /// and each link's target text is itself walked component by component, so links nested inside
+    /// a link target are resolved too. Components after the first missing one are joined lexically.
+    /// </summary>
     private static string GetCanonicalPath(string path)
     {
         var fullPath = Path.GetFullPath(path);
@@ -243,36 +251,87 @@ public static class ReferenceResolver
             return fullPath;
         }
 
-        var canonicalPath = root;
-        var components = fullPath[root.Length..].Split(
-            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-            StringSplitOptions.RemoveEmptyEntries);
+        var pending = new Stack<string>(SplitComponents(fullPath[root.Length..]).Reverse());
+        var resolved = root;
+        var hops = 0;
 
-        foreach (var component in components)
+        while (pending.Count > 0)
         {
-            canonicalPath = Path.Combine(canonicalPath, component);
-            var target = ResolveLinkTarget(canonicalPath);
-            if (target is not null)
+            var component = pending.Pop();
+            if (component == ".")
+                continue;
+            if (component == "..")
             {
-                canonicalPath = Path.GetFullPath(target.FullName);
+                // `resolved` contains no links, so its lexical parent is its physical parent.
+                resolved = Path.GetDirectoryName(resolved) ?? resolved;
+                continue;
+            }
+
+            var candidate = Path.Combine(resolved, component);
+            var linkTarget = new FileInfo(candidate).LinkTarget;
+            if (linkTarget is null)
+            {
+                if (!File.Exists(candidate) && !Directory.Exists(candidate))
+                {
+                    // Missing component: nothing further on disk can redirect the path.
+                    return Path.GetFullPath(Path.Combine([candidate, .. pending]));
+                }
+                resolved = candidate;
+                continue;
+            }
+
+            if (++hops > MaxLinkHops)
+            {
+                throw new PromptyLoadException(
+                    "file_reference",
+                    $"Too many levels of symbolic links while resolving '{path}'.");
+            }
+
+            linkTarget = StripExtendedPrefix(linkTarget);
+            if (Path.IsPathRooted(linkTarget))
+            {
+                if (!Path.IsPathFullyQualified(linkTarget))
+                {
+                    throw new PromptyLoadException(
+                        "file_reference",
+                        $"Unsupported link target '{linkTarget}' while resolving '{path}'.");
+                }
+                var targetRoot = Path.GetPathRoot(linkTarget)!;
+                resolved = targetRoot;
+                linkTarget = linkTarget[targetRoot.Length..];
+            }
+
+            foreach (var part in SplitComponents(linkTarget).Reverse())
+            {
+                pending.Push(part);
             }
         }
 
-        return canonicalPath;
+        return resolved;
     }
 
-    private static FileSystemInfo? ResolveLinkTarget(string path)
+    private static string[] SplitComponents(string path) =>
+        path.Split(
+            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+            StringSplitOptions.RemoveEmptyEntries);
+
+    // Windows link targets may use the \\?\ or \??\ namespace; map drive and UNC forms back to
+    // the DOS form so they compare against canonical roots. Other device forms stay as-is and
+    // fail containment.
+    private static string StripExtendedPrefix(string target)
     {
-        if (Directory.Exists(path))
+        if (!OperatingSystem.IsWindows())
+            return target;
+        foreach (var prefix in new[] { @"\\?\", @"\??\" })
         {
-            return new DirectoryInfo(path).ResolveLinkTarget(returnFinalTarget: true);
+            if (!target.StartsWith(prefix, StringComparison.Ordinal))
+                continue;
+            var rest = target[prefix.Length..];
+            if (rest.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase))
+                return @"\\" + rest[4..];
+            if (rest.Length >= 2 && char.IsAsciiLetter(rest[0]) && rest[1] == ':')
+                return rest;
         }
-
-        if (File.Exists(path))
-        {
-            return new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true);
-        }
-
-        return null;
+        return target;
     }
 }

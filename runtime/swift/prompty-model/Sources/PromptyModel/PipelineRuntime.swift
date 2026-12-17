@@ -724,7 +724,7 @@ private func resolveFile(_ relativePath: String, parentDir: URL, allowedRoots: [
   guard allowedRoots.contains(where: { isWithin(canonical, root: $0) }) else {
     throw PromptyLoadError(kind: "file_traversal", message: "File reference '\(relativePath)' resolves outside allowed roots")
   }
-  let data = try Data(contentsOf: url)
+  let data = try Data(contentsOf: canonical)
   let ext = url.pathExtension.lowercased()
   if ext == "json" {
     return try JSONSerialization.jsonObject(with: data)

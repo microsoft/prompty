@@ -394,6 +394,101 @@ public class LoaderTests
         }
     }
 
+    [Fact]
+    public void Load_FileRef_TwoHopDirectorySymlinkEscape_Throws()
+    {
+        var root = Directory.CreateTempSubdirectory("prompty-loader-");
+        try
+        {
+            var promptDir = CreateTwoHopFixture(root);
+            if (promptDir is null)
+                return;
+            Directory.CreateSymbolicLink(Path.Combine(promptDir, "assets"), Path.Combine("sub", "external"));
+
+            var prompt = Path.Combine(promptDir, "bad.prompty");
+            File.WriteAllText(prompt, "---\nname: bad\ndescription: \"${file:assets/secret.txt}\"\n---\nHello\n");
+
+            var ex = Assert.Throws<PromptyLoadException>(() => PromptyLoader.Load(prompt));
+            Assert.Contains("outside allowed roots", ex.Message);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Load_FileRef_TwoHopLeafSymlinkEscape_Throws()
+    {
+        var root = Directory.CreateTempSubdirectory("prompty-loader-");
+        try
+        {
+            var promptDir = CreateTwoHopFixture(root);
+            if (promptDir is null)
+                return;
+            File.CreateSymbolicLink(Path.Combine(promptDir, "notes.txt"), "sub/external/secret.txt");
+
+            var prompt = Path.Combine(promptDir, "bad.prompty");
+            File.WriteAllText(prompt, "---\nname: bad\ndescription: \"${file:notes.txt}\"\n---\nHello\n");
+
+            var ex = Assert.Throws<PromptyLoadException>(() => PromptyLoader.Load(prompt));
+            Assert.Contains("outside allowed roots", ex.Message);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Load_FileRef_InBundleSymlink_Loads()
+    {
+        var root = Directory.CreateTempSubdirectory("prompty-loader-");
+        try
+        {
+            var promptDir = Directory.CreateDirectory(Path.Combine(root.FullName, "prompts")).FullName;
+            var realDir = Directory.CreateDirectory(Path.Combine(promptDir, "real")).FullName;
+            File.WriteAllText(Path.Combine(realDir, "info.txt"), "in bundle");
+            try
+            {
+                Directory.CreateSymbolicLink(Path.Combine(promptDir, "docs"), "real");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return;
+            }
+
+            var prompt = Path.Combine(promptDir, "ok.prompty");
+            File.WriteAllText(prompt, "---\nname: ok\ndescription: \"${file:docs/info.txt}\"\n---\nHello\n");
+
+            Assert.Equal("in bundle", PromptyLoader.Load(prompt).Description);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Creates <c>root/external/secret.txt</c>, <c>root/prompts</c>, and a relative
+    /// <c>prompts/sub -&gt; ..</c> link; returns the prompt directory, or null if links are unavailable.
+    /// </summary>
+    private static string? CreateTwoHopFixture(DirectoryInfo root)
+    {
+        var promptDir = Directory.CreateDirectory(Path.Combine(root.FullName, "prompts")).FullName;
+        var externalDir = Directory.CreateDirectory(Path.Combine(root.FullName, "external")).FullName;
+        File.WriteAllText(Path.Combine(externalDir, "secret.txt"), "secret");
+        try
+        {
+            Directory.CreateSymbolicLink(Path.Combine(promptDir, "sub"), "..");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+        return promptDir;
+    }
+
     // --- Tools ---
 
     [Fact]

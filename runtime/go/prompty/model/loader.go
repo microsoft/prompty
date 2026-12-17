@@ -156,18 +156,28 @@ func resolveFile(relativePath, parentDir string, allowedRoots []string) (interfa
 			Message: fmt.Sprintf("FileNotFoundError: referenced file '%s' not found", relativePath),
 		}
 	}
-	canon := canonicalPath(full)
+	canon, err := filepath.EvalSymlinks(full)
+	if err != nil {
+		// Fail closed: a target whose links cannot be fully resolved is never read.
+		return nil, &LoadError{
+			Kind:    "file_traversal",
+			Message: fmt.Sprintf("File reference '%s' could not be canonicalized: %v", relativePath, err),
+		}
+	}
+	if abs, absErr := filepath.Abs(canon); absErr == nil {
+		canon = abs
+	}
 	if !withinAnyRoot(canon, allowedRoots) {
 		return nil, &LoadError{
 			Kind:    "file_traversal",
 			Message: fmt.Sprintf("File reference '%s' resolves outside allowed roots", relativePath),
 		}
 	}
-	content, err := os.ReadFile(full)
+	content, err := os.ReadFile(canon)
 	if err != nil {
 		return nil, &LoadError{Kind: "file_missing", Message: fmt.Sprintf("FileNotFoundError: %v", err)}
 	}
-	switch strings.ToLower(filepath.Ext(full)) {
+	switch strings.ToLower(filepath.Ext(canon)) {
 	case ".json":
 		var parsed interface{}
 		if err := json.Unmarshal(content, &parsed); err != nil {

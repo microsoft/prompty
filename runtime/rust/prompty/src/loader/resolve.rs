@@ -434,4 +434,103 @@ mod tests {
         assert_eq!(val["items"][1]["value"], "static");
         unsafe { std::env::remove_var("PROMPTY_ARR_TEST") };
     }
+
+    fn make_link(target: &str, link: &Path, is_dir: bool) -> std::io::Result<()> {
+        #[cfg(unix)]
+        {
+            let _ = is_dir;
+            std::os::unix::fs::symlink(target, link)
+        }
+        #[cfg(windows)]
+        {
+            if is_dir {
+                std::os::windows::fs::symlink_dir(target, link)
+            } else {
+                std::os::windows::fs::symlink_file(target, link)
+            }
+        }
+    }
+
+    /// Creates `dir/external/secret.txt`, `dir/prompts`, and a relative
+    /// `prompts/sub -> ..` link. Returns `None` when symlinks are unavailable.
+    fn two_hop_fixture(name: &str) -> Option<(PathBuf, PathBuf)> {
+        let dir = std::env::temp_dir().join(format!("{name}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let prompt_dir = dir.join("prompts");
+        std::fs::create_dir_all(dir.join("external")).unwrap();
+        std::fs::create_dir_all(&prompt_dir).unwrap();
+        std::fs::write(dir.join("external").join("secret.txt"), "secret").unwrap();
+        if make_link("..", &prompt_dir.join("sub"), true).is_err() {
+            let _ = std::fs::remove_dir_all(&dir);
+            return None;
+        }
+        Some((dir, prompt_dir))
+    }
+
+    #[test]
+    fn test_file_resolution_rejects_two_hop_directory_symlink_escape() {
+        let Some((dir, prompt_dir)) = two_hop_fixture("prompty_resolve_two_hop_dir") else {
+            return;
+        };
+        let target = Path::new("sub").join("external");
+        make_link(target.to_str().unwrap(), &prompt_dir.join("assets"), true).unwrap();
+
+        let mut val = serde_json::json!({ "description": "${file:assets/secret.txt}" });
+        let result = resolve_references(&mut val, &prompt_dir, &[]);
+
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("outside allowed roots")
+        );
+    }
+
+    #[test]
+    fn test_file_resolution_rejects_two_hop_leaf_symlink_escape() {
+        let Some((dir, prompt_dir)) = two_hop_fixture("prompty_resolve_two_hop_leaf") else {
+            return;
+        };
+        let target = Path::new("sub").join("external").join("secret.txt");
+        make_link(
+            target.to_str().unwrap(),
+            &prompt_dir.join("notes.txt"),
+            false,
+        )
+        .unwrap();
+
+        let mut val = serde_json::json!({ "description": "${file:notes.txt}" });
+        let result = resolve_references(&mut val, &prompt_dir, &[]);
+
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("outside allowed roots")
+        );
+    }
+
+    #[test]
+    fn test_file_resolution_allows_in_bundle_symlink() {
+        let dir = std::env::temp_dir().join(format!(
+            "prompty_resolve_in_bundle_link_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("real")).unwrap();
+        std::fs::write(dir.join("real").join("info.txt"), "in bundle").unwrap();
+        if make_link("real", &dir.join("docs"), true).is_err() {
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
+
+        let mut val = serde_json::json!({ "description": "${file:docs/info.txt}" });
+        let result = resolve_references(&mut val, &dir, &[]);
+
+        let _ = std::fs::remove_dir_all(&dir);
+        result.unwrap();
+        assert_eq!(val["description"], "in bundle");
+    }
 }
