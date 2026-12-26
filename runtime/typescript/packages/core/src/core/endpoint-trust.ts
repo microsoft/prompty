@@ -32,9 +32,48 @@ const DESTINATION_KEYS = ["endpoint", "tokenUrl"] as const;
 
 type Origin = [scheme: string, host: string, port: number];
 
+const REG_NAME = /^(\*\.)?[A-Za-z0-9._-]+$/;
+const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+
+/**
+ * Return the lowercased host as written in `url`'s authority, or `undefined` if it
+ * breaks the §2.5.1 host grammar (ASCII name, or bracketed IPv6 without a zone id).
+ */
+function hostKey(url: string, parsed: URL): string | undefined {
+  let auth = url.slice(url.indexOf("://") + 3);
+  const end = auth.search(/[/?#]/);
+  if (end >= 0) auth = auth.slice(0, end);
+  const hostinfo = auth.slice(auth.lastIndexOf("@") + 1);
+  if (hostinfo.startsWith("[")) {
+    const close = hostinfo.indexOf("]");
+    if (close < 0) return undefined;
+    const inner = hostinfo.slice(1, close);
+    const rest = hostinfo.slice(close + 1);
+    if ((rest && !rest.startsWith(":")) || inner.includes("%"))
+      return undefined;
+    // WHATWG URL already validated the IPv6 literal; reject anything it did not bracket.
+    if (!parsed.hostname.startsWith("[")) return undefined;
+    return inner.toLowerCase();
+  }
+  if (/[[\]]/.test(hostinfo)) return undefined;
+  const host = hostinfo.split(":")[0];
+  return REG_NAME.test(host) ? host.toLowerCase() : undefined;
+}
+
+/** True if a wildcard may match `host`: DNS labels only, never an IP literal. */
+function isDnsHostname(host: string): boolean {
+  const labels = host.split(".");
+  return (
+    labels.every((l) => DNS_LABEL.test(l)) &&
+    /^[a-z]/.test(labels[labels.length - 1])
+  );
+}
+
 /** Return `[scheme, host, port]` for an absolute http(s) URL, else `undefined`. */
 function origin(url: string): Origin | undefined {
-  const trimmed = url.trim();
+  // HTTP clients treat '\' as '/', so parsers disagree on the host; reject outright.
+  if (url.includes("\\")) return undefined;
+  const trimmed = url.trim().replace(/[\t\r\n]/g, "");
   const match = /^([a-zA-Z][a-zA-Z0-9+.-]*):\/\//.exec(trimmed);
   if (!match) return undefined;
   const scheme = match[1].toLowerCase();
@@ -45,7 +84,7 @@ function origin(url: string): Origin | undefined {
   } catch {
     return undefined;
   }
-  const host = parsed.hostname.toLowerCase();
+  const host = hostKey(trimmed, parsed);
   if (!host) return undefined;
   const port = parsed.port ? Number(parsed.port) : DEFAULT_PORTS[scheme];
   return [scheme, host, port];
@@ -81,7 +120,7 @@ export function isTrustedEndpoint(
     if (!allowed || allowed[0] !== scheme || allowed[2] !== port) continue;
     const pattern = allowed[1];
     if (pattern.startsWith("*.")) {
-      if (host.endsWith(pattern.slice(1))) return true;
+      if (isDnsHostname(host) && host.endsWith(pattern.slice(1))) return true;
     } else if (pattern === host) {
       return true;
     }

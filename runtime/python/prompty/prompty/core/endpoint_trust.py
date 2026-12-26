@@ -8,7 +8,9 @@ whether the file-chosen destination may receive them.
 
 from __future__ import annotations
 
+import ipaddress
 import os
+import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 from urllib.parse import urlsplit
@@ -31,6 +33,32 @@ BUILTIN_TRUSTED_ENDPOINTS: tuple[str, ...] = (
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 _CREDENTIAL_KEYS: dict[str, str] = {"key": "apiKey"}
 _DESTINATION_KEYS = ("endpoint", "tokenUrl")
+_REG_NAME = re.compile(r"(\*\.)?[A-Za-z0-9._-]+")
+_DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?")
+
+
+def _host_key(netloc: str) -> str | None:
+    """Return the lowercased host as written, or ``None`` if it breaks the §2.5.1 host grammar."""
+    hostinfo = netloc.rpartition("@")[2]
+    if hostinfo.startswith("["):
+        inner, found, rest = hostinfo[1:].partition("]")
+        if not found or (rest and not rest.startswith(":")) or "%" in inner:
+            return None
+        try:
+            ipaddress.IPv6Address(inner)
+        except ValueError:
+            return None
+        return inner.lower()
+    if "[" in hostinfo or "]" in hostinfo:
+        return None
+    host = hostinfo.partition(":")[0]
+    return host.lower() if _REG_NAME.fullmatch(host) else None
+
+
+def _is_dns_hostname(host: str) -> bool:
+    """Return ``True`` if a wildcard may match ``host``: DNS labels only, never an IP literal."""
+    labels = host.split(".")
+    return all(_DNS_LABEL.fullmatch(label) for label in labels) and labels[-1][0].isalpha()
 
 
 def _origin(url: str) -> tuple[str, str, int] | None:
@@ -44,7 +72,7 @@ def _origin(url: str) -> tuple[str, str, int] | None:
     except ValueError:
         return None
     scheme = parts.scheme.lower()
-    host = (parts.hostname or "").lower()
+    host = _host_key(parts.netloc)
     if scheme not in _DEFAULT_PORTS or not host:
         return None
     return scheme, host, port if port is not None else _DEFAULT_PORTS[scheme]
@@ -71,7 +99,7 @@ def is_trusted_endpoint(url: str, trusted_endpoints: Iterable[str] | None = None
             continue
         pattern = allowed[1]
         if pattern.startswith("*."):
-            if host.endswith(pattern[1:]):
+            if _is_dns_hostname(host) and host.endswith(pattern[1:]):
                 return True
         elif pattern == host:
             return True

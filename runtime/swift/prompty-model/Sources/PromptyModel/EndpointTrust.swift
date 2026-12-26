@@ -34,7 +34,7 @@ public enum EndpointTrust {
         continue
       }
       if allowed.host.hasPrefix("*.") {
-        if target.host.hasSuffix(String(allowed.host.dropFirst())) { return true }
+        if isDNSHostname(target.host) && target.host.hasSuffix(String(allowed.host.dropFirst())) { return true }
       } else if allowed.host == target.host {
         return true
       }
@@ -185,22 +185,28 @@ public enum EndpointTrust {
     }
     let hostname: Substring
     var portText: Substring
-    if let open = hostinfo.firstIndex(of: "[") {
-      let bracketed = hostinfo[hostinfo.index(after: open)...]
-      if let close = bracketed.firstIndex(of: "]") {
-        hostname = bracketed[..<close]
-        let tail = bracketed[bracketed.index(after: close)...]
-        portText = tail.firstIndex(of: ":").map { tail[tail.index(after: $0)...] } ?? ""
+    if hostinfo.hasPrefix("[") {
+      let bracketed = hostinfo.dropFirst()
+      guard let close = bracketed.firstIndex(of: "]") else { return nil }
+      hostname = bracketed[..<close]
+      let tail = bracketed[bracketed.index(after: close)...]
+      if tail.isEmpty {
+        portText = ""
       } else {
-        hostname = bracketed
+        guard tail.first == ":" else { return nil }
+        portText = tail.dropFirst()
+      }
+      guard isIPv6Literal(hostname) else { return nil }
+    } else {
+      if hostinfo.contains("[") || hostinfo.contains("]") { return nil }
+      if let portColon = hostinfo.firstIndex(of: ":") {
+        hostname = hostinfo[..<portColon]
+        portText = hostinfo[hostinfo.index(after: portColon)...]
+      } else {
+        hostname = hostinfo
         portText = ""
       }
-    } else if let portColon = hostinfo.firstIndex(of: ":") {
-      hostname = hostinfo[..<portColon]
-      portText = hostinfo[hostinfo.index(after: portColon)...]
-    } else {
-      hostname = hostinfo
-      portText = ""
+      guard isRegName(hostname) else { return nil }
     }
 
     var port = defaultPort
@@ -213,5 +219,58 @@ public enum EndpointTrust {
     let host = hostname.lowercased()
     guard !host.isEmpty else { return nil }
     return Origin(scheme: scheme, host: host, port: port)
+  }
+
+  /// True for an optional `*.` prefix followed by ASCII `[A-Za-z0-9._-]` (spec §2.5.1).
+  static func isRegName(_ host: Substring) -> Bool {
+    let name = host.hasPrefix("*.") ? host.dropFirst(2) : host
+    return !name.isEmpty && name.unicodeScalars.allSatisfy { isASCIIAlnum($0) || ".-_".unicodeScalars.contains($0) }
+  }
+
+  /// True if a wildcard may match `host`: DNS labels only, never an IP literal.
+  static func isDNSHostname(_ host: String) -> Bool {
+    let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+    for label in labels {
+      guard let first = label.unicodeScalars.first, let last = label.unicodeScalars.last,
+        first != "-", last != "-",
+        label.unicodeScalars.allSatisfy({ ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" })
+      else { return false }
+    }
+    guard let lead = labels.last?.unicodeScalars.first else { return false }
+    return ("a"..."z").contains(lead)
+  }
+
+  /// True for an RFC 4291 IPv6 address (optionally ending in dotted IPv4) without a zone id.
+  static func isIPv6Literal(_ text: Substring) -> Bool {
+    guard text.contains(":"), !text.contains("%") else { return false }
+    let halves = text.components(separatedBy: "::")
+    guard halves.count <= 2 else { return false }
+    var groups = 0
+    for (index, half) in halves.enumerated() {
+      if half.isEmpty { continue }
+      let parts = half.split(separator: ":", omittingEmptySubsequences: false)
+      for (partIndex, part) in parts.enumerated() {
+        let isLast = index == halves.count - 1 && partIndex == parts.count - 1
+        if isLast && part.contains(".") {
+          let octets = part.split(separator: ".", omittingEmptySubsequences: false)
+          guard octets.count == 4,
+            octets.allSatisfy({ !$0.isEmpty && $0.count <= 3 && $0.allSatisfy { $0.isASCII && $0.isNumber } && Int($0)! <= 255 })
+          else { return false }
+          groups += 2
+        } else {
+          guard (1...4).contains(part.count), part.unicodeScalars.allSatisfy({ isASCIIHex($0) }) else { return false }
+          groups += 1
+        }
+      }
+    }
+    return halves.count == 2 ? groups < 8 : groups == 8
+  }
+
+  private static func isASCIIAlnum(_ s: Unicode.Scalar) -> Bool {
+    ("a"..."z").contains(s) || ("A"..."Z").contains(s) || ("0"..."9").contains(s)
+  }
+
+  private static func isASCIIHex(_ s: Unicode.Scalar) -> Bool {
+    ("0"..."9").contains(s) || ("a"..."f").contains(s) || ("A"..."F").contains(s)
   }
 }

@@ -103,6 +103,16 @@ final class FileReferenceTrustTests: XCTestCase {
     assertKind("file_missing", try load("model: ${file:missing.json}"))
   }
 
+  func testIPv6LiteralGrammar() {
+    for valid in ["::", "::1", "0:0::1", "1:2:3:4:5:6:7:8", "fe80::1", "::ffff:127.0.0.1", "1::"] {
+      XCTAssertTrue(EndpointTrust.isIPv6Literal(Substring(valid)), valid)
+    }
+    for invalid in ["1", ":1", "1:2", ":::", "1::2::3", "12345::", "1:2:3:4:5:6:7:8:9", "::1%25eth0", "::256.0.0.1",
+                    "::1.2.3", "g::1", "1:2:3:4:5:6:7::8:9"] {
+      XCTAssertFalse(EndpointTrust.isIPv6Literal(Substring(invalid)), invalid)
+    }
+  }
+
   #if !os(Windows)
     func testFifoFileModelRejected() throws {
       let fifo = directory.appendingPathComponent("model.json")
