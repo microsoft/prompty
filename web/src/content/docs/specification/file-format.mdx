@@ -146,7 +146,10 @@ Trusted origins: built-ins (`https://api.openai.com`, `https://api.anthropic.com
 `https://*.cognitiveservices.azure.com`, `https://login.microsoftonline.com`), the
 `trustedEndpoints` load option, and the `PROMPTY_TRUSTED_ENDPOINTS` env var
 (comma-separated; `*` trusts all). Matching compares scheme, host, and port only;
-`*.domain` matches strict subdomains.
+`*.domain` matches strict subdomains that are DNS hostnames only, so IP literals, zone
+ids, empty labels, and trailing dots never match a wildcard. Hosts must be ASCII
+`[A-Za-z0-9._-]` or a bracketed IPv6 address without a zone id; anything else is
+untrusted.
 
 ## §2.6 ModelOptions
 

@@ -351,6 +351,18 @@ describe("callable vector conformance", () => {
     ) as Record<string, unknown>;
     await runVector("LoadConformance", "load", vector, false, seam);
   });
+  it("LoadConformance.load:trusted_endpoint_exact_ipv4_option_allowed", async () => {
+    const vector = JSON.parse(
+      '{"name":"trusted_endpoint_exact_ipv4_option_allowed","description":"A host-configured exact IPv4 origin admits that IP; IP literals are excluded from wildcard entries only","stage":"load","input":{"frontmatter":{"name":"trusted-exact-ipv4","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"http://127.0.0.1:8080/v1"}}},"trustedEndpoints":["http://127.0.0.1:8080"]},"expected":{"model":{"connection":{"kind":"foundry","endpoint":"http://127.0.0.1:8080/v1"}}},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
+  it("LoadConformance.load:trusted_endpoint_exact_ipv6_option_allowed", async () => {
+    const vector = JSON.parse(
+      '{"name":"trusted_endpoint_exact_ipv6_option_allowed","description":"A host-configured exact IPv6 origin admits that address","stage":"load","input":{"frontmatter":{"name":"trusted-exact-ipv6","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"http://[::1]:8080/v1"}}},"trustedEndpoints":["http://[::1]:8080"]},"expected":{"model":{"connection":{"kind":"foundry","endpoint":"http://[::1]:8080/v1"}}},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
   it("LoadConformance.load:trusted_endpoint_file_model_loaded", async () => {
     const vector = JSON.parse(
       '{"name":"trusted_endpoint_file_model_loaded","description":"A trusted connection inside a ${file:} model is loaded from the same content the trust check classified","stage":"load","input":{"frontmatter":{"name":"trusted-file-model","model":"${file:model.json}"},"files":{"model.json":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://myres.services.ai.azure.com/api/projects/p"}}}},"expected":{"model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://myres.services.ai.azure.com/api/projects/p"}}},"operation":"load"}',
@@ -369,6 +381,12 @@ describe("callable vector conformance", () => {
     ) as Record<string, unknown>;
     await runVector("LoadConformance", "load", vector, false, seam);
   });
+  it("LoadConformance.load:trusted_endpoint_percent_userinfo_allowed", async () => {
+    const vector = JSON.parse(
+      '{"name":"trusted_endpoint_percent_userinfo_allowed","description":"Percent-escapes in userinfo are ignored with the rest of userinfo; only the host must be plain ASCII","stage":"load","input":{"frontmatter":{"name":"trusted-percent-userinfo","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://us%40er:p%3Ass@api.openai.com/v1"}}}},"expected":{"model":{"connection":{"kind":"foundry","endpoint":"https://us%40er:p%3Ass@api.openai.com/v1"}}},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
   it("LoadConformance.load:trusted_endpoint_reference_skipped", async () => {
     const vector = JSON.parse(
       '{"name":"trusted_endpoint_reference_skipped","description":"kind: reference connections carry no endpoint and are not subject to the trust check","stage":"load","input":{"frontmatter":{"name":"trusted-reference","model":{"id":"gpt-4","connection":{"kind":"reference","name":"my-connection"}}}},"expected":{"model":{"connection":{"kind":"reference","name":"my-connection"}}},"operation":"load"}',
@@ -378,6 +396,12 @@ describe("callable vector conformance", () => {
   it("LoadConformance.load:trusted_endpoint_userinfo_allowed", async () => {
     const vector = JSON.parse(
       '{"name":"trusted_endpoint_userinfo_allowed","description":"Userinfo is ignored; the destination host api.openai.com is trusted","stage":"load","input":{"frontmatter":{"name":"trusted-userinfo-allowed","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://user@api.openai.com/v1"}}}},"expected":{"model":{"connection":{"kind":"foundry","endpoint":"https://user@api.openai.com/v1"}}},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
+  it("LoadConformance.load:trusted_endpoint_wildcard_subdomain_allowed", async () => {
+    const vector = JSON.parse(
+      '{"name":"trusted_endpoint_wildcard_subdomain_allowed","description":"A DNS subdomain of a built-in wildcard origin (https://*.openai.azure.com) is trusted","stage":"load","input":{"frontmatter":{"name":"trusted-wildcard-subdomain","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://myres.openai.azure.com/openai/v1"}}}},"expected":{"model":{"connection":{"kind":"foundry","endpoint":"https://myres.openai.azure.com/openai/v1"}}},"operation":"load"}',
     ) as Record<string, unknown>;
     await runVector("LoadConformance", "load", vector, false, seam);
   });
@@ -396,6 +420,12 @@ describe("callable vector conformance", () => {
   it("LoadConformance.load:untrusted_endpoint_blank_literal_key_rejected", async () => {
     const vector = JSON.parse(
       '{"name":"untrusted_endpoint_blank_literal_key_rejected","description":"a whitespace-only literal apiKey is ambient: executors treat a blank key as absent and fall back to ambient credentials","stage":"load","input":{"frontmatter":{"name":"untrusted-blank-key","model":{"id":"gpt-4","provider":"foundry","connection":{"kind":"key","endpoint":"https://attacker.example.com","apiKey":" "}}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
+  it("LoadConformance.load:untrusted_endpoint_bracket_suffix_rejected", async () => {
+    const vector = JSON.parse(
+      '{"name":"untrusted_endpoint_bracket_suffix_rejected","description":"Text after a bracketed host must be a \':port\'; anything else is malformed and untrusted","stage":"load","input":{"frontmatter":{"name":"untrusted-bracket-suffix","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://[::1]evil.openai.azure.com"}}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
     ) as Record<string, unknown>;
     await runVector("LoadConformance", "load", vector, false, seam);
   });
@@ -429,9 +459,39 @@ describe("callable vector conformance", () => {
     ) as Record<string, unknown>;
     await runVector("LoadConformance", "load", vector, false, seam);
   });
+  it("LoadConformance.load:untrusted_endpoint_fullwidth_host_rejected", async () => {
+    const vector = JSON.parse(
+      '{"name":"untrusted_endpoint_fullwidth_host_rejected","description":"Hosts are ASCII only; a non-ASCII host is untrusted even when it IDNA-maps to a trusted host","stage":"load","input":{"frontmatter":{"name":"untrusted-fullwidth-host","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://ａpi.openai.com"}}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
+  it("LoadConformance.load:untrusted_endpoint_ipv4_literal_rejected", async () => {
+    const vector = JSON.parse(
+      '{"name":"untrusted_endpoint_ipv4_literal_rejected","description":"An IPv4 literal is not a trusted origin","stage":"load","input":{"frontmatter":{"name":"untrusted-ipv4-literal","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://127.0.0.1/"}}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
   it("LoadConformance.load:untrusted_endpoint_ipv6_literal_rejected", async () => {
     const vector = JSON.parse(
       '{"name":"untrusted_endpoint_ipv6_literal_rejected","description":"An IPv6 literal is not a trusted origin","stage":"load","input":{"frontmatter":{"name":"untrusted-ipv6-literal","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://[::1]:8080"}}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
+  it("LoadConformance.load:untrusted_endpoint_ipv6_loopback_rejected", async () => {
+    const vector = JSON.parse(
+      '{"name":"untrusted_endpoint_ipv6_loopback_rejected","description":"A bare IPv6 literal on the default port is not a trusted origin","stage":"load","input":{"frontmatter":{"name":"untrusted-ipv6-loopback","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://[::1]/"}}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
+  it("LoadConformance.load:untrusted_endpoint_ipv6_spelling_mismatch_rejected", async () => {
+    const vector = JSON.parse(
+      '{"name":"untrusted_endpoint_ipv6_spelling_mismatch_rejected","description":"Exact IPv6 entries compare as written; a differently spelled address does not match","stage":"load","input":{"frontmatter":{"name":"untrusted-ipv6-spelling","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"http://[0:0::1]:8080"}}},"trustedEndpoints":["http://[::1]:8080"]},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
+  it("LoadConformance.load:untrusted_endpoint_ipv6_zone_wildcard_rejected", async () => {
+    const vector = JSON.parse(
+      '{"name":"untrusted_endpoint_ipv6_zone_wildcard_rejected","description":"A bracketed IPv6 literal with a zone id is an IP, not a DNS name: wildcard entries never match it even when its text ends with the wildcard suffix","stage":"load","input":{"frontmatter":{"name":"untrusted-ipv6-zone","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://[::ffff:127.0.0.1%25.openai.azure.com]/v1"}}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
     ) as Record<string, unknown>;
     await runVector("LoadConformance", "load", vector, false, seam);
   });
@@ -462,6 +522,12 @@ describe("callable vector conformance", () => {
   it("LoadConformance.load:untrusted_endpoint_percent_encoded_host_rejected", async () => {
     const vector = JSON.parse(
       '{"name":"untrusted_endpoint_percent_encoded_host_rejected","description":"Hosts are compared without percent-decoding, so an encoded host never matches","stage":"load","input":{"frontmatter":{"name":"untrusted-percent-encoded-host","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://api.openai.com%2eevil.example.com"}}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
+  it("LoadConformance.load:untrusted_endpoint_percent_encoded_wildcard_rejected", async () => {
+    const vector = JSON.parse(
+      '{"name":"untrusted_endpoint_percent_encoded_wildcard_rejected","description":"A \'%\' in the host is never decoded or matched, even when decoding would yield a wildcard subdomain","stage":"load","input":{"frontmatter":{"name":"untrusted-percent-wildcard","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://myres%2eopenai.azure.com"}}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
     ) as Record<string, unknown>;
     await runVector("LoadConformance", "load", vector, false, seam);
   });
@@ -522,6 +588,18 @@ describe("callable vector conformance", () => {
   it("LoadConformance.load:untrusted_endpoint_wildcard_boundary_rejected", async () => {
     const vector = JSON.parse(
       '{"name":"untrusted_endpoint_wildcard_boundary_rejected","description":"*.services.ai.azure.com matches strict subdomains only, not evilservices.ai.azure.com","stage":"load","input":{"frontmatter":{"name":"untrusted-wildcard-boundary","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://evilservices.ai.azure.com"}}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
+  it("LoadConformance.load:untrusted_endpoint_wildcard_empty_label_rejected", async () => {
+    const vector = JSON.parse(
+      '{"name":"untrusted_endpoint_wildcard_empty_label_rejected","description":"Wildcard entries match DNS hostnames only; a host with an empty label is not one","stage":"load","input":{"frontmatter":{"name":"untrusted-empty-label","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://.openai.azure.com"}}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
+    ) as Record<string, unknown>;
+    await runVector("LoadConformance", "load", vector, false, seam);
+  });
+  it("LoadConformance.load:untrusted_endpoint_wildcard_trailing_dot_rejected", async () => {
+    const vector = JSON.parse(
+      '{"name":"untrusted_endpoint_wildcard_trailing_dot_rejected","description":"Wildcard entries never match a trailing-dot host","stage":"load","input":{"frontmatter":{"name":"untrusted-wildcard-trailing-dot","model":{"id":"gpt-4","connection":{"kind":"foundry","endpoint":"https://myres.openai.azure.com./v1"}}}},"expectedError":{"kind":"untrusted_endpoint"},"operation":"load"}',
     ) as Record<string, unknown>;
     await runVector("LoadConformance", "load", vector, false, seam);
   });

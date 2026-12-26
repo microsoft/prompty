@@ -653,6 +653,32 @@ public final class VectorConformance {
         throw new AssertionError("trusted_endpoint_env_list_allowed misrouted");
     }
     {
+      // vector: trusted_endpoint_exact_ipv4_option_allowed
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"trusted-exact-ipv4\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"http://127.0.0.1:8080/v1\"}}},\"trustedEndpoints\":[\"http://127.0.0.1:8080\"]}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Agent actual = seam.load(source);
+      StringBuilder expectedJson = new StringBuilder();
+      expectedJson.append("{\"model\":{\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"http://127.0.0.1:8080/v1\"}}}");
+      Object expected = TypraJson.parse(expectedJson.toString());
+      if (!actual.toJson().equals(TypraJson.stringify(expected)))
+        throw new AssertionError("trusted_endpoint_exact_ipv4_option_allowed misrouted");
+    }
+    {
+      // vector: trusted_endpoint_exact_ipv6_option_allowed
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"trusted-exact-ipv6\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"http://[::1]:8080/v1\"}}},\"trustedEndpoints\":[\"http://[::1]:8080\"]}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Agent actual = seam.load(source);
+      StringBuilder expectedJson = new StringBuilder();
+      expectedJson.append("{\"model\":{\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"http://[::1]:8080/v1\"}}}");
+      Object expected = TypraJson.parse(expectedJson.toString());
+      if (!actual.toJson().equals(TypraJson.stringify(expected)))
+        throw new AssertionError("trusted_endpoint_exact_ipv6_option_allowed misrouted");
+    }
+    {
       // vector: trusted_endpoint_file_model_loaded
       StringBuilder inputJson = new StringBuilder();
       inputJson.append("{\"frontmatter\":{\"name\":\"trusted-file-model\",\"model\":\"${file:model.json}\"},\"files\":{\"model.json\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://myres.services.ai.azure.com/api/projects/p\"}}}}");
@@ -692,6 +718,19 @@ public final class VectorConformance {
         throw new AssertionError("trusted_endpoint_option_allowed misrouted");
     }
     {
+      // vector: trusted_endpoint_percent_userinfo_allowed
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"trusted-percent-userinfo\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://us%40er:p%3Ass@api.openai.com/v1\"}}}}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Agent actual = seam.load(source);
+      StringBuilder expectedJson = new StringBuilder();
+      expectedJson.append("{\"model\":{\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://us%40er:p%3Ass@api.openai.com/v1\"}}}");
+      Object expected = TypraJson.parse(expectedJson.toString());
+      if (!actual.toJson().equals(TypraJson.stringify(expected)))
+        throw new AssertionError("trusted_endpoint_percent_userinfo_allowed misrouted");
+    }
+    {
       // vector: trusted_endpoint_reference_skipped
       StringBuilder inputJson = new StringBuilder();
       inputJson.append("{\"frontmatter\":{\"name\":\"trusted-reference\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"reference\",\"name\":\"my-connection\"}}}}");
@@ -716,6 +755,19 @@ public final class VectorConformance {
       Object expected = TypraJson.parse(expectedJson.toString());
       if (!actual.toJson().equals(TypraJson.stringify(expected)))
         throw new AssertionError("trusted_endpoint_userinfo_allowed misrouted");
+    }
+    {
+      // vector: trusted_endpoint_wildcard_subdomain_allowed
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"trusted-wildcard-subdomain\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://myres.openai.azure.com/openai/v1\"}}}}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Agent actual = seam.load(source);
+      StringBuilder expectedJson = new StringBuilder();
+      expectedJson.append("{\"model\":{\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://myres.openai.azure.com/openai/v1\"}}}");
+      Object expected = TypraJson.parse(expectedJson.toString());
+      if (!actual.toJson().equals(TypraJson.stringify(expected)))
+        throw new AssertionError("trusted_endpoint_wildcard_subdomain_allowed misrouted");
     }
     {
       // vector: untrusted_endpoint_ambient_rejected
@@ -758,6 +810,20 @@ public final class VectorConformance {
         caught = error;
       }
       if (caught == null) throw new AssertionError("untrusted_endpoint_blank_literal_key_rejected: expected an error");
+    }
+    {
+      // vector: untrusted_endpoint_bracket_suffix_rejected
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"untrusted-bracket-suffix\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://[::1]evil.openai.azure.com\"}}}}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Throwable caught = null;
+      try {
+        seam.load(source);
+      } catch (Throwable error) {
+        caught = error;
+      }
+      if (caught == null) throw new AssertionError("untrusted_endpoint_bracket_suffix_rejected: expected an error");
     }
     {
       // vector: untrusted_endpoint_env_default_rejected
@@ -830,6 +896,34 @@ public final class VectorConformance {
       if (caught == null) throw new AssertionError("untrusted_endpoint_fragment_before_at_rejected: expected an error");
     }
     {
+      // vector: untrusted_endpoint_fullwidth_host_rejected
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"untrusted-fullwidth-host\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://\\uff41pi.openai.com\"}}}}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Throwable caught = null;
+      try {
+        seam.load(source);
+      } catch (Throwable error) {
+        caught = error;
+      }
+      if (caught == null) throw new AssertionError("untrusted_endpoint_fullwidth_host_rejected: expected an error");
+    }
+    {
+      // vector: untrusted_endpoint_ipv4_literal_rejected
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"untrusted-ipv4-literal\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://127.0.0.1/\"}}}}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Throwable caught = null;
+      try {
+        seam.load(source);
+      } catch (Throwable error) {
+        caught = error;
+      }
+      if (caught == null) throw new AssertionError("untrusted_endpoint_ipv4_literal_rejected: expected an error");
+    }
+    {
       // vector: untrusted_endpoint_ipv6_literal_rejected
       StringBuilder inputJson = new StringBuilder();
       inputJson.append("{\"frontmatter\":{\"name\":\"untrusted-ipv6-literal\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://[::1]:8080\"}}}}");
@@ -842,6 +936,48 @@ public final class VectorConformance {
         caught = error;
       }
       if (caught == null) throw new AssertionError("untrusted_endpoint_ipv6_literal_rejected: expected an error");
+    }
+    {
+      // vector: untrusted_endpoint_ipv6_loopback_rejected
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"untrusted-ipv6-loopback\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://[::1]/\"}}}}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Throwable caught = null;
+      try {
+        seam.load(source);
+      } catch (Throwable error) {
+        caught = error;
+      }
+      if (caught == null) throw new AssertionError("untrusted_endpoint_ipv6_loopback_rejected: expected an error");
+    }
+    {
+      // vector: untrusted_endpoint_ipv6_spelling_mismatch_rejected
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"untrusted-ipv6-spelling\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"http://[0:0::1]:8080\"}}},\"trustedEndpoints\":[\"http://[::1]:8080\"]}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Throwable caught = null;
+      try {
+        seam.load(source);
+      } catch (Throwable error) {
+        caught = error;
+      }
+      if (caught == null) throw new AssertionError("untrusted_endpoint_ipv6_spelling_mismatch_rejected: expected an error");
+    }
+    {
+      // vector: untrusted_endpoint_ipv6_zone_wildcard_rejected
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"untrusted-ipv6-zone\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://[::ffff:127.0.0.1%25.openai.azure.com]/v1\"}}}}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Throwable caught = null;
+      try {
+        seam.load(source);
+      } catch (Throwable error) {
+        caught = error;
+      }
+      if (caught == null) throw new AssertionError("untrusted_endpoint_ipv6_zone_wildcard_rejected: expected an error");
     }
     {
       // vector: untrusted_endpoint_key_with_client_secret_rejected
@@ -912,6 +1048,20 @@ public final class VectorConformance {
         caught = error;
       }
       if (caught == null) throw new AssertionError("untrusted_endpoint_percent_encoded_host_rejected: expected an error");
+    }
+    {
+      // vector: untrusted_endpoint_percent_encoded_wildcard_rejected
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"untrusted-percent-wildcard\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://myres%2eopenai.azure.com\"}}}}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Throwable caught = null;
+      try {
+        seam.load(source);
+      } catch (Throwable error) {
+        caught = error;
+      }
+      if (caught == null) throw new AssertionError("untrusted_endpoint_percent_encoded_wildcard_rejected: expected an error");
     }
     {
       // vector: untrusted_endpoint_port_mismatch_rejected
@@ -1052,6 +1202,34 @@ public final class VectorConformance {
         caught = error;
       }
       if (caught == null) throw new AssertionError("untrusted_endpoint_wildcard_boundary_rejected: expected an error");
+    }
+    {
+      // vector: untrusted_endpoint_wildcard_empty_label_rejected
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"untrusted-empty-label\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://.openai.azure.com\"}}}}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Throwable caught = null;
+      try {
+        seam.load(source);
+      } catch (Throwable error) {
+        caught = error;
+      }
+      if (caught == null) throw new AssertionError("untrusted_endpoint_wildcard_empty_label_rejected: expected an error");
+    }
+    {
+      // vector: untrusted_endpoint_wildcard_trailing_dot_rejected
+      StringBuilder inputJson = new StringBuilder();
+      inputJson.append("{\"frontmatter\":{\"name\":\"untrusted-wildcard-trailing-dot\",\"model\":{\"id\":\"gpt-4\",\"connection\":{\"kind\":\"foundry\",\"endpoint\":\"https://myres.openai.azure.com./v1\"}}}}");
+      java.util.Map<?, ?> input = (java.util.Map<?, ?>) TypraJson.parse(inputJson.toString());
+      Object source = (Object) input.get("source");
+      Throwable caught = null;
+      try {
+        seam.load(source);
+      } catch (Throwable error) {
+        caught = error;
+      }
+      if (caught == null) throw new AssertionError("untrusted_endpoint_wildcard_trailing_dot_rejected: expected an error");
     }
   }
 

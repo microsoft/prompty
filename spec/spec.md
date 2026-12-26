@@ -338,8 +338,23 @@ Built-in: `https://api.openai.com`, `https://api.anthropic.com`,
 case-insensitive; default ports (`http`:80, `https`:443) are normalized; path, query,
 and userinfo are ignored. The authority ends at the first `/`, `?`, or `#`. Hosts are
 otherwise compared as written: no percent-decoding, IDNA mapping, or trailing-dot
-stripping, so such hosts never match a built-in entry. An entry `scheme://*.domain[:port]` matches any strict
-subdomain of `domain` (not `domain` itself). The entry `*` trusts every endpoint.
+stripping, so such hosts never match a built-in entry. IDNs must be written as punycode
+A-labels.
+
+**Host grammar**: the host is the text after the last `@` in the authority. It MUST be
+either a registered name made only of ASCII `[A-Za-z0-9._-]`, or a bracketed IPv6
+address (`[...]`) followed by nothing or `:port`. A bracketed host MUST NOT contain a
+zone id (`%`) or an IPvFuture form. Any other host (percent signs, non-ASCII characters,
+stray brackets, or text after `]`) makes the destination untrusted for exact and
+wildcard entries alike. Exact entries may name IP literals (e.g. `http://127.0.0.1:8080`,
+`http://[::1]:8080`); IPv6 literals are compared as written, not canonicalized.
+
+**Wildcards**: an entry `scheme://*.domain[:port]` matches only a DNS hostname that is a
+strict subdomain of `domain` (not `domain` itself). The target host must consist of
+non-empty labels of `[a-z0-9-]` (after lowercasing), and its last label must start with
+a letter. IP literals (IPv4 in any spelling, IPv6, and zone ids) never match a wildcard,
+and neither do hosts with empty labels or a trailing dot. The entry `*` trusts every
+endpoint.
 A destination that does not parse as an absolute `http`/`https` URL, or that contains a
 backslash (`\`), is untrusted.
 `.prompty` frontmatter MUST NOT be able to grant itself trust.
