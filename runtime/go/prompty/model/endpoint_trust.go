@@ -10,8 +10,10 @@ package prompty
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -42,14 +44,77 @@ type origin struct {
 	port   int
 }
 
+var regNamePattern = regexp.MustCompile(`^(\*\.)?[A-Za-z0-9._-]+$`)
+
+// hostKey returns the lowercased host as written in raw's authority. A host must be
+// an ASCII [A-Za-z0-9._-] name or a bracketed IPv6 address without a zone id, with
+// only an optional :port after it (spec §2.5.1).
+func hostKey(raw string) (string, bool) {
+	_, auth, found := strings.Cut(raw, "://")
+	if !found {
+		return "", false
+	}
+	if i := strings.IndexAny(auth, "/?#"); i >= 0 {
+		auth = auth[:i]
+	}
+	if i := strings.LastIndex(auth, "@"); i >= 0 {
+		auth = auth[i+1:]
+	}
+	if strings.HasPrefix(auth, "[") {
+		end := strings.Index(auth, "]")
+		if end < 0 {
+			return "", false
+		}
+		inner, rest := auth[1:end], auth[end+1:]
+		if rest != "" && !strings.HasPrefix(rest, ":") {
+			return "", false
+		}
+		if strings.Contains(inner, "%") || !strings.Contains(inner, ":") || net.ParseIP(inner) == nil {
+			return "", false
+		}
+		return strings.ToLower(inner), true
+	}
+	if strings.ContainsAny(auth, "[]") {
+		return "", false
+	}
+	host, _, _ := strings.Cut(auth, ":")
+	if !regNamePattern.MatchString(host) {
+		return "", false
+	}
+	return strings.ToLower(host), true
+}
+
+// isDNSHostname reports whether host (lowercased) is a DNS name a wildcard may match:
+// non-empty [a-z0-9-] labels without leading/trailing '-', last label starting with a
+// letter. This excludes IP literals in every spelling.
+func isDNSHostname(host string) bool {
+	labels := strings.Split(host, ".")
+	for _, label := range labels {
+		if label == "" || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, c := range label {
+			if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' {
+				return false
+			}
+		}
+	}
+	last := labels[len(labels)-1]
+	return last[0] >= 'a' && last[0] <= 'z'
+}
+
 // parseOrigin returns the (scheme, host, port) of an absolute http(s) URL.
 func parseOrigin(raw string) (origin, bool) {
-	u, err := url.Parse(strings.TrimSpace(raw))
+	raw = strings.TrimSpace(raw)
+	u, err := url.Parse(raw)
 	if err != nil {
 		return origin{}, false
 	}
 	scheme := strings.ToLower(u.Scheme)
-	host := strings.ToLower(u.Hostname())
+	host, ok := hostKey(raw)
+	if !ok {
+		return origin{}, false
+	}
 	def, ok := defaultPorts[scheme]
 	if !ok || host == "" {
 		return origin{}, false
@@ -98,7 +163,7 @@ func IsTrustedEndpoint(rawURL string, trustedEndpoints []string) bool {
 			continue
 		}
 		if strings.HasPrefix(allowed.host, "*.") {
-			if strings.HasSuffix(target.host, allowed.host[1:]) {
+			if isDNSHostname(target.host) && strings.HasSuffix(target.host, allowed.host[1:]) {
 				return true
 			}
 		} else if allowed.host == target.host {

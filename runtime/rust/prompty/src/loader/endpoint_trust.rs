@@ -69,17 +69,30 @@ fn origin(url: &str) -> Option<(String, String, u16)> {
     }
 
     let hostinfo = netloc.rsplit_once('@').map_or(netloc, |(_, h)| h);
-    let (host, port) = match hostinfo.split_once('[') {
-        Some((_, bracketed)) => {
-            let (host, after) = bracketed.split_once(']').unwrap_or((bracketed, ""));
-            if host.parse::<Ipv6Addr>().is_err() {
+    let (host, port) = match hostinfo.strip_prefix('[') {
+        Some(bracketed) => {
+            let (host, after) = bracketed.split_once(']')?;
+            let port = match after {
+                "" => "",
+                _ => after.strip_prefix(':')?,
+            };
+            if host.contains('%') || host.parse::<Ipv6Addr>().is_err() {
                 return None;
             }
-            (host, after.split_once(':').map_or("", |(_, p)| p))
+            (host, port)
         }
-        None => hostinfo.split_once(':').unwrap_or((hostinfo, "")),
+        None => {
+            if hostinfo.contains(['[', ']']) {
+                return None;
+            }
+            let (host, port) = hostinfo.split_once(':').unwrap_or((hostinfo, ""));
+            if !is_reg_name(host) {
+                return None;
+            }
+            (host, port)
+        }
     };
-    let host = host.to_lowercase();
+    let host = host.to_ascii_lowercase();
     if host.is_empty() {
         return None;
     }
@@ -92,6 +105,30 @@ fn origin(url: &str) -> Option<(String, String, u16)> {
         port.parse::<u16>().ok()?
     };
     Some((scheme, host, port))
+}
+
+/// True for an optional `*.` prefix followed by ASCII `[A-Za-z0-9._-]` (spec §2.5.1).
+fn is_reg_name(host: &str) -> bool {
+    let name = host.strip_prefix("*.").unwrap_or(host);
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+}
+
+/// True if a wildcard may match `host`: DNS labels only, never an IP literal.
+fn is_dns_hostname(host: &str) -> bool {
+    let labels: Vec<&str> = host.split('.').collect();
+    labels.iter().all(|l| {
+        !l.is_empty()
+            && !l.starts_with('-')
+            && !l.ends_with('-')
+            && l.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    }) && labels
+        .last()
+        .and_then(|l| l.chars().next())
+        .is_some_and(|c| c.is_ascii_lowercase())
 }
 
 fn trusted_entries(trusted_endpoints: &[String]) -> Vec<String> {
@@ -123,7 +160,9 @@ pub fn is_trusted_endpoint(url: &str, trusted_endpoints: &[String]) -> bool {
             return false;
         }
         match pattern.strip_prefix('*') {
-            Some(suffix) if suffix.starts_with('.') => host.ends_with(suffix),
+            Some(suffix) if suffix.starts_with('.') => {
+                is_dns_hostname(&host) && host.ends_with(suffix)
+            }
             _ => pattern == host,
         }
     })

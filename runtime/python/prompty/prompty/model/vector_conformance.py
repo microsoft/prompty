@@ -497,6 +497,24 @@ def run_load_conformance_conformance(seam: LoadConformance) -> None:
     assert json.dumps(result.save(), sort_keys=True) == json.dumps(expected, sort_keys=True), (
         "trusted_endpoint_env_list_allowed misrouted"
     )
+    # vector: trusted_endpoint_exact_ipv4_option_allowed
+    source = json.loads("null")
+    result = seam.load(source)
+    if inspect.isawaitable(result):
+        result = asyncio.run(result)
+    expected = json.loads('{"model":{"connection":{"kind":"foundry","endpoint":"http://127.0.0.1:8080/v1"}}}')
+    assert json.dumps(result.save(), sort_keys=True) == json.dumps(expected, sort_keys=True), (
+        "trusted_endpoint_exact_ipv4_option_allowed misrouted"
+    )
+    # vector: trusted_endpoint_exact_ipv6_option_allowed
+    source = json.loads("null")
+    result = seam.load(source)
+    if inspect.isawaitable(result):
+        result = asyncio.run(result)
+    expected = json.loads('{"model":{"connection":{"kind":"foundry","endpoint":"http://[::1]:8080/v1"}}}')
+    assert json.dumps(result.save(), sort_keys=True) == json.dumps(expected, sort_keys=True), (
+        "trusted_endpoint_exact_ipv6_option_allowed misrouted"
+    )
     # vector: trusted_endpoint_file_model_loaded
     source = json.loads("null")
     result = seam.load(source)
@@ -528,6 +546,17 @@ def run_load_conformance_conformance(seam: LoadConformance) -> None:
     assert json.dumps(result.save(), sort_keys=True) == json.dumps(expected, sort_keys=True), (
         "trusted_endpoint_option_allowed misrouted"
     )
+    # vector: trusted_endpoint_percent_userinfo_allowed
+    source = json.loads("null")
+    result = seam.load(source)
+    if inspect.isawaitable(result):
+        result = asyncio.run(result)
+    expected = json.loads(
+        '{"model":{"connection":{"kind":"foundry","endpoint":"https://us%40er:p%3Ass@api.openai.com/v1"}}}'
+    )
+    assert json.dumps(result.save(), sort_keys=True) == json.dumps(expected, sort_keys=True), (
+        "trusted_endpoint_percent_userinfo_allowed misrouted"
+    )
     # vector: trusted_endpoint_reference_skipped
     source = json.loads("null")
     result = seam.load(source)
@@ -545,6 +574,17 @@ def run_load_conformance_conformance(seam: LoadConformance) -> None:
     expected = json.loads('{"model":{"connection":{"kind":"foundry","endpoint":"https://user@api.openai.com/v1"}}}')
     assert json.dumps(result.save(), sort_keys=True) == json.dumps(expected, sort_keys=True), (
         "trusted_endpoint_userinfo_allowed misrouted"
+    )
+    # vector: trusted_endpoint_wildcard_subdomain_allowed
+    source = json.loads("null")
+    result = seam.load(source)
+    if inspect.isawaitable(result):
+        result = asyncio.run(result)
+    expected = json.loads(
+        '{"model":{"connection":{"kind":"foundry","endpoint":"https://myres.openai.azure.com/openai/v1"}}}'
+    )
+    assert json.dumps(result.save(), sort_keys=True) == json.dumps(expected, sort_keys=True), (
+        "trusted_endpoint_wildcard_subdomain_allowed misrouted"
     )
     # vector: untrusted_endpoint_ambient_rejected
     source = json.loads("null")
@@ -576,6 +616,16 @@ def run_load_conformance_conformance(seam: LoadConformance) -> None:
     except Exception as error:  # noqa: BLE001
         caught = error
     assert caught is not None, "untrusted_endpoint_blank_literal_key_rejected: expected an error"
+    # vector: untrusted_endpoint_bracket_suffix_rejected
+    source = json.loads("null")
+    caught = None
+    try:
+        result = seam.load(source)
+        if inspect.isawaitable(result):
+            asyncio.run(result)
+    except Exception as error:  # noqa: BLE001
+        caught = error
+    assert caught is not None, "untrusted_endpoint_bracket_suffix_rejected: expected an error"
     # vector: untrusted_endpoint_env_default_rejected
     source = json.loads("null")
     caught = None
@@ -626,6 +676,26 @@ def run_load_conformance_conformance(seam: LoadConformance) -> None:
     except Exception as error:  # noqa: BLE001
         caught = error
     assert caught is not None, "untrusted_endpoint_fragment_before_at_rejected: expected an error"
+    # vector: untrusted_endpoint_fullwidth_host_rejected
+    source = json.loads("null")
+    caught = None
+    try:
+        result = seam.load(source)
+        if inspect.isawaitable(result):
+            asyncio.run(result)
+    except Exception as error:  # noqa: BLE001
+        caught = error
+    assert caught is not None, "untrusted_endpoint_fullwidth_host_rejected: expected an error"
+    # vector: untrusted_endpoint_ipv4_literal_rejected
+    source = json.loads("null")
+    caught = None
+    try:
+        result = seam.load(source)
+        if inspect.isawaitable(result):
+            asyncio.run(result)
+    except Exception as error:  # noqa: BLE001
+        caught = error
+    assert caught is not None, "untrusted_endpoint_ipv4_literal_rejected: expected an error"
     # vector: untrusted_endpoint_ipv6_literal_rejected
     source = json.loads("null")
     caught = None
@@ -636,6 +706,36 @@ def run_load_conformance_conformance(seam: LoadConformance) -> None:
     except Exception as error:  # noqa: BLE001
         caught = error
     assert caught is not None, "untrusted_endpoint_ipv6_literal_rejected: expected an error"
+    # vector: untrusted_endpoint_ipv6_loopback_rejected
+    source = json.loads("null")
+    caught = None
+    try:
+        result = seam.load(source)
+        if inspect.isawaitable(result):
+            asyncio.run(result)
+    except Exception as error:  # noqa: BLE001
+        caught = error
+    assert caught is not None, "untrusted_endpoint_ipv6_loopback_rejected: expected an error"
+    # vector: untrusted_endpoint_ipv6_spelling_mismatch_rejected
+    source = json.loads("null")
+    caught = None
+    try:
+        result = seam.load(source)
+        if inspect.isawaitable(result):
+            asyncio.run(result)
+    except Exception as error:  # noqa: BLE001
+        caught = error
+    assert caught is not None, "untrusted_endpoint_ipv6_spelling_mismatch_rejected: expected an error"
+    # vector: untrusted_endpoint_ipv6_zone_wildcard_rejected
+    source = json.loads("null")
+    caught = None
+    try:
+        result = seam.load(source)
+        if inspect.isawaitable(result):
+            asyncio.run(result)
+    except Exception as error:  # noqa: BLE001
+        caught = error
+    assert caught is not None, "untrusted_endpoint_ipv6_zone_wildcard_rejected: expected an error"
     # vector: untrusted_endpoint_key_with_client_secret_rejected
     source = json.loads("null")
     caught = None
@@ -686,6 +786,16 @@ def run_load_conformance_conformance(seam: LoadConformance) -> None:
     except Exception as error:  # noqa: BLE001
         caught = error
     assert caught is not None, "untrusted_endpoint_percent_encoded_host_rejected: expected an error"
+    # vector: untrusted_endpoint_percent_encoded_wildcard_rejected
+    source = json.loads("null")
+    caught = None
+    try:
+        result = seam.load(source)
+        if inspect.isawaitable(result):
+            asyncio.run(result)
+    except Exception as error:  # noqa: BLE001
+        caught = error
+    assert caught is not None, "untrusted_endpoint_percent_encoded_wildcard_rejected: expected an error"
     # vector: untrusted_endpoint_port_mismatch_rejected
     source = json.loads("null")
     caught = None
@@ -786,3 +896,23 @@ def run_load_conformance_conformance(seam: LoadConformance) -> None:
     except Exception as error:  # noqa: BLE001
         caught = error
     assert caught is not None, "untrusted_endpoint_wildcard_boundary_rejected: expected an error"
+    # vector: untrusted_endpoint_wildcard_empty_label_rejected
+    source = json.loads("null")
+    caught = None
+    try:
+        result = seam.load(source)
+        if inspect.isawaitable(result):
+            asyncio.run(result)
+    except Exception as error:  # noqa: BLE001
+        caught = error
+    assert caught is not None, "untrusted_endpoint_wildcard_empty_label_rejected: expected an error"
+    # vector: untrusted_endpoint_wildcard_trailing_dot_rejected
+    source = json.loads("null")
+    caught = None
+    try:
+        result = seam.load(source)
+        if inspect.isawaitable(result):
+            asyncio.run(result)
+    except Exception as error:  # noqa: BLE001
+        caught = error
+    assert caught is not None, "untrusted_endpoint_wildcard_trailing_dot_rejected: expected an error"

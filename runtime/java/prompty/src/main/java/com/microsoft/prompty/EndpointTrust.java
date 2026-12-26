@@ -1,10 +1,13 @@
 package com.microsoft.prompty;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Endpoint trust — keeps ambient credentials on host-approved destinations (spec §2.5.1).
@@ -90,18 +93,30 @@ public final class EndpointTrust {
     String hostinfo = netloc.substring(netloc.lastIndexOf('@') + 1);
     String host;
     String port;
-    int bracket = hostinfo.indexOf('[');
-    if (bracket >= 0) {
-      String bracketed = hostinfo.substring(bracket + 1);
-      int closing = bracketed.indexOf(']');
-      host = closing < 0 ? bracketed : bracketed.substring(0, closing);
-      String after = closing < 0 ? "" : bracketed.substring(closing + 1);
-      int portColon = after.indexOf(':');
-      port = portColon < 0 ? "" : after.substring(portColon + 1);
+    if (hostinfo.startsWith("[")) {
+      int closing = hostinfo.indexOf(']');
+      if (closing < 0) {
+        return null;
+      }
+      host = hostinfo.substring(1, closing);
+      String after = hostinfo.substring(closing + 1);
+      if (!after.isEmpty() && after.charAt(0) != ':') {
+        return null;
+      }
+      port = after.isEmpty() ? "" : after.substring(1);
+      if (!isIpv6Literal(host)) {
+        return null;
+      }
     } else {
+      if (open) {
+        return null;
+      }
       int portColon = hostinfo.indexOf(':');
       host = portColon < 0 ? hostinfo : hostinfo.substring(0, portColon);
       port = portColon < 0 ? "" : hostinfo.substring(portColon + 1);
+      if (!REG_NAME.matcher(host).matches()) {
+        return null;
+      }
     }
     host = host.toLowerCase(Locale.ROOT);
     if (host.isEmpty()) {
@@ -126,6 +141,47 @@ public final class EndpointTrust {
       return null;
     }
     return new Origin(scheme, host, number);
+  }
+
+  private static final Pattern REG_NAME = Pattern.compile("(\\*\\.)?[A-Za-z0-9._-]+");
+  private static final Pattern DNS_LABEL = Pattern.compile("[a-z0-9](?:[a-z0-9-]*[a-z0-9])?");
+
+  /** Whether {@code host} is an IPv6 literal without a zone id (no DNS lookup is performed). */
+  private static boolean isIpv6Literal(String host) {
+    if (host.indexOf(':') < 0) {
+      return false;
+    }
+    for (int i = 0; i < host.length(); i++) {
+      char c = host.charAt(i);
+      boolean ok =
+          (c >= '0' && c <= '9')
+              || (c >= 'a' && c <= 'f')
+              || (c >= 'A' && c <= 'F')
+              || c == ':'
+              || c == '.';
+      if (!ok) {
+        return false;
+      }
+    }
+    try {
+      // With a ':' present, Java parses an IP literal and never falls back to DNS.
+      InetAddress.getByName(host);
+      return true;
+    } catch (UnknownHostException e) {
+      return false;
+    }
+  }
+
+  /** Whether a wildcard may match {@code host}: DNS labels only, never an IP literal. */
+  private static boolean isDnsHostname(String host) {
+    String[] labels = host.split("\\.", -1);
+    for (String label : labels) {
+      if (!DNS_LABEL.matcher(label).matches()) {
+        return false;
+      }
+    }
+    char first = labels[labels.length - 1].charAt(0);
+    return first >= 'a' && first <= 'z';
   }
 
   private static boolean isScheme(String candidate) {
@@ -192,7 +248,7 @@ public final class EndpointTrust {
       }
       String pattern = allowed.host();
       if (pattern.startsWith("*.")) {
-        if (target.host().endsWith(pattern.substring(1))) {
+        if (isDnsHostname(target.host()) && target.host().endsWith(pattern.substring(1))) {
           return true;
         }
       } else if (pattern.equals(target.host())) {

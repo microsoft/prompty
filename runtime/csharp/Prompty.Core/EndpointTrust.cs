@@ -57,7 +57,7 @@ public static partial class EndpointTrust
             var pattern = allowed.Value.Host;
             if (pattern.StartsWith("*.", StringComparison.Ordinal))
             {
-                if (host.EndsWith(pattern[1..], StringComparison.Ordinal))
+                if (IsDnsHostname(host) && host.EndsWith(pattern[1..], StringComparison.Ordinal))
                     return true;
             }
             else if (pattern == host)
@@ -162,8 +162,11 @@ public static partial class EndpointTrust
 
     private readonly record struct OriginParts(string Scheme, string Host, int Port);
 
-    [GeneratedRegex(@"^v[a-fA-F0-9]+\.[a-zA-Z0-9\._~\-!\$&'\(\)\*\+,;=:]+$")]
-    private static partial Regex IpvFutureRegex();
+    [GeneratedRegex(@"^(\*\.)?[A-Za-z0-9._-]+$")]
+    private static partial Regex RegNameRegex();
+
+    [GeneratedRegex(@"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")]
+    private static partial Regex DnsLabelRegex();
 
     private static OriginParts? Origin(string url)
     {
@@ -202,23 +205,28 @@ public static partial class EndpointTrust
         var hostinfo = at < 0 ? netloc : netloc[(at + 1)..];
         string hostname;
         string port;
-        var openBracket = hostinfo.IndexOf('[');
-        if (openBracket >= 0)
+        if (hostinfo.StartsWith('['))
         {
-            var bracketed = hostinfo[(openBracket + 1)..];
-            var close = bracketed.IndexOf(']');
-            hostname = close < 0 ? bracketed : bracketed[..close];
-            var afterClose = close < 0 ? string.Empty : bracketed[(close + 1)..];
-            var portColon = afterClose.IndexOf(':');
-            port = portColon < 0 ? string.Empty : afterClose[(portColon + 1)..];
+            var close = hostinfo.IndexOf(']');
+            if (close < 0)
+                return null;
+            hostname = hostinfo[1..close];
+            var afterClose = hostinfo[(close + 1)..];
+            if (afterClose.Length > 0 && afterClose[0] != ':')
+                return null;
+            port = afterClose.Length == 0 ? string.Empty : afterClose[1..];
             if (!IsValidBracketedHost(hostname))
                 return null;
         }
         else
         {
+            if (hostinfo.IndexOfAny(['[', ']']) >= 0)
+                return null;
             var portColon = hostinfo.IndexOf(':');
             hostname = portColon < 0 ? hostinfo : hostinfo[..portColon];
             port = portColon < 0 ? string.Empty : hostinfo[(portColon + 1)..];
+            if (!RegNameRegex().IsMatch(hostname))
+                return null;
         }
 
         hostname = hostname.ToLowerInvariant();
@@ -254,10 +262,14 @@ public static partial class EndpointTrust
         return normalized.IndexOfAny(['/', '?', '#', '@', ':']) < 0;
     }
 
-    private static bool IsValidBracketedHost(string host)
+    private static bool IsValidBracketedHost(string host) =>
+        host.Contains(':') && !host.Contains('%')
+        && IPAddress.TryParse(host, out var ip) && ip.AddressFamily == AddressFamily.InterNetworkV6;
+
+    /// <summary>True if a wildcard may match <paramref name="host"/>: DNS labels only, never an IP literal.</summary>
+    private static bool IsDnsHostname(string host)
     {
-        if (host.StartsWith('v'))
-            return IpvFutureRegex().IsMatch(host);
-        return IPAddress.TryParse(host, out var ip) && ip.AddressFamily == AddressFamily.InterNetworkV6;
+        var labels = host.Split('.');
+        return labels.All(l => DnsLabelRegex().IsMatch(l)) && char.IsAsciiLetterLower(labels[^1][0]);
     }
 }
