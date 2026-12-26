@@ -68,8 +68,9 @@ class PromptyChatParser:
             m = _BOUNDARY_RE.match(stripped)
             if m:
                 role = m.group(1).strip().lower()
-                # Inject nonce as an attribute
-                sanitized_lines.append(f'{role}[nonce="{nonce}"]:\n')
+                # Inject the nonce after the authored attributes, so it wins over a same-named one
+                attrs = m.group(2)[1:-1].strip().rstrip(",") + ", " if m.group(2) else ""
+                sanitized_lines.append(f'{role}[{attrs}nonce="{nonce}"]:\n')
             else:
                 sanitized_lines.append(line)
 
