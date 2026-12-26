@@ -35,7 +35,7 @@ fn render_template(template: &str, context: &serde_json::Value) -> Result<String
         .get_template("prompt")
         .map_err(|e| InvokerError::Render(Box::new(e)))?;
 
-    tmpl.render(context)
+    tmpl.render(minijinja::value::Serde(context))
         .map_err(|e| InvokerError::Render(Box::new(e)))
 }
 
