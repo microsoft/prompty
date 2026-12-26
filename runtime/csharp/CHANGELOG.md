@@ -2,6 +2,11 @@
 
 All notable changes to the Prompty C# runtime will be documented here.
 
+## [2.1.3] — 2026-12-26
+
+### Security
+- Security hardening: endpoint trust host parsing rejects IP literals, IPv6 zone identifiers, and malformed hosts for wildcard origins, and wildcard origins now match only valid DNS hostnames (#628)
+
 ## [2.1.2] — 2026-12-16
 
 ### Security

@@ -2,6 +2,13 @@
 
 All notable changes to the Prompty Python runtime will be documented here.
 
+## [2.1.3](https://github.com/microsoft/prompty/compare/python/2.1.2...python/2.1.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* security hardening: endpoint trust host parsing rejects IP literals, IPv6 zone identifiers, and malformed hosts for wildcard origins, and wildcard origins now match only valid DNS hostnames ([#628](https://github.com/microsoft/prompty/pull/628)) ([891628c](https://github.com/microsoft/prompty/commit/891628cadd170589fbac1b268a861e1510242a72))
+
 ## [2.1.2](https://github.com/microsoft/prompty/compare/python/2.1.1...python/2.1.2) (2026-12-16)
 
 
