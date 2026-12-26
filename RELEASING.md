@@ -32,8 +32,8 @@ version number — `python/2.1.0` and `rust/2.0.3` can coexist. Config lives in
 > trigger the publish workflow.
 
 > **VS Code extension** (`vscode/`) is intentionally **not** managed by
-> release-please — it uses the Marketplace pre-release channel (`vscode/2.0.0-pre.N`)
-> and keeps its own pipeline.
+> release-please. It keeps its own tag-driven pipeline; see
+> [VS Code extension](#vs-code-extension).
 
 ### Flow
 
@@ -321,6 +321,122 @@ npm info @prompty/core versions --json | tail -5
 | `@prompty/openai` | OpenAI provider |
 | `@prompty/foundry` | Microsoft Foundry provider |
 | `@prompty/anthropic` | Anthropic provider |
+
+## VS Code extension
+
+The extension (`vscode/prompty`, Marketplace id `ms-toolsai.prompty`) is built by
+[`.github/workflows/prompty-vscode.yml`](.github/workflows/prompty-vscode.yml). It
+consumes the published `@prompty/*` npm packages pinned by
+`vscode/prompty/packages/core/package-lock.json`, so the VSIX build doesn't depend on
+building `runtime/typescript`. GitHub only builds the VSIX. Signing and Marketplace
+publishing happen in the internal Azure DevOps pipeline
+`devdiv/DevDiv/PromptyExtensionPublish`.
+
+### Versions and channels
+
+The Marketplace only accepts numeric `X.Y.Z` versions, and every upload (stable or
+pre-release) needs a version that hasn't been used before. Following the VS Code
+convention, use even minors for stable releases (`2.2.x`, `2.4.x`) and odd minors for
+pre-releases (`2.3.x`).
+
+| Trigger | Channel | Version |
+|---------|---------|---------|
+| Push tag `vscode/X.Y.Z` | stable | `X.Y.Z`; must equal `vscode/prompty/package.json` `version` or the run fails |
+| Push tag `vscode/X.Y.Z-pre` | pre-release (`vsce --pre-release`) | `X.Y.Z` |
+| Push tag `vscode/X.Y.Z-signtest.N` | stable packaging, **sign test only, never published** | `X.Y.Z`; must equal `package.json` `version` |
+| `workflow_dispatch` | stable unless `pre_release: true` | `version` input, else `package.json` |
+| Pull request touching `vscode/prompty/**` | validation only | `package.json` |
+
+Any other `vscode/*` tag (for example `vscode/2.2.0-rc.1`) fails the run.
+
+### Artifact contract (consumed by ADO)
+
+- Release runs (tag or `workflow_dispatch`) upload exactly one artifact named
+  **`prompty-vsix`**, containing a single file:
+  `prompty-<version>-<channel>-<yyyymmdd.hhmmss>.vsix`, where `<channel>` is `release`
+  or `prerelease`.
+- Pull request runs upload `prompty-vsix-pr` instead, so they can never be used as a
+  release source.
+- The run summary records the version, channel, VSIX name, SHA-256, and commit.
+- Before upload, the workflow checks that the VSIX contains the core, server, and trace
+  bundles. It also checks that the VSIX contains no terminal command execution
+  (`createTerminal(`, `.sendText(`, `prompty --source`) and
+  that the manifest's pre-release flag matches the requested channel.
+- An extension-host smoke test (`npm run test:smoke`, under `xvfb-run`) installs that
+  exact VSIX into a clean VS Code. It checks activation, language-server diagnostics and
+  completions, preview, and a streaming and non-streaming run against a local fake
+  OpenAI endpoint, including a file name with special characters. No terminal may
+  open. It uses no secrets or live endpoints.
+
+### GitHub Release (consumed by ADO)
+
+Tag pushes also create a GitHub Release for the tag, with that same single
+`prompty-<version>-<channel>-<yyyymmdd.hhmmss>.vsix` attached as the only asset.
+The separate `release` job does this after `build` (lint, packaging, unit tests,
+VSIX checks, and the smoke test) passes. It's the only job with `contents: write`;
+the rest of the workflow is `contents: read`. Pull request and `workflow_dispatch`
+runs never create releases.
+
+| Tag | GitHub Release | Title | Notes |
+|-----|----------------|-------|-------|
+| `vscode/X.Y.Z` | release (not marked "latest") | `Prompty VS Code extension X.Y.Z` | `## X.Y.Z` section of `vscode/prompty/CHANGELOG.md` |
+| `vscode/X.Y.Z-pre` | prerelease | `Prompty VS Code extension X.Y.Z (pre-release)` | same |
+| `vscode/X.Y.Z-signtest.N` | prerelease | `SIGN TEST, not for Marketplace` | warning only |
+
+If a release for the tag already exists, the job fails instead of adding a second
+VSIX. Delete the release (`gh release delete <tag> -R microsoft/prompty`) before
+re-running.
+
+The ADO pipeline downloads the asset with `DownloadGitHubRelease@0` over a GitHub
+service connection (release tag `vscode/...`, itemPattern `*.vsix`). It then
+ESRP-signs the single `*.vsix` and publishes it. It passes `--pre-release` to
+`vsce publish` ONLY when the file name contains `-prerelease-` (equivalently, the
+manifest has `Microsoft.VisualStudio.Code.PreRelease=true`). The `prompty-vsix`
+Actions artifact is unchanged, and `gh run download <runId> -R microsoft/prompty -n
+prompty-vsix` still works as a fallback.
+
+### Cutting a stable release
+
+```bash
+# 1. Bump vscode/prompty/package.json "version" (and package-lock.json), update
+#    vscode/prompty/CHANGELOG.md, and merge via PR.
+# 2. Tag the merge commit and push.
+git tag -s vscode/2.2.0 -m "vscode/2.2.0"
+git push origin vscode/2.2.0
+# 3. Wait for "prompty VSCode Extension build" to pass and create the GitHub Release
+#    vscode/2.2.0, then queue PromptyExtensionPublish for that release tag.
+```
+
+For a pre-release, push `vscode/X.Y.Z-pre` (odd minor), or run the workflow manually
+with `pre_release: true` and an unused `version`. A manual run only produces the
+`prompty-vsix` artifact, not a GitHub Release.
+
+### Sign test
+
+To check ESRP signing without publishing, tag the commit to test with
+`vscode/X.Y.Z-signtest.N`, where `X.Y.Z` is the `package.json` version. The VSIX is
+built exactly like the stable `X.Y.Z` build (no suffix in `package.json` or the
+manifest), and the GitHub prerelease is titled "SIGN TEST, not for Marketplace". Sign
+it in ADO with test codesigning, never publish it, then clean up:
+
+```bash
+git tag vscode/2.2.0-signtest.1 <commit>
+git push origin vscode/2.2.0-signtest.1
+# ... run PromptyExtensionPublish with codesign=test against that release ...
+gh release delete vscode/2.2.0-signtest.1 -R microsoft/prompty --cleanup-tag --yes
+git tag -d vscode/2.2.0-signtest.1
+```
+
+### Local build
+
+```bash
+cd vscode/prompty
+npm ci                      # postinstall runs `npm ci` in packages/core, trace, server
+npm run lint && npm run test:unit
+npm run generate-grammar
+npx vsce package --no-dependencies --allow-missing-repository   # runs vscode:prepublish
+npm run test:smoke          # installs the single *.vsix (or $PROMPTY_VSIX) into a clean VS Code
+```
 
 ## Troubleshooting
 
