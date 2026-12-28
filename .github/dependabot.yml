@@ -33,6 +33,18 @@ updates:
     ignore:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # astro-mermaid (web) peers mermaid <=12 and @mermaid-js/layout-elk
+      # ^0.2 || ^1, so their majors break `npm ci` with ERESOLVE. Hold them until
+      # astro-mermaid widens its peer range.
+      - dependency-name: "mermaid"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@mermaid-js/layout-elk"
+        update-types: ["version-update:semver-major"]
+      # The emitter is pinned exactly in schema/package.json and the
+      # schema-repro-check gate requires committed generated code to match it.
+      # Every emitter bump regenerates code across all runtimes, so upgrade it
+      # deliberately in its own PR rather than in a grouped version bump.
+      - dependency-name: "@typra/emitter"
     groups:
       npm-security:
         applies-to: security-updates
