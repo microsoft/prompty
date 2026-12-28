@@ -119,6 +119,69 @@ func MemoryConformanceOperate(impl fixtures.MemoryConformance) func(rawInput any
 	}
 }
 
+// PromptConformanceParseToolArguments decodes PromptConformance.parseToolArguments vector input and invokes a
+// typed fixtures.PromptConformance. Adapt the returned func into your Adapter, e.g.:
+//
+//	VectorAdapters["PromptConformance.parseToolArguments"] = bridged(vectorbridge.PromptConformanceParseToolArguments(impl))
+func PromptConformanceParseToolArguments(impl fixtures.PromptConformance) func(rawInput any) (any, error) {
+	return func(rawInput any) (any, error) {
+		payload, _ := rawInput.(map[string]any)
+		var input interface{}
+		{
+			inputBytes, marshalErr := json.Marshal(payload["input"])
+			if marshalErr != nil {
+				return nil, marshalErr
+			}
+			if unmarshalErr := json.Unmarshal(inputBytes, &input); unmarshalErr != nil {
+				return nil, unmarshalErr
+			}
+		}
+		return impl.ParseToolArguments(input)
+	}
+}
+
+// PromptConformancePrepare decodes PromptConformance.prepare vector input and invokes a
+// typed fixtures.PromptConformance. Adapt the returned func into your Adapter, e.g.:
+//
+//	VectorAdapters["PromptConformance.prepare"] = bridged(vectorbridge.PromptConformancePrepare(impl))
+func PromptConformancePrepare(impl fixtures.PromptConformance) func(rawInput any) (any, error) {
+	return func(rawInput any) (any, error) {
+		payload, _ := rawInput.(map[string]any)
+		var input interface{}
+		{
+			inputBytes, marshalErr := json.Marshal(payload["input"])
+			if marshalErr != nil {
+				return nil, marshalErr
+			}
+			if unmarshalErr := json.Unmarshal(inputBytes, &input); unmarshalErr != nil {
+				return nil, unmarshalErr
+			}
+		}
+		return impl.Prepare(input)
+	}
+}
+
+// PromptConformanceRender decodes PromptConformance.render vector input and invokes a
+// typed fixtures.PromptConformance. Adapt the returned func into your Adapter, e.g.:
+//
+//	VectorAdapters["PromptConformance.render"] = bridged(vectorbridge.PromptConformanceRender(impl))
+func PromptConformanceRender(impl fixtures.PromptConformance) func(rawInput any) (any, error) {
+	return func(rawInput any) (any, error) {
+		payload, _ := rawInput.(map[string]any)
+		var input interface{}
+		{
+			inputBytes, marshalErr := json.Marshal(payload["input"])
+			if marshalErr != nil {
+				return nil, marshalErr
+			}
+			if unmarshalErr := json.Unmarshal(inputBytes, &input); unmarshalErr != nil {
+				return nil, unmarshalErr
+			}
+		}
+		return impl.Render(input)
+	}
+}
+
 // TurnConformanceReplay decodes TurnConformance.replay vector input and invokes a
 // typed fixtures.TurnConformance. Adapt the returned func into your Adapter, e.g.:
 //

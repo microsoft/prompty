@@ -99,11 +99,45 @@ var VectorAdapters = map[string]Adapter{
 		Invoke:    liveProviderInvoke,
 		Normalize: projectNormalize,
 	},
+	"PromptConformance.render": {
+		Invoke:    promptRenderInvoke,
+		Normalize: projectNormalize,
+	},
 }
 
-// VectorWaivers records explicit, honest conformance gaps. Empty: every gap is
-// being driven to green rather than waived.
-var VectorWaivers = map[string]string{}
+func promptRenderInvoke(input any, _ Context) (any, error) {
+	in, _ := input.(map[string]any)
+	data := map[string]any{"kind": "prompt"}
+	if agent, ok := in["agent"].(map[string]any); ok {
+		for k, v := range agent {
+			data[k] = v
+		}
+	}
+	data["instructions"] = in["template"]
+	agent, err := prompty.LoadAgent(data, prompty.NewLoadContext())
+	if err != nil {
+		return nil, err
+	}
+	inputs, _ := in["inputs"].(map[string]any)
+	if inputs == nil {
+		inputs = map[string]any{}
+	}
+	rendered, _, err := prompty.Render(&agent, inputs)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"rendered": rendered}, nil
+}
+
+// VectorWaivers records explicit, honest conformance gaps.
+// The model package has no strict prepare pipeline or resilient tool-argument
+// parser yet (#639).
+const promptConformanceGap = "model package lacks strict prepare and resilient tool-argument parsing (#639)"
+
+var VectorWaivers = map[string]string{
+	"PromptConformance.prepare":            promptConformanceGap,
+	"PromptConformance.parseToolArguments": promptConformanceGap,
+}
 
 // VectorDoubles is reserved for deterministic test doubles.
 var VectorDoubles = map[string]any{}

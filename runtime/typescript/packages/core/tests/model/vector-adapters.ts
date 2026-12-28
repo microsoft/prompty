@@ -64,7 +64,9 @@ import {
   formatForSystemPrompt,
   formatRecallResults,
   load,
+  prepare,
   recall,
+  render,
   registerParser,
   registerRenderer,
   renderSegments,
@@ -87,6 +89,7 @@ import {
   type TurnToolResult,
 } from "../../src/index.js";
 import { defaultSaveContext, type LoadOptions } from "../../src/core/loader.js";
+import { resilientJsonParse } from "../../src/core/tool-dispatch.js";
 import { TurnOptions } from "../../src/model/index.js";
 import { enrich, mapModel } from "../../src/model/discovery.js";
 import { ModelInfo } from "../../src/model/contracts/models/model-info.js";
@@ -1269,6 +1272,69 @@ function liveProviderNormalize(
 }
 
 // ---------------------------------------------------------------------------
+// PromptConformance — render / prepare / parseToolArguments
+// ---------------------------------------------------------------------------
+
+function vectorError(kind: string, cause: unknown): Error {
+  const error = new Error(
+    cause instanceof Error ? cause.message : String(cause),
+  ) as Error & { typraVector?: Record<string, unknown> };
+  error.typraVector = { kind };
+  return error;
+}
+
+async function promptRenderInvoke(
+  input: any,
+  _context: AdapterContext,
+): Promise<unknown> {
+  const agent = Agent.load({ ...input.agent, instructions: input.template });
+  return { rendered: await render(agent, input.inputs ?? {}) };
+}
+
+function promptMessageView(message: Message): Record<string, unknown> {
+  const metadata = { ...((message.metadata as Record<string, unknown>) ?? {}) };
+  const view: Record<string, unknown> = {
+    role: message.role,
+    text: message.text,
+    metadataKeys: Object.keys(metadata).sort(),
+  };
+  if (Object.keys(metadata).length > 0) view.metadata = metadata;
+  return view;
+}
+
+async function promptPrepareInvoke(
+  input: any,
+  _context: AdapterContext,
+): Promise<unknown> {
+  const agent = Agent.load(input.agent);
+  let messages: Message[];
+  try {
+    messages = await prepare(agent, input.inputs ?? {});
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("Nonce mismatch")) {
+      throw vectorError("role_injection", error);
+    }
+    throw error;
+  }
+  return {
+    messages: messages
+      .filter((m): m is Message => m instanceof Message)
+      .map(promptMessageView),
+  };
+}
+
+function promptToolArgumentsInvoke(
+  input: any,
+  _context: AdapterContext,
+): unknown {
+  const parsed = resilientJsonParse(String(input.arguments));
+  if (parsed === null || parsed === undefined) {
+    throw vectorError("invalid_arguments", "unparseable tool arguments");
+  }
+  return { arguments: parsed };
+}
+
+// ---------------------------------------------------------------------------
 // Adapter registry
 // ---------------------------------------------------------------------------
 
@@ -1293,6 +1359,18 @@ export const vectorAdapters = {
   "LiveProviderConformance.invoke": {
     invoke: liveProviderInvoke,
     normalize: liveProviderNormalize,
+  },
+  "PromptConformance.render": {
+    invoke: promptRenderInvoke,
+    normalize: projectNormalize,
+  },
+  "PromptConformance.prepare": {
+    invoke: promptPrepareInvoke,
+    normalize: projectNormalize,
+  },
+  "PromptConformance.parseToolArguments": {
+    invoke: promptToolArgumentsInvoke,
+    normalize: projectNormalize,
   },
 };
 

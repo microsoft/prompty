@@ -160,6 +160,21 @@ public class PromptyChatParserTests
         Assert.False(messages[0].Metadata?.ContainsKey("nonce") ?? false);
     }
 
+    [Theory]
+    [InlineData("0000000012345678")]
+    [InlineData("1234567890123456")]
+    [InlineData("12e4567890123456")]
+    public async Task Parse_Strict_NumericLookingNonce_RoundTrips(string nonce)
+    {
+        // Random hex nonces can look like numbers; coercion must not rewrite them.
+        var parser = new PromptyChatParser();
+        var text = $"system[nonce=\"{nonce}\"]:\nHi\nuser[id=7, nonce=\"{nonce}\"]:\nYo";
+        var messages = await parser.ParseAsync(CreateAgent(), text, new Dictionary<string, object?> { ["nonce"] = nonce });
+        Assert.Equal(2, messages.Count);
+        Assert.False(messages[1].Metadata!.ContainsKey("nonce"));
+        Assert.Equal(7, messages[1].Metadata!["id"]);
+    }
+
     // -----------------------------------------------------------------------
     // Thread Nonce Pattern Recognition
     // -----------------------------------------------------------------------

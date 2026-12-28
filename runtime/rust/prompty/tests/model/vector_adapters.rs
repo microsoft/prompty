@@ -225,7 +225,113 @@ pub fn adapters() -> HashMap<&'static str, Adapter> {
                 normalize: Some(project_normalize),
             },
         ),
+        (
+            "PromptConformance.render",
+            Adapter {
+                invoke: Invoke::Async(Box::new(|input, _ctx| {
+                    let input = input.clone();
+                    Box::pin(prompt_render_impl(input))
+                })),
+                normalize: Some(project_normalize),
+            },
+        ),
+        (
+            "PromptConformance.prepare",
+            Adapter {
+                invoke: Invoke::Async(Box::new(|input, _ctx| {
+                    let input = input.clone();
+                    Box::pin(prompt_prepare_impl(input))
+                })),
+                normalize: Some(project_normalize),
+            },
+        ),
+        (
+            "PromptConformance.parseToolArguments",
+            Adapter {
+                invoke: Invoke::Sync(prompt_tool_arguments_adapter),
+                normalize: Some(project_normalize),
+            },
+        ),
     ])
+}
+
+fn prompt_vector_error(kind: &str, message: impl Into<String>) -> VectorError {
+    VectorError {
+        message: message.into(),
+        payload: Some(json!({ "kind": kind })),
+    }
+}
+
+fn prompt_agent(data: Value) -> Result<Agent, VectorError> {
+    prompty::pipeline::register_defaults();
+    let mut data = data;
+    if let Some(object) = data.as_object_mut() {
+        object
+            .entry("kind")
+            .or_insert_with(|| Value::String("prompt".into()));
+    }
+    Ok(Agent::load_from_value(&data, &LoadContext::default()))
+}
+
+async fn prompt_render_impl(input: Value) -> Result<Value, VectorError> {
+    let mut data = input.get("agent").cloned().unwrap_or_else(|| json!({}));
+    if let (Some(object), Some(template)) = (data.as_object_mut(), input.get("template")) {
+        object.insert("instructions".into(), template.clone());
+    }
+    let agent = prompt_agent(data)?;
+    let inputs = input.get("inputs").cloned().unwrap_or_else(|| json!({}));
+    let rendered = prompty::pipeline::render(&agent, &inputs)
+        .await
+        .map_err(|err| VectorError::new(err.to_string()))?;
+    Ok(json!({ "rendered": rendered }))
+}
+
+fn prompt_message_view(message: &Message) -> Value {
+    let metadata = message.metadata.as_object().cloned().unwrap_or_default();
+    let mut keys: Vec<String> = metadata.keys().cloned().collect();
+    keys.sort();
+    let mut view = json!({
+        "role": message.role.as_str(),
+        "text": message.text_content(),
+        "metadataKeys": keys,
+    });
+    if !metadata.is_empty() {
+        view["metadata"] = Value::Object(metadata);
+    }
+    view
+}
+
+async fn prompt_prepare_impl(input: Value) -> Result<Value, VectorError> {
+    let agent = prompt_agent(input.get("agent").cloned().unwrap_or_else(|| json!({})))?;
+    let inputs = input.get("inputs").cloned().unwrap_or_else(|| json!({}));
+    match prompty::pipeline::prepare(&agent, Some(&inputs)).await {
+        Ok(messages) => Ok(json!({
+            "messages": messages.iter().map(prompt_message_view).collect::<Vec<_>>()
+        })),
+        Err(err) => {
+            let message = err.to_string();
+            if message.contains("Nonce mismatch") {
+                Err(prompt_vector_error("role_injection", message))
+            } else {
+                Err(VectorError::new(message))
+            }
+        }
+    }
+}
+
+fn prompt_tool_arguments_adapter(input: &Value, _ctx: &Context) -> Result<Value, VectorError> {
+    let raw = input
+        .get("arguments")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    match prompty::tool_dispatch::resilient_json_parse(raw) {
+        Ok(Value::Object(arguments)) => Ok(json!({ "arguments": arguments })),
+        Ok(other) => Err(prompt_vector_error(
+            "invalid_arguments",
+            format!("tool arguments are not an object: {other}"),
+        )),
+        Err(err) => Err(prompt_vector_error("invalid_arguments", err)),
+    }
 }
 
 pub fn waivers() -> HashMap<&'static str, &'static str> {

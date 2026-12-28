@@ -55,7 +55,18 @@ public struct PromptyChatParser: Parser {
       .map { line -> String in
         let trimmed = line.trimmingCharacters(in: .whitespaces)
         guard let match = Self.matchBoundary(trimmed) else { return line }
-        return "\(match.role)[\(Self.nonceAttribute)=\"\(nonce)\"]:\n"
+        // Keep authored attributes; the nonce is appended last.
+        var inner = ""
+        if let block = match.attributes {
+          inner = String(block.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
+          while inner.hasSuffix(",") {
+            inner = String(inner.dropLast()).trimmingCharacters(in: .whitespaces)
+          }
+        }
+        let nonceAttr = "\(Self.nonceAttribute)=\"\(nonce)\""
+        return inner.isEmpty
+          ? "\(match.role)[\(nonceAttr)]:\n"
+          : "\(match.role)[\(inner), \(nonceAttr)]:\n"
       }
       .joined(separator: "\n")
 

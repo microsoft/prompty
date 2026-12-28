@@ -23,6 +23,7 @@ from ._ModelLister import ModelLister
 from ._Parser import Parser
 from ._PermissionResolver import PermissionResolver
 from ._Processor import Processor
+from ._PromptConformance import PromptConformance
 from ._Renderer import Renderer
 from ._TurnConformance import TurnConformance
 from ._WireConformance import WireConformance
@@ -388,6 +389,7 @@ __all__ = [
     "Parser",
     "PermissionResolver",
     "Processor",
+    "PromptConformance",
     "Renderer",
     "TurnConformance",
     "WireConformance",

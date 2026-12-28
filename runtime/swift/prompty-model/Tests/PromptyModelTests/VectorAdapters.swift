@@ -43,6 +43,9 @@ enum VectorAdapters {
         sync: { input, context in try memoryOperate(input, context) },
         normalize: { observed, context in projectNormalize(observed, context) }
       ),
+      "PromptConformance.render": VectorAdapter(
+        sync: { input, _ in try promptRenderInvoke(input) }
+      ),
       "LiveProviderConformance.invoke": VectorAdapter(
         asynchronous: { input, context in try await liveProviderInvoke(input, context) },
         normalize: { observed, context in projectNormalize(observed, context) }
@@ -51,7 +54,25 @@ enum VectorAdapters {
   }
 
   static func waivers() -> [String: String] {
-    return [:]
+    // The model package has no strict prepare pipeline or resilient
+    // tool-argument parser yet (#639).
+    let gap = "model package lacks strict prepare and resilient tool-argument parsing (#639)"
+    return [
+      "PromptConformance.prepare": gap,
+      "PromptConformance.parseToolArguments": gap,
+    ]
+  }
+
+  static func promptRenderInvoke(_ input: Any?) throws -> Any? {
+    let object = input as? [String: Any] ?? [:]
+    var data: [String: Any] = ["kind": "prompt"]
+    for (key, value) in object["agent"] as? [String: Any] ?? [:] {
+      data[key] = value
+    }
+    data["instructions"] = object["template"]
+    let agent = try Agent.load(data)
+    let (rendered, _) = try render(agent: agent, inputs: object["inputs"] as? [String: Any] ?? [:])
+    return ["rendered": rendered]
   }
 
   static func capabilities() -> [String: (VectorContext) -> Bool] {

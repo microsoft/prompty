@@ -54,7 +54,23 @@ impl Parser for PromptyChatParser {
                 let trimmed = line.trim();
                 if let Some(caps) = BOUNDARY_RE.captures(trimmed) {
                     let role = caps.get(1).unwrap().as_str().to_lowercase();
-                    format!("{role}[nonce=\"{nonce}\"]:\n")
+                    // Keep authored attributes; the nonce is appended last.
+                    let inner = caps
+                        .get(2)
+                        .map(|m| {
+                            let s = m.as_str();
+                            s[1..s.len() - 1]
+                                .trim()
+                                .trim_end_matches(',')
+                                .trim()
+                                .to_string()
+                        })
+                        .unwrap_or_default();
+                    if inner.is_empty() {
+                        format!("{role}[nonce=\"{nonce}\"]:\n")
+                    } else {
+                        format!("{role}[{inner}, nonce=\"{nonce}\"]:\n")
+                    }
                 } else {
                     line.to_string()
                 }
@@ -214,6 +230,14 @@ fn parse_attrs(raw: &str) -> serde_json::Map<String, serde_json::Value> {
     for caps in ATTR_RE.captures_iter(raw) {
         let key = caps.get(1).unwrap().as_str().to_string();
         let val = caps.get(2).unwrap().as_str().trim().to_string();
+
+        // The nonce is a random hex token that must round-trip byte-for-byte;
+        // numeric coercion turns "0123…" into 123… and "12e45…" into a float,
+        // making strict mode reject its own untampered output. Keep it a string.
+        if key == "nonce" {
+            result.insert(key, serde_json::Value::String(val));
+            continue;
+        }
 
         // Type coercion matching TypeScript behavior
         let value = match val.to_lowercase().as_str() {
@@ -409,6 +433,20 @@ mod tests {
         let err = result.unwrap_err().to_string();
         assert!(err.contains("Nonce mismatch"));
         assert!(err.contains("prompt injection"));
+    }
+
+    #[test]
+    fn test_strict_parse_numeric_looking_nonces_round_trip() {
+        // Random hex nonces can look like numbers; coercion must not rewrite them.
+        for nonce in ["0123456789012345", "12e4567890123456", "9e99999999999999"] {
+            let text =
+                format!("system[nonce=\"{nonce}\"]:\nHi\nuser[id=7, nonce=\"{nonce}\"]:\nYo");
+            let msgs = parse_chat_strict(&text, Some(nonce))
+                .unwrap_or_else(|e| panic!("nonce {nonce} rejected: {e}"));
+            assert_eq!(msgs.len(), 2);
+            assert!(msgs[1].metadata.get("nonce").is_none());
+            assert_eq!(msgs[1].metadata.get("id"), Some(&serde_json::json!(7)));
+        }
     }
 
     #[test]

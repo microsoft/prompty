@@ -142,6 +142,7 @@
         "PermissionResolver",
         "Processor",
         "ProjectInfo",
+        "PromptConformance",
         "PromptyParser",
         "Property",
         "RedactedField",
@@ -337,6 +338,13 @@
           "kind": "type",
           "group": "",
           "source": "Processor.cs",
+          "protocol": true
+        },
+        {
+          "name": "PromptConformance",
+          "kind": "type",
+          "group": "",
+          "source": "PromptConformance.cs",
           "protocol": true
         },
         {
@@ -2341,6 +2349,50 @@
           }
         },
         {
+          "name": "PromptConformance",
+          "group": "",
+          "symbol": "PromptConformance",
+          "source": "PromptConformance.cs",
+          "methods": [
+            {
+              "name": "parseToolArguments",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "prepare",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "render",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            }
+          ]
+        },
+        {
           "name": "Renderer",
           "group": "",
           "symbol": "Renderer",
@@ -2496,6 +2548,7 @@
         "Parser.cs",
         "PermissionResolver.cs",
         "Processor.cs",
+        "PromptConformance.cs",
         "Renderer.cs",
         "TurnConformance.cs",
         "WireConformance.cs",
@@ -2739,6 +2792,7 @@
         "PermissionResolver",
         "Processor",
         "ProjectInfo",
+        "PromptConformance",
         "PromptyParser",
         "Property",
         "RedactedField",
@@ -2934,6 +2988,13 @@
           "kind": "type",
           "group": "",
           "source": "processor.go",
+          "protocol": true
+        },
+        {
+          "name": "PromptConformance",
+          "kind": "type",
+          "group": "",
+          "source": "prompt_conformance.go",
           "protocol": true
         },
         {
@@ -4938,6 +4999,50 @@
           }
         },
         {
+          "name": "PromptConformance",
+          "group": "",
+          "symbol": "PromptConformance",
+          "source": "prompt_conformance.go",
+          "methods": [
+            {
+              "name": "parseToolArguments",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "prepare",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "render",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            }
+          ]
+        },
+        {
           "name": "Renderer",
           "group": "",
           "symbol": "Renderer",
@@ -5161,6 +5266,7 @@
         "permission_resolver.go",
         "processor.go",
         "project_info.go",
+        "prompt_conformance.go",
         "property.go",
         "redacted_field.go",
         "redaction_metadata.go",
@@ -5336,6 +5442,7 @@
         "PermissionResolver",
         "Processor",
         "ProjectInfo",
+        "PromptConformance",
         "PromptyParser",
         "Property",
         "RedactedField",
@@ -5531,6 +5638,13 @@
           "kind": "type",
           "group": "",
           "source": "Processor.java",
+          "protocol": true
+        },
+        {
+          "name": "PromptConformance",
+          "kind": "type",
+          "group": "",
+          "source": "PromptConformance.java",
           "protocol": true
         },
         {
@@ -7535,6 +7649,50 @@
           }
         },
         {
+          "name": "PromptConformance",
+          "group": "",
+          "symbol": "PromptConformance",
+          "source": "PromptConformance.java",
+          "methods": [
+            {
+              "name": "parseToolArguments",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "prepare",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "render",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            }
+          ]
+        },
+        {
           "name": "Renderer",
           "group": "",
           "symbol": "Renderer",
@@ -7758,6 +7916,7 @@
         "PermissionResolver.java",
         "Processor.java",
         "ProjectInfo.java",
+        "PromptConformance.java",
         "Property.java",
         "RedactedField.java",
         "RedactionMetadata.java",
@@ -7932,6 +8091,7 @@
         "PermissionResolver",
         "Processor",
         "ProjectInfo",
+        "PromptConformance",
         "PromptyParser",
         "Property",
         "RedactedField",
@@ -8127,6 +8287,13 @@
           "kind": "type",
           "group": "",
           "source": "Processor",
+          "protocol": true
+        },
+        {
+          "name": "PromptConformance",
+          "kind": "type",
+          "group": "",
+          "source": "PromptConformance",
           "protocol": true
         },
         {
@@ -10131,6 +10298,50 @@
           }
         },
         {
+          "name": "PromptConformance",
+          "group": "",
+          "symbol": "PromptConformance",
+          "source": "PromptConformance",
+          "methods": [
+            {
+              "name": "parseToolArguments",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "prepare",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "render",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            }
+          ]
+        },
+        {
           "name": "Renderer",
           "group": "",
           "symbol": "Renderer",
@@ -10354,6 +10565,7 @@
         "PermissionResolver",
         "Processor",
         "ProjectInfo",
+        "PromptConformance",
         "Property",
         "RedactedField",
         "RedactionMetadata",
@@ -10529,6 +10741,7 @@
         "PermissionResolver",
         "Processor",
         "ProjectInfo",
+        "PromptConformance",
         "PromptyParser",
         "Property",
         "RedactedField",
@@ -10724,6 +10937,13 @@
           "kind": "type",
           "group": "",
           "source": "._Processor",
+          "protocol": true
+        },
+        {
+          "name": "PromptConformance",
+          "kind": "type",
+          "group": "",
+          "source": "._PromptConformance",
           "protocol": true
         },
         {
@@ -12728,6 +12948,50 @@
           }
         },
         {
+          "name": "PromptConformance",
+          "group": "",
+          "symbol": "PromptConformance",
+          "source": "._PromptConformance",
+          "methods": [
+            {
+              "name": "parseToolArguments",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "prepare",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "render",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            }
+          ]
+        },
+        {
           "name": "Renderer",
           "group": "",
           "symbol": "Renderer",
@@ -12883,6 +13147,7 @@
         "._Parser",
         "._PermissionResolver",
         "._Processor",
+        "._PromptConformance",
         "._Renderer",
         "._TurnConformance",
         "._WireConformance",
@@ -13003,6 +13268,7 @@
         "PermissionResolver",
         "Processor",
         "ProjectInfo",
+        "PromptConformance",
         "PromptyParser",
         "Property",
         "RedactedField",
@@ -13198,6 +13464,13 @@
           "kind": "type",
           "group": "",
           "source": "processor",
+          "protocol": true
+        },
+        {
+          "name": "PromptConformance",
+          "kind": "type",
+          "group": "",
+          "source": "prompt_conformance",
           "protocol": true
         },
         {
@@ -15202,6 +15475,50 @@
           }
         },
         {
+          "name": "PromptConformance",
+          "group": "",
+          "symbol": "PromptConformance",
+          "source": "prompt_conformance",
+          "methods": [
+            {
+              "name": "parseToolArguments",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "prepare",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "render",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            }
+          ]
+        },
+        {
           "name": "Renderer",
           "group": "",
           "symbol": "Renderer",
@@ -15360,6 +15677,7 @@
         "parser",
         "permission_resolver",
         "processor",
+        "prompt_conformance",
         "renderer",
         "turn_conformance",
         "wire",
@@ -15479,6 +15797,7 @@
         "PermissionResolver",
         "Processor",
         "ProjectInfo",
+        "PromptConformance",
         "PromptyParser",
         "Property",
         "RedactedField",
@@ -15674,6 +15993,13 @@
           "kind": "type",
           "group": "",
           "source": "Sources/PromptyModel/processor.swift",
+          "protocol": true
+        },
+        {
+          "name": "PromptConformance",
+          "kind": "type",
+          "group": "",
+          "source": "Sources/PromptyModel/prompt_conformance.swift",
           "protocol": true
         },
         {
@@ -17678,6 +18004,50 @@
           }
         },
         {
+          "name": "PromptConformance",
+          "group": "",
+          "symbol": "PromptConformance",
+          "source": "Sources/PromptyModel/prompt_conformance.swift",
+          "methods": [
+            {
+              "name": "parseToolArguments",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "prepare",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "render",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            }
+          ]
+        },
+        {
           "name": "Renderer",
           "group": "",
           "symbol": "Renderer",
@@ -17948,6 +18318,7 @@
         "Sources/PromptyModel/parser.swift",
         "Sources/PromptyModel/permission_resolver.swift",
         "Sources/PromptyModel/processor.swift",
+        "Sources/PromptyModel/prompt_conformance.swift",
         "Sources/PromptyModel/renderer.swift",
         "Sources/PromptyModel/turn_conformance.swift",
         "Sources/PromptyModel/wire/anthropic_image_block.swift",
@@ -18076,6 +18447,7 @@
         "PermissionResolver",
         "Processor",
         "ProjectInfo",
+        "PromptConformance",
         "PromptyParser",
         "Property",
         "RedactedField",
@@ -18271,6 +18643,13 @@
           "kind": "type",
           "group": "",
           "source": "./processor",
+          "protocol": true
+        },
+        {
+          "name": "PromptConformance",
+          "kind": "type",
+          "group": "",
+          "source": "./prompt-conformance",
           "protocol": true
         },
         {
@@ -20275,6 +20654,50 @@
           }
         },
         {
+          "name": "PromptConformance",
+          "group": "",
+          "symbol": "PromptConformance",
+          "source": "./prompt-conformance",
+          "methods": [
+            {
+              "name": "parseToolArguments",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "prepare",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
+              "name": "render",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            }
+          ]
+        },
+        {
           "name": "Renderer",
           "group": "",
           "symbol": "Renderer",
@@ -20545,6 +20968,7 @@
         "./parser",
         "./permission-resolver",
         "./processor",
+        "./prompt-conformance",
         "./renderer",
         "./turn-conformance",
         "./wire-conformance",

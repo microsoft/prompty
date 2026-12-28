@@ -74,6 +74,9 @@ public static partial class VectorAdapters
         ["WireConformance.toRequest"] = new(WireInvoke, AlignNormalize),
         ["MemoryConformance.operate"] = new(MemoryInvoke, ProjectNormalize),
         ["LiveProviderConformance.invoke"] = new(LiveProviderInvoke, LiveProviderNormalize),
+        ["PromptConformance.render"] = new(PromptRenderInvoke, ProjectNormalize),
+        ["PromptConformance.prepare"] = new(PromptPrepareInvoke, LoadNormalize),
+        ["PromptConformance.parseToolArguments"] = new(PromptToolArgumentsInvoke, LoadNormalize),
     };
 
     public static IReadOnlyDictionary<string, string> Waivers() => new Dictionary<string, string>();
@@ -166,6 +169,77 @@ public static partial class VectorAdapters
 
     private static JsonNode? ProjectNormalize(JsonNode? observed, VectorContext ctx) =>
         Project(observed, ctx.Vector["expected"]);
+
+    // -----------------------------------------------------------------------
+    // PromptConformance — render / prepare / parseToolArguments
+    // -----------------------------------------------------------------------
+
+    // Other suites swap mock invokers into the global registry; pin the real
+    // jinja2 renderer and prompty parser so these vectors exercise the runtime.
+    private static void RegisterRealPromptInvokers()
+    {
+        InvokerRegistry.RegisterRenderer("jinja2", new Jinja2Renderer());
+        InvokerRegistry.RegisterParser("prompty", new PromptyChatParser());
+    }
+
+    private static async Task<JsonNode?> PromptRenderInvoke(JsonNode? inputNode, VectorContext ctx)
+    {
+        RegisterRealPromptInvokers();
+        var input = inputNode as JsonObject ?? new JsonObject();
+        var data = ToObjectDictionary(input["agent"]?.AsObject() ?? new JsonObject());
+        data["kind"] = "prompt";
+        data["instructions"] = (string?)input["template"] ?? string.Empty;
+        var agent = Agent.Load(data);
+        var inputs = ToObjectDictionary(input["inputs"]?.AsObject() ?? new JsonObject());
+        var rendered = await Pipeline.RenderAsync(agent, inputs).ConfigureAwait(false);
+        return new JsonObject { ["rendered"] = rendered };
+    }
+
+    private static async Task<JsonNode?> PromptPrepareInvoke(JsonNode? inputNode, VectorContext ctx)
+    {
+        RegisterRealPromptInvokers();
+        var input = inputNode as JsonObject ?? new JsonObject();
+        var data = ToObjectDictionary(input["agent"]?.AsObject() ?? new JsonObject());
+        data["kind"] = "prompt";
+        var agent = Agent.Load(data);
+        var inputs = ToObjectDictionary(input["inputs"]?.AsObject() ?? new JsonObject());
+
+        List<Message> messages;
+        try
+        {
+            messages = await Pipeline.PrepareAsync(agent, inputs).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException exc) when (exc.Message.Contains("nonce mismatch", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new VectorException(exc.Message, new JsonObject { ["kind"] = "role_injection" });
+        }
+
+        var views = new JsonArray();
+        foreach (var message in messages)
+        {
+            var metadata = message.Metadata ?? new Dictionary<string, object?>();
+            var view = new JsonObject
+            {
+                ["role"] = message.Role.ToString().ToLowerInvariant(),
+                ["text"] = message.Text,
+                ["metadataKeys"] = new JsonArray(metadata.Keys.OrderBy(k => k, StringComparer.Ordinal)
+                    .Select(k => (JsonNode?)JsonValue.Create(k)).ToArray()),
+            };
+            if (metadata.Count > 0)
+                view["metadata"] = ToJsonNode(metadata);
+            views.Add(view);
+        }
+        return new JsonObject { ["messages"] = views };
+    }
+
+    private static JsonNode? PromptToolArgumentsInvoke(JsonNode? inputNode, VectorContext ctx)
+    {
+        var raw = (string?)(inputNode as JsonObject)?["arguments"] ?? string.Empty;
+        var parsed = ToolDispatch.ParseArguments(raw);
+        if (parsed.ContainsKey("_error"))
+            throw new VectorException("unparseable tool arguments", new JsonObject { ["kind"] = "invalid_arguments" });
+        return new JsonObject { ["arguments"] = ToJsonNode(parsed) };
+    }
 
     private static async Task<JsonNode?> LiveProviderInvoke(JsonNode? input, VectorContext ctx)
     {
