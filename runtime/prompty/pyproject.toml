@@ -4,7 +4,7 @@ dynamic = ["version"]
 readme = "README.md"
 description = "Prompty is a new asset class and format for LLM prompts that aims to provide observability, understandability, and portability for developers. It includes spec, tooling, and a runtime. This Prompty runtime supports Python"
 authors = [{ name = "Seth Juarez", email = "seth.juarez@microsoft.com" }]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 
 license = { text = "MIT" }
 dependencies = [
