@@ -84,6 +84,7 @@ import "./conformance/seams/discovery-conformance.tsp";
 import "./conformance/seams/turn-conformance.tsp";
 import "./conformance/seams/memory-conformance.tsp";
 import "./conformance/seams/live-provider-conformance.tsp";
+import "./conformance/seams/prompt-conformance.tsp";
 
 // Behavior vectors (conformance evidence attached to callable operations)
 import "./conformance/vectors/render.tsp";
@@ -110,6 +111,7 @@ import "./conformance/vectors/live-provider.tsp";
 // spec/vectors/process/stream_failure_vectors.json into the typra vector system so
 // every runtime is held to the same streaming-failure semantics.
 import "./conformance/vectors/stream.tsp";
+import "./conformance/vectors/prompt.tsp";
 
 // Events
 import "./contracts/events/payloads.tsp";

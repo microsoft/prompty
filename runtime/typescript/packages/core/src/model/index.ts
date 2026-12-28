@@ -21,6 +21,7 @@ export type { ModelLister } from "./model-lister";
 export type { Parser } from "./parser";
 export type { PermissionResolver } from "./permission-resolver";
 export type { Processor } from "./processor";
+export type { PromptConformance } from "./prompt-conformance";
 export type { Renderer } from "./renderer";
 export type { TurnConformance } from "./turn-conformance";
 export type { WireConformance } from "./wire-conformance";

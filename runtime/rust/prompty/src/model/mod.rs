@@ -67,6 +67,9 @@ pub use permission_resolver::*;
 pub mod processor;
 pub use processor::*;
 
+pub mod prompt_conformance;
+pub use prompt_conformance::*;
+
 pub mod renderer;
 pub use renderer::*;
 

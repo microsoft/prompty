@@ -91,7 +91,77 @@ public final class VectorAdapters {
         "LiveProviderConformance.invoke",
         new VectorRunner.VectorAdapter(
             VectorAdapters::liveProviderInvoke, VectorAdapters::projectNormalize));
+    adapters.put(
+        "PromptConformance.render",
+        new VectorRunner.VectorAdapter(VectorAdapters::promptRenderInvoke));
+    adapters.put(
+        "PromptConformance.prepare",
+        new VectorRunner.VectorAdapter(
+            VectorAdapters::promptPrepareInvoke, VectorAdapters::projectNormalize));
+    adapters.put(
+        "PromptConformance.parseToolArguments",
+        new VectorRunner.VectorAdapter(
+            VectorAdapters::promptToolArgumentsInvoke, VectorAdapters::projectNormalize));
     return adapters;
+  }
+
+  // ===========================================================================
+  // PromptConformance: render / prepare (strict role markers) / tool arguments.
+  // The registry is reset to its built-ins first so fakes installed by other
+  // tests cannot stand in for the real renderer or parser.
+  // ===========================================================================
+
+  private static Agent promptAgent(Map<String, Object> input, String instructions) {
+    Map<String, Object> data = copyMap(asMap(input.get("agent")));
+    data.put("kind", "prompt");
+    if (instructions != null) {
+      data.put("instructions", instructions);
+    }
+    com.microsoft.prompty.Registry.clearCache();
+    return Agent.load(data, new LoadContext());
+  }
+
+  private static Object promptRenderInvoke(Object rawInput, VectorRunner.VectorContext ctx) {
+    Map<String, Object> input = asMap(rawInput);
+    Agent agent = promptAgent(input, string(input.get("template")));
+    String rendered = Pipeline.render(agent, copyMap(asMap(input.get("inputs"))));
+    return mapOf("rendered", rendered);
+  }
+
+  private static Object promptPrepareInvoke(Object rawInput, VectorRunner.VectorContext ctx) {
+    Map<String, Object> input = asMap(rawInput);
+    Agent agent = promptAgent(input, null);
+    List<Message> messages;
+    try {
+      messages = Pipeline.prepare(agent, copyMap(asMap(input.get("inputs"))));
+    } catch (InvokerException e) {
+      if (e.getMessage() != null && e.getMessage().contains("Nonce mismatch")) {
+        throw new VectorRunner.VectorException(e.getMessage(), mapOf("kind", "role_injection"));
+      }
+      throw e;
+    }
+    List<Object> views = new ArrayList<>();
+    for (Message message : messages) {
+      Map<String, Object> metadata = message.metadata == null ? Map.of() : message.metadata;
+      Map<String, Object> view = new LinkedHashMap<>();
+      view.put("role", message.role.value);
+      view.put("text", Messages.text(message));
+      view.put("metadataKeys", new ArrayList<>(new java.util.TreeSet<>(metadata.keySet())));
+      if (!metadata.isEmpty()) {
+        view.put("metadata", new LinkedHashMap<>(metadata));
+      }
+      views.add(view);
+    }
+    return mapOf("messages", views);
+  }
+
+  private static Object promptToolArgumentsInvoke(Object rawInput, VectorRunner.VectorContext ctx) {
+    String raw = string(asMap(rawInput).get("arguments"));
+    try {
+      return mapOf("arguments", com.microsoft.prompty.ToolDispatch.parseArguments(raw));
+    } catch (IllegalArgumentException e) {
+      throw new VectorRunner.VectorException(e.getMessage(), mapOf("kind", "invalid_arguments"));
+    }
   }
 
   public static Map<String, String> waivers() {

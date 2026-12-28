@@ -64,7 +64,9 @@ import {
   formatForSystemPrompt,
   formatRecallResults,
   load,
+  prepare,
   recall,
+  render,
   registerParser,
   registerRenderer,
   renderSegments,
@@ -87,6 +89,7 @@ import {
   type TurnToolResult,
 } from "../../src/index.js";
 import { defaultSaveContext, type LoadOptions } from "../../src/core/loader.js";
+import { resilientJsonParse } from "../../src/core/tool-dispatch.js";
 import { TurnOptions } from "../../src/model/index.js";
 import { enrich, mapModel } from "../../src/model/discovery.js";
 import { ModelInfo } from "../../src/model/contracts/models/model-info.js";
@@ -1269,6 +1272,69 @@ function liveProviderNormalize(
 }
 
 // ---------------------------------------------------------------------------
+// PromptConformance — render / prepare / parseToolArguments
+// ---------------------------------------------------------------------------
+
+function vectorError(kind: string, cause: unknown): Error {
+  const error = new Error(
+    cause instanceof Error ? cause.message : String(cause),
+  ) as Error & { typraVector?: Record<string, unknown> };
+  error.typraVector = { kind };
+  return error;
+}
+
+async function promptRenderInvoke(
+  input: any,
+  _context: AdapterContext,
+): Promise<unknown> {
+  const agent = Agent.load({ ...input.agent, instructions: input.template });
+  return { rendered: await render(agent, input.inputs ?? {}) };
+}
+
+function promptMessageView(message: Message): Record<string, unknown> {
+  const metadata = { ...((message.metadata as Record<string, unknown>) ?? {}) };
+  const view: Record<string, unknown> = {
+    role: message.role,
+    text: message.text,
+    metadataKeys: Object.keys(metadata).sort(),
+  };
+  if (Object.keys(metadata).length > 0) view.metadata = metadata;
+  return view;
+}
+
+async function promptPrepareInvoke(
+  input: any,
+  _context: AdapterContext,
+): Promise<unknown> {
+  const agent = Agent.load(input.agent);
+  let messages: Message[];
+  try {
+    messages = await prepare(agent, input.inputs ?? {});
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("Nonce mismatch")) {
+      throw vectorError("role_injection", error);
+    }
+    throw error;
+  }
+  return {
+    messages: messages
+      .filter((m): m is Message => m instanceof Message)
+      .map(promptMessageView),
+  };
+}
+
+function promptToolArgumentsInvoke(
+  input: any,
+  _context: AdapterContext,
+): unknown {
+  const parsed = resilientJsonParse(String(input.arguments));
+  if (parsed === null || parsed === undefined) {
+    throw vectorError("invalid_arguments", "unparseable tool arguments");
+  }
+  return { arguments: parsed };
+}
+
+// ---------------------------------------------------------------------------
 // Adapter registry
 // ---------------------------------------------------------------------------
 
@@ -1294,13 +1360,36 @@ export const vectorAdapters = {
     invoke: liveProviderInvoke,
     normalize: liveProviderNormalize,
   },
+  "PromptConformance.render": {
+    invoke: promptRenderInvoke,
+    normalize: projectNormalize,
+  },
+  "PromptConformance.prepare": {
+    invoke: promptPrepareInvoke,
+    normalize: projectNormalize,
+  },
+  "PromptConformance.parseToolArguments": {
+    invoke: promptToolArgumentsInvoke,
+    normalize: projectNormalize,
+  },
 };
 
-// Every cross-runtime contract now has a real TypeScript adapter above; there
-// are no outstanding conformance gaps, so there are no waivers. A removed waiver
-// with no adapter fails hard ("@vector conformance never skips silently"), which
-// is exactly the signal that these are genuinely satisfied.
-export const vectorWaivers: Record<string, string> = {};
+// Every cross-runtime contract has a real TypeScript adapter above. The only
+// waivers are vectors whose fix is in flight; a waived vector that passes fails
+// the run, so each waiver must be removed once its fix lands.
+const pendingTruthinessFix =
+  "nunjucks treats empty arrays/objects as truthy; fixed by microsoft/prompty#584";
+export const vectorWaivers: Record<string, string> = {
+  "PromptConformance.render:truthiness_empty_list_is_falsy":
+    pendingTruthinessFix,
+  "PromptConformance.render:truthiness_empty_map_is_falsy":
+    pendingTruthinessFix,
+  "PromptConformance.render:truthiness_not_empty_list": pendingTruthinessFix,
+  "PromptConformance.render:truthiness_elif_skips_empty_list":
+    pendingTruthinessFix,
+  "PromptConformance.render:truthiness_and_with_empty_list":
+    pendingTruthinessFix,
+};
 
 export const vectorDoubles: Record<string, unknown> = {};
 

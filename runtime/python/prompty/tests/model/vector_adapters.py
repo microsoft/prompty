@@ -1215,6 +1215,57 @@ def _live_chat_normalize(observed: Any, context: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# PromptConformance — render / prepare / parseToolArguments
+# ---------------------------------------------------------------------------
+
+
+def _vector_error(kind: str, cause: Exception) -> Exception:
+    cause.typra_vector = {"kind": kind}  # type: ignore[attr-defined]
+    return cause
+
+
+def _prompt_render_invoke(resolved_input: dict, _context: dict) -> dict:
+    from prompty.core.pipeline import render
+
+    agent = Agent.load({**resolved_input["agent"], "instructions": resolved_input["template"]})
+    return {"rendered": render(agent, resolved_input.get("inputs") or {})}
+
+
+def _prompt_message_view(message: Message) -> dict:
+    metadata = dict(message.metadata or {})
+    view: dict[str, Any] = {
+        "role": message.role,
+        "text": message.text,
+        "metadataKeys": sorted(metadata),
+    }
+    if metadata:
+        view["metadata"] = metadata
+    return view
+
+
+def _prompt_prepare_invoke(resolved_input: dict, _context: dict) -> dict:
+    from prompty.core.pipeline import prepare
+
+    agent = Agent.load(resolved_input["agent"])
+    try:
+        messages = prepare(agent, resolved_input.get("inputs") or {})
+    except ValueError as exc:
+        if "Nonce mismatch" in str(exc):
+            raise _vector_error("role_injection", exc) from exc
+        raise
+    return {"messages": [_prompt_message_view(m) for m in messages if isinstance(m, Message)]}
+
+
+def _prompt_tool_arguments_invoke(resolved_input: dict, _context: dict) -> dict:
+    from prompty.core.tool_dispatch import _resilient_json_parse
+
+    parsed = _resilient_json_parse(resolved_input["arguments"])
+    if parsed is None:
+        raise _vector_error("invalid_arguments", ValueError("unparseable tool arguments"))
+    return {"arguments": parsed}
+
+
+# ---------------------------------------------------------------------------
 # Adapter registry
 # ---------------------------------------------------------------------------
 
@@ -1228,12 +1279,22 @@ VECTOR_ADAPTERS: dict[str, Any] = {
     "TurnConformance.replay": {"invoke": _replay_invoke},
     "MemoryConformance.operate": {"invoke": _memory_operate_invoke, "normalize": _project_normalize},
     "LiveProviderConformance.invoke": {"invoke": _live_chat_invoke, "normalize": _live_chat_normalize},
+    "PromptConformance.render": {"invoke": _prompt_render_invoke, "normalize": _project_normalize},
+    "PromptConformance.prepare": {"invoke": _prompt_prepare_invoke, "normalize": _project_normalize},
+    "PromptConformance.parseToolArguments": {
+        "invoke": _prompt_tool_arguments_invoke,
+        "normalize": _project_normalize,
+    },
 }
 
 # Contracts introduced/tightened by Typra 0.12.0 that the Python runtime does not
 # yet satisfy against the canonical spec. Each waiver is an explicit, reasoned
 # conformance gap -- NOT a silent skip -- and is the honest "how done" signal.
-VECTOR_WAIVERS: dict[str, str] = {}
+VECTOR_WAIVERS: dict[str, str] = {
+    # Strict-mode pre-render drops authored role attributes; fixed by microsoft/prompty#632.
+    "PromptConformance.prepare:strict_preserves_quoted_role_attribute": "strict attrs dropped (#632)",
+    "PromptConformance.prepare:strict_preserves_multiple_role_attributes": "strict attrs dropped (#632)",
+}
 
 VECTOR_DOUBLES: dict[str, Any] = {}
 
