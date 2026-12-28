@@ -75,12 +75,20 @@ public final class PromptyChatParser implements Parser {
       Matcher matcher = BOUNDARY.matcher(lines[i].trim());
       if (matcher.matches()) {
         // The trailing newline mirrors the other runtimes byte for byte. It produces a blank
-        // content line, which the content trim then discards.
-        sanitized
-            .append(matcher.group(1).toLowerCase(java.util.Locale.ROOT))
-            .append("[nonce=\"")
-            .append(nonce)
-            .append("\"]:\n");
+        // content line, which the content trim then discards. Authored attributes are kept and
+        // the nonce is appended last.
+        sanitized.append(matcher.group(1).toLowerCase(java.util.Locale.ROOT)).append('[');
+        if (matcher.group(2) != null) {
+          String inner = matcher.group(2);
+          inner = inner.substring(1, inner.length() - 1).strip();
+          if (inner.endsWith(",")) {
+            inner = inner.substring(0, inner.length() - 1).strip();
+          }
+          if (!inner.isEmpty()) {
+            sanitized.append(inner).append(", ");
+          }
+        }
+        sanitized.append("nonce=\"").append(nonce).append("\"]:\n");
       } else {
         sanitized.append(lines[i]);
       }
