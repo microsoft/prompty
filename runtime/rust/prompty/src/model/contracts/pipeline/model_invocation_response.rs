@@ -27,7 +27,7 @@ pub struct ModelInvocationResponse {
     pub output: Option<serde_json::Value>,
     /// Complete cumulative token usage for this completed invocation, when available
     pub usage: Option<InvocationUsage>,
-    /// Assistant messages to commit before tool results are made visible
+    /// Assistant messages to commit to the turn transcript. Providers return these regardless of context portability: delegated continuation changes what is replayed to the provider, not what the turn records.
     pub assistant_messages: Option<Vec<Message>>,
     /// Tool requests returned by the provider
     pub tool_requests: Option<Vec<ModelToolRequest>>,

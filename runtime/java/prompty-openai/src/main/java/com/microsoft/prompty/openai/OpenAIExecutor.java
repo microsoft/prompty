@@ -178,7 +178,7 @@ public class OpenAIExecutor implements Executor {
     return buildRequestArgs(agent, messages, null);
   }
 
-  private Map<String, Object> buildRequestArgs(
+  Map<String, Object> buildRequestArgs(
       Agent agent, List<Message> messages, ModelInvocationRequest request) {
     String apiType = apiType(agent);
     return switch (apiType) {
@@ -255,7 +255,19 @@ public class OpenAIExecutor implements Executor {
       if (!prefixMatches(current, recorded)) {
         continue;
       }
-      return new Continuation(delegated.id, recorded.size());
+      int messageCount = recorded.size();
+      // The provider already holds its own output for this response; skip the committed copy of it
+      // so it is not replayed as new input.
+      Object outputs =
+          Streams.pointer(
+              delegated.metadata, OpenAIProcessor.RESPONSES_CONTINUATION_BOUNDARY, "outputMessages");
+      if (outputs instanceof List<?> produced
+          && !produced.isEmpty()
+          && current.size() >= messageCount + produced.size()
+          && prefixMatches(current.subList(messageCount, current.size()), produced)) {
+        messageCount += produced.size();
+      }
+      return new Continuation(delegated.id, messageCount);
     }
     return null;
   }

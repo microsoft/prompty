@@ -30,7 +30,7 @@ model TurnCommit {
   @doc("Final output when the turn succeeded")
   output?: unknown;
 
-  @doc("Canonical conversation messages at commit time")
+  @doc("Canonical conversation messages at commit time; a complete transcript of the turn, including the final assistant reply, whatever the context portability")
   messages: Message[];
 
   @doc("Number of model loop iterations executed")

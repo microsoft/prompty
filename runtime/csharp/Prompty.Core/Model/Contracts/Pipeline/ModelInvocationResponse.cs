@@ -45,7 +45,7 @@ public partial class ModelInvocationResponse
     public InvocationUsage? Usage { get; set; }
 
     /// <summary>
-    /// Assistant messages to commit before tool results are made visible
+    /// Assistant messages to commit to the turn transcript. Providers return these regardless of context portability: delegated continuation changes what is replayed to the provider, not what the turn records.
     /// </summary>
     public IList<Message>? AssistantMessages { get; set; }
 

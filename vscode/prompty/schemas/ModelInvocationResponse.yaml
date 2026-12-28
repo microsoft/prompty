@@ -11,7 +11,7 @@ properties:
     type: array
     items:
       $ref: Message.yaml
-    description: Assistant messages to commit before tool results are made visible
+    description: "Assistant messages to commit to the turn transcript. Providers return these regardless of context portability: delegated continuation changes what is replayed to the provider, not what the turn records."
   toolRequests:
     type: array
     items:
