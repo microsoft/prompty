@@ -287,11 +287,7 @@ async fn prompt_render_impl(input: Value) -> Result<Value, VectorError> {
 }
 
 fn prompt_message_view(message: &Message) -> Value {
-    let metadata = message
-        .metadata
-        .as_object()
-        .cloned()
-        .unwrap_or_default();
+    let metadata = message.metadata.as_object().cloned().unwrap_or_default();
     let mut keys: Vec<String> = metadata.keys().cloned().collect();
     keys.sort();
     let mut view = json!({
