@@ -9,10 +9,10 @@
 	},
 	"dependencies": {
 		"jsonc-parser": "^3.0.0",
-		"vscode-json-languageservice": "^5.5.0",
+		"vscode-json-languageservice": "^5.7.2",
 		"vscode-languageserver": "^9.0.1",
-		"vscode-languageserver-textdocument": "^1.0.11",
-		"vscode-uri": "^3.0.8",
+		"vscode-languageserver-textdocument": "^1.0.16",
+		"vscode-uri": "^3.2.0",
 		"yaml-language-server": "^1.18.0"
 	},
 	"scripts": {
@@ -21,8 +21,9 @@
 	"devDependencies": {
 		"ts-loader": "^9.5.2",
 		"ts-node": "^10.9.2",
+		"typescript": "~5.9.3",
 		"umd-compat-loader": "^2.1.2",
-		"webpack": "^5.99.8",
+		"webpack": "^5.114.4",
 		"webpack-cli": "^6.0.1"
 	}
 }
