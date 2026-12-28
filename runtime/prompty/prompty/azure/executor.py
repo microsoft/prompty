@@ -218,6 +218,8 @@ class AzureOpenAIExecutor(Invoker):
                     )
 
                     for tool_call in message.tool_calls:
+                        if tool_call.type != "function":
+                            raise ValueError(f"Unsupported tool call type {tool_call.type}")
                         tool = self.prompty.get_tool(tool_call.function.name)
                         if tool is None:
                             raise ValueError(f"Tool {tool_call.function.name} does not exist")

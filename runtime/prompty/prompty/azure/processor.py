@@ -61,6 +61,7 @@ class AzureOpenAIProcessor(Invoker):
                         arguments=tool_call.function.arguments,
                     )
                     for tool_call in response.tool_calls
+                    if tool_call.type == "function"
                 ]
             else:
                 if (
@@ -145,6 +146,7 @@ class AzureOpenAIProcessor(Invoker):
                         arguments=tool_call.function.arguments,
                     )
                     for tool_call in response.tool_calls
+                    if tool_call.type == "function"
                 ]
             else:
                 if (

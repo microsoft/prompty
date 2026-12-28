@@ -114,7 +114,7 @@ def _attributes_to_dict(ctx: click.Context, attribute: click.Option, attributes:
         if k in result:
             raise click.BadParameter(f"Attribute {k!r} is specified twice")
         if v == "@-":
-            v = click.get_text_stream("stdin").read()
+            v = click.open_file("-").read()
         if v.startswith("@"):
             v = Path(v[1:]).read_text()
         result[k] = v
@@ -122,8 +122,7 @@ def _attributes_to_dict(ctx: click.Context, attribute: click.Option, attributes:
     return result
 
 
-@click.command(
-    epilog="""
+@click.command(epilog="""
 \b
 INPUTS: key=value pairs
     The values can come from:
@@ -132,8 +131,7 @@ INPUTS: key=value pairs
     - stdin - e.g.: question=@-
 
 For more information, visit https://prompty.ai/
-"""
-)
+""")
 @click.option("--source", "-s", required=True)
 @click.option("--env", "-e", required=False)
 @click.option("--verbose", "-v", is_flag=True)
