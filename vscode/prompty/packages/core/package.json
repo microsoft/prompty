@@ -13,23 +13,23 @@
 		"vscode": "^1.98.0"
 	},
 	"dependencies": {
-		"@anthropic-ai/sdk": "^0.124.0",
-		"@azure/ai-projects": "^2.6.0",
+		"@anthropic-ai/sdk": "^1.25.0",
+		"@azure/ai-projects": "^2.12.0",
 		"@azure/identity": "^4.14.1",
-		"@prompty/anthropic": "^2.0.0-beta.5",
+		"@prompty/anthropic": "^2.1.2",
 		"@prompty/core": "^2.0.0-beta.1",
-		"@prompty/foundry": "^2.0.0-beta.5",
+		"@prompty/foundry": "^2.1.2",
 		"@prompty/openai": "^2.0.0-beta.1",
 		"@types/js-yaml": "^4.0.9",
 		"glob": "^15.0.17",
-		"js-yaml": "^5.5.0",
-		"openai": "^7.10.0",
+		"js-yaml": "^5.6.1",
+		"openai": "^7.82.1",
 		"vscode-languageclient": "^12.0.0"
 	},
 	"devDependencies": {
-		"@types/vscode": "^1.136.0",
-		"@vscode/test-electron": "^3.1.0",
-		"prettier": "^3.9.6",
+		"@types/vscode": "^1.150.0",
+		"@vscode/test-electron": "^4.0.0",
+		"prettier": "^3.10.3",
 		"rimraf": "^6.1.6",
 		"typescript": "^5.9.3"
 	}
