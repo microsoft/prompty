@@ -2,7 +2,7 @@
 	"name": "prompty",
 	"displayName": "prompty",
 	"description": "",
-	"version": "1.20250513.100500",
+	"version": "1.20261228.1",
 	"engines": {
 		"vscode": "^1.98.0"
 	},
@@ -149,14 +149,14 @@
 		"package-pre": "vsce package --no-dependencies --allow-missing-repository --pre-release"
 	},
 	"devDependencies": {
-		"@eslint/js": "^10.0.1",
-		"@stylistic/eslint-plugin": "^6.1.1",
+		"@eslint/js": "^9.13.0",
+		"@stylistic/eslint-plugin": "^2.9.0",
 		"@types/mocha": "^10.0.6",
-		"@types/node": "^26",
-		"@vscode/vsce": "^4.1.1",
-		"eslint": "^10.17.0",
-		"js-yaml": "^5.6.1",
-		"mocha": "^12.0.3",
+		"@types/node": "^20",
+		"@vscode/vsce": "^3.3.2",
+		"eslint": "^9.13.0",
+		"js-yaml": "^4.1.0",
+		"mocha": "^10.3.0",
 		"typescript": "^5.8.2",
 		"typescript-eslint": "^8.26.0"
 	}

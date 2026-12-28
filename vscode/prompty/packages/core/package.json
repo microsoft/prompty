@@ -13,12 +13,12 @@
 		"vscode": "^1.98.0"
 	},
 	"dependencies": {
-		"glob": "^15.0.14",
-		"vscode-languageclient": "^12.0.0"
+		"glob": "^11.0.0",
+		"vscode-languageclient": "^9.0.1"
 	},
 	"devDependencies": {
 		"@types/vscode": "^1.150.0",
-		"@vscode/test-electron": "^4.0.0",
+		"@vscode/test-electron": "^2.3.9",
 		"prettier": "^3.10.3",
 		"rimraf": "^6.1.6",
 		"typescript": "^5.9.3"
