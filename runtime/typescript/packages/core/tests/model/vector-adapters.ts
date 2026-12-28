@@ -1374,22 +1374,11 @@ export const vectorAdapters = {
   },
 };
 
-// Every cross-runtime contract has a real TypeScript adapter above. The only
-// waivers are vectors whose fix is in flight; a waived vector that passes fails
-// the run, so each waiver must be removed once its fix lands.
-const pendingTruthinessFix =
-  "nunjucks treats empty arrays/objects as truthy; fixed by microsoft/prompty#584";
-export const vectorWaivers: Record<string, string> = {
-  "PromptConformance.render:truthiness_empty_list_is_falsy":
-    pendingTruthinessFix,
-  "PromptConformance.render:truthiness_empty_map_is_falsy":
-    pendingTruthinessFix,
-  "PromptConformance.render:truthiness_not_empty_list": pendingTruthinessFix,
-  "PromptConformance.render:truthiness_elif_skips_empty_list":
-    pendingTruthinessFix,
-  "PromptConformance.render:truthiness_and_with_empty_list":
-    pendingTruthinessFix,
-};
+// Every cross-runtime contract now has a real TypeScript adapter above; there
+// are no outstanding conformance gaps, so there are no waivers. A removed waiver
+// with no adapter fails hard ("@vector conformance never skips silently"), which
+// is exactly the signal that these are genuinely satisfied.
+export const vectorWaivers: Record<string, string> = {};
 
 export const vectorDoubles: Record<string, unknown> = {};
 

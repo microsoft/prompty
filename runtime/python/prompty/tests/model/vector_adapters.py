@@ -1290,11 +1290,7 @@ VECTOR_ADAPTERS: dict[str, Any] = {
 # Contracts introduced/tightened by Typra 0.12.0 that the Python runtime does not
 # yet satisfy against the canonical spec. Each waiver is an explicit, reasoned
 # conformance gap -- NOT a silent skip -- and is the honest "how done" signal.
-VECTOR_WAIVERS: dict[str, str] = {
-    # Strict-mode pre-render drops authored role attributes; fixed by microsoft/prompty#632.
-    "PromptConformance.prepare:strict_preserves_quoted_role_attribute": "strict attrs dropped (#632)",
-    "PromptConformance.prepare:strict_preserves_multiple_role_attributes": "strict attrs dropped (#632)",
-}
+VECTOR_WAIVERS: dict[str, str] = {}
 
 VECTOR_DOUBLES: dict[str, Any] = {}
 
