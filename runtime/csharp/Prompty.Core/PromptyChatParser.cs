@@ -74,15 +74,18 @@ public partial class PromptyChatParser : IParser, IPreRenderable
 
     public Task<List<Message>> ParseAsync(Agent agent, string rendered, Dictionary<string, object?>? context)
     {
-        var messages = Parse(rendered);
+        var messages = Parse(rendered, context?.GetValueOrDefault("nonce") as string);
         return Task.FromResult(messages);
     }
 
     /// <summary>
-    /// Synchronous parse implementation.
+    /// Synchronous parse implementation. When a strict-mode nonce is active (from
+    /// <paramref name="nonce"/> or a preceding <see cref="PreRender"/>), every role
+    /// marker must carry it.
     /// </summary>
-    internal List<Message> Parse(string rendered)
+    internal List<Message> Parse(string rendered, string? nonce = null)
     {
+        nonce ??= _renderNonce.Value;
         var messages = new List<Message>();
         var lines = rendered.Split('\n');
         string? currentRole = null;
@@ -97,7 +100,7 @@ public partial class PromptyChatParser : IParser, IPreRenderable
                 // Flush previous message
                 if (currentRole is not null)
                 {
-                    messages.Add(CreateMessage(currentRole, currentContent, currentAttrs));
+                    messages.Add(CreateMessage(currentRole, currentContent, currentAttrs, nonce));
                 }
 
                 currentRole = match.Groups[1].Value;
@@ -113,7 +116,7 @@ public partial class PromptyChatParser : IParser, IPreRenderable
         // Flush last message
         if (currentRole is not null)
         {
-            messages.Add(CreateMessage(currentRole, currentContent, currentAttrs));
+            messages.Add(CreateMessage(currentRole, currentContent, currentAttrs, nonce));
         }
         else if (currentContent.Count > 0)
         {
@@ -136,13 +139,13 @@ public partial class PromptyChatParser : IParser, IPreRenderable
     // Helpers
     // -----------------------------------------------------------------------
 
-    private Message CreateMessage(string role, List<string> contentLines, Dictionary<string, object?>? attrs)
+    private static Message CreateMessage(string role, List<string> contentLines, Dictionary<string, object?>? attrs, string? nonce)
     {
-        // Validate nonce if strict mode was used
-        if (_renderNonce.Value is not null && attrs is not null)
+        // Strict mode: every marker must carry the nonce, including bare markers with no attributes.
+        if (nonce is not null)
         {
             // Compare as strings — coercion may turn an all-digit nonce into a number.
-            if (!attrs.TryGetValue("nonce", out var foundNonce) || foundNonce?.ToString() != _renderNonce.Value)
+            if (attrs is null || !attrs.TryGetValue("nonce", out var foundNonce) || foundNonce?.ToString() != nonce)
             {
                 throw new InvalidOperationException(
                     $"Role marker injection detected: nonce mismatch for '{role}:' marker.");

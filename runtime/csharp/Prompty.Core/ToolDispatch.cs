@@ -362,25 +362,27 @@ public static class ToolDispatch
     {
         try
         {
-            var doc = System.Text.Json.JsonDocument.Parse(json);
-            var result = new Dictionary<string, object?>();
-            foreach (var prop in doc.RootElement.EnumerateObject())
-            {
-                result[prop.Name] = prop.Value.ValueKind switch
-                {
-                    System.Text.Json.JsonValueKind.String => prop.Value.GetString(),
-                    System.Text.Json.JsonValueKind.Number => prop.Value.GetDouble(),
-                    System.Text.Json.JsonValueKind.True => true,
-                    System.Text.Json.JsonValueKind.False => false,
-                    System.Text.Json.JsonValueKind.Null => null,
-                    _ => prop.Value.GetRawText(),
-                };
-            }
-            return result;
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object)
+                return null;
+            return (Dictionary<string, object?>)ToNative(doc.RootElement)!;
         }
         catch (System.Text.Json.JsonException)
         {
             return null;
         }
     }
+
+    // Nested arrays/objects become List/Dictionary so re-serialization keeps their JSON shape.
+    private static object? ToNative(System.Text.Json.JsonElement element) => element.ValueKind switch
+    {
+        System.Text.Json.JsonValueKind.Object => element.EnumerateObject()
+            .ToDictionary(p => p.Name, p => ToNative(p.Value)),
+        System.Text.Json.JsonValueKind.Array => element.EnumerateArray().Select(ToNative).ToList(),
+        System.Text.Json.JsonValueKind.String => element.GetString(),
+        System.Text.Json.JsonValueKind.Number => element.GetDouble(),
+        System.Text.Json.JsonValueKind.True => true,
+        System.Text.Json.JsonValueKind.False => false,
+        _ => null,
+    };
 }

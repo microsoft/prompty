@@ -152,7 +152,8 @@ public static class Pipeline
             string rendered;
             Dictionary<string, object?>? parserContext = null;
 
-            if (parser is IPreRenderable preRenderable)
+            // Strict mode defaults on; only an explicit `strict: false` skips the nonce pre-render.
+            if (parser is IPreRenderable preRenderable && agent.Template?.Format?.Strict != false)
             {
                 var (sanitized, ctx) = preRenderable.PreRender(agent.Instructions ?? "");
                 parserContext = ctx;
