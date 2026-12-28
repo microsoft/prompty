@@ -59,6 +59,29 @@ export class VirtualDocument implements TextDocument, FullTextDocument {
 		return this._document.getText(realRange);
 	}
 
+	// Virtual lines span real lines [_lineStart, _lineEnd] inclusive, matching getText().
+	getLineRange(line: number): Range {
+		if (line < 0) {
+			return { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+		}
+		if (line > this.lineCount) {
+			const last = this.getLineRange(this.lineCount);
+			return { start: last.end, end: last.end };
+		}
+		const real = this._document.getLineRange(line + this._lineStart);
+		return {
+			start: { line, character: real.start.character },
+			end: { line, character: real.end.character },
+		};
+	}
+
+	getEOLCharacters(line: number): string {
+		if (line < 0 || line > this.lineCount) {
+			return "";
+		}
+		return this._document.getEOLCharacters(line + this._lineStart);
+	}
+
 	positionAt(offset: number): Position {
 		const startOffset = this._document.offsetAt({ line: this._lineStart, character: 0 });
 		const realPosition = this._document.positionAt(startOffset + offset);
