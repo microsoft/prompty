@@ -203,7 +203,7 @@ function startLanguageServer(
 		documentSelector: [{ scheme: "file", language: "prompty", pattern: "**/*.prompty" }],
 		initializationOptions: {
 			basePath: context.asAbsolutePath("schemas"),
-			yamlSchemaPath: "Prompty.yaml",
+			yamlSchemaPath: "Agent.yaml",
 		},
 		// Don't auto-show the output channel — diagnostics appear inline in the editor
 		revealOutputChannelOn: RevealOutputChannelOn.Never,
