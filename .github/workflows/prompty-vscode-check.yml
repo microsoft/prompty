@@ -4,12 +4,14 @@ on:
   push:
     paths:
       - "vscode/prompty/**"
+      - ".github/workflows/prompty-vscode-check.yml"
     branches:
       - "vscode/*"
 
   pull_request:
     paths:
       - "vscode/prompty/**"
+      - ".github/workflows/prompty-vscode-check.yml"
 
   workflow_dispatch:
   workflow_call:
@@ -33,9 +35,13 @@ jobs:
         working-directory: ./vscode/prompty
         run: npm ci
 
-      - name: Compile
+      - name: Lint
         working-directory: ./vscode/prompty
-        run: npm run compile
+        run: npm run lint
+
+      - name: Compile and unit test
+        working-directory: ./vscode/prompty
+        run: npm run test:unit
 
       - name: Generate Grammar
         working-directory: ./vscode/prompty
