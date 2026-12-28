@@ -11,10 +11,10 @@
   },
   "dependencies": {
     "@astrojs/starlight": "^0.42.0",
-    "@mermaid-js/layout-elk": "^0.2.3",
+    "@mermaid-js/layout-elk": "^13.0.0",
     "astro": "^7.4.7",
-    "astro-mermaid": "^2.0.1",
-    "mermaid": "^11.17.2",
+    "astro-mermaid": "^2.2.2",
+    "mermaid": "^13.0.0",
     "sass": "^1.104.0",
     "sharp": "^0.35.5",
     "starlight-auto-sidebar": "^0.4.1"
