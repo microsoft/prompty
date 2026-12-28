@@ -21,6 +21,7 @@
 	"devDependencies": {
 		"ts-loader": "^9.5.2",
 		"ts-node": "^10.9.2",
+		"typescript": "~5.9.3",
 		"umd-compat-loader": "^2.1.2",
 		"webpack": "^5.114.4",
 		"webpack-cli": "^6.0.1"

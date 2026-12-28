@@ -2,7 +2,7 @@
 	"name": "prompty",
 	"displayName": "prompty",
 	"description": "",
-	"version": "1.20261228.1",
+	"version": "1.20250513.100500",
 	"engines": {
 		"vscode": "^1.98.0"
 	},
