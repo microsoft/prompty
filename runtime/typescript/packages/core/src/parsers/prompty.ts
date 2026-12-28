@@ -49,7 +49,12 @@ export class PromptyChatParser implements Parser {
         const m = BOUNDARY_RE.exec(line.trim());
         if (m) {
           const role = m[1].trim().toLowerCase();
-          return `${role}[nonce="${nonce}"]:\n`;
+          // Keep authored attributes; the nonce goes last so it wins over a same-named one.
+          const authored = m[2]
+            ? m[2].slice(1, -1).trim().replace(/,$/, "")
+            : "";
+          const attrs = authored ? `${authored}, ` : "";
+          return `${role}[${attrs}nonce="${nonce}"]:\n`;
         }
         return line;
       })
