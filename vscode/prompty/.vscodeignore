@@ -16,3 +16,4 @@ packages/trace/*.json
 packages/core/out/*.js
 packages/core/out/test/**
 !packages/core/out/extension.bundle.js
+**/*.tsbuildinfo

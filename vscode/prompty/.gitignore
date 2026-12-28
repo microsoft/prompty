@@ -4,3 +4,4 @@ client/server
 .vscode-test
 *.vsix
 mypy_cache/
+*.tsbuildinfo
