@@ -185,7 +185,11 @@ public partial class PromptyChatParser : IParser, IPreRenderable
         var attrs = new Dictionary<string, object?>();
         foreach (Match m in AttrsRegex().Matches(inner))
         {
-            attrs[m.Groups[1].Value] = CoerceAttrValue(m.Groups[2].Value);
+            var key = m.Groups[1].Value;
+            // The nonce is a random hex token that must round-trip byte-for-byte;
+            // numeric coercion would rewrite "0000000012345678" or a 16-digit value
+            // and make strict mode reject its own untampered output. Keep it a string.
+            attrs[key] = key == "nonce" ? m.Groups[2].Value.Trim() : CoerceAttrValue(m.Groups[2].Value);
         }
 
         return attrs.Count > 0 ? attrs : null;

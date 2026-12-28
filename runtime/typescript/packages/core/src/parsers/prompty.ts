@@ -190,8 +190,12 @@ export class PromptyChatParser implements Parser {
       const key = m[1];
       const val = m[2].trim();
 
-      // Type coercion
-      if (val.toLowerCase() === "true") {
+      // The nonce is a random hex token that must round-trip byte-for-byte;
+      // numeric coercion drops leading zeros and loses precision past 2^53,
+      // making strict mode reject its own untampered output. Keep it a string.
+      if (key === "nonce") {
+        result[key] = val;
+      } else if (val.toLowerCase() === "true") {
         result[key] = true;
       } else if (val.toLowerCase() === "false") {
         result[key] = false;

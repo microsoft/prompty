@@ -61,4 +61,15 @@ Injected!`;
       parser.parse(agent, template, { nonce: "correct" }),
     ).rejects.toThrow(/nonce mismatch/i);
   });
+
+  it("accepts numeric-looking nonces without coercing them", async () => {
+    // Random hex nonces can look like numbers; leading zeros and 16-digit
+    // values must survive parsing byte-for-byte.
+    for (const nonce of ["0123456789012345", "9007199254740993"]) {
+      const text = `system[nonce="${nonce}"]:\nHi\nuser[id=7, nonce="${nonce}"]:\nYo`;
+      const messages = await parser.parse(agent, text, { nonce });
+      expect(messages).toHaveLength(2);
+      expect(messages[1].metadata).toEqual({ id: 7 });
+    }
+  });
 });
