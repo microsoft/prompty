@@ -24,6 +24,7 @@
     "@types/node": "^26",
     "ts-loader": "^9.6.2",
     "ts-node": "^10.9.2",
+    "typescript": "^5.9.3",
     "umd-compat-loader": "^2.1.2",
     "webpack": "^5.110.3",
     "webpack-cli": "^7.2.3"
