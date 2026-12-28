@@ -199,7 +199,7 @@ pub fn resolve_bindings(
 
 /// Attempt to parse JSON with fallback strategies per spec §9.8.
 /// Returns Ok(value) on success, or Err(error_message) if all strategies fail.
-fn resilient_json_parse(raw: &str) -> Result<serde_json::Value, String> {
+pub fn resilient_json_parse(raw: &str) -> Result<serde_json::Value, String> {
     // Strategy 1: Direct parse
     if let Ok(v) = serde_json::from_str(raw) {
         return Ok(v);

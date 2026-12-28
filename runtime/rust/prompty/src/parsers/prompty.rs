@@ -54,7 +54,23 @@ impl Parser for PromptyChatParser {
                 let trimmed = line.trim();
                 if let Some(caps) = BOUNDARY_RE.captures(trimmed) {
                     let role = caps.get(1).unwrap().as_str().to_lowercase();
-                    format!("{role}[nonce=\"{nonce}\"]:\n")
+                    // Keep authored attributes; the nonce is appended last.
+                    let inner = caps
+                        .get(2)
+                        .map(|m| {
+                            let s = m.as_str();
+                            s[1..s.len() - 1]
+                                .trim()
+                                .trim_end_matches(',')
+                                .trim()
+                                .to_string()
+                        })
+                        .unwrap_or_default();
+                    if inner.is_empty() {
+                        format!("{role}[nonce=\"{nonce}\"]:\n")
+                    } else {
+                        format!("{role}[{inner}, nonce=\"{nonce}\"]:\n")
+                    }
                 } else {
                     line.to_string()
                 }

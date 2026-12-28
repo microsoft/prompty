@@ -351,8 +351,17 @@ pub async fn parse(
     );
     span.emit("inputs", &json!(rendered));
 
+    // The built-in prompty parser is always available; a nonce context from
+    // strict-mode pre_render must reach it so injected role markers are rejected.
     let result = if parser_kind == "prompty" {
-        Ok(parse_chat(rendered))
+        if context.is_some() {
+            use crate::interfaces::Parser as _;
+            crate::parsers::PromptyChatParser
+                .parse(agent, rendered, context)
+                .await
+        } else {
+            Ok(parse_chat(rendered))
+        }
     } else {
         registry::invoke_parser(&parser_kind, agent, rendered, context).await
     };
