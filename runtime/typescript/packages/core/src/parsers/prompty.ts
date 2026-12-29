@@ -36,7 +36,7 @@ const BOUNDARY_RE = new RegExp(
 );
 
 // Attribute key=value regex
-const ATTR_RE = /(\w+)\s*=\s*"?([^",]*)"?/g;
+const ATTR_RE = /(\w+)\s*=\s*(?:"([^"]*)"|([^",]*))/g;
 
 export class PromptyChatParser implements Parser {
   // ---- preRender (optional sanitization) ----
@@ -188,7 +188,7 @@ export class PromptyChatParser implements Parser {
     const re = new RegExp(ATTR_RE.source, ATTR_RE.flags);
     while ((m = re.exec(inner)) !== null) {
       const key = m[1];
-      const val = m[2].trim();
+      const val = (m[2] ?? m[3]).trim();
 
       // The nonce is a random hex token that must round-trip byte-for-byte;
       // numeric coercion drops leading zeros and loses precision past 2^53,
