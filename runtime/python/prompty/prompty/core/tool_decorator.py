@@ -194,9 +194,18 @@ def tool(
         if register:
             register_tool(tool_def.name, func)
 
-        @functools.wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
-            return func(*args, **kwargs)
+        # The wrapper must stay a coroutine function, or dispatch would not await it.
+        if inspect.iscoroutinefunction(func):
+
+            @functools.wraps(func)
+            async def wrapper(*args: Any, **kwargs: Any) -> Any:
+                return await func(*args, **kwargs)
+
+        else:
+
+            @functools.wraps(func)
+            def wrapper(*args: Any, **kwargs: Any) -> Any:
+                return func(*args, **kwargs)
 
         # Copy __tool__ to wrapper
         wrapper.__tool__ = tool_def  # type: ignore[attr-defined]
