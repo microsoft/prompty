@@ -2,6 +2,36 @@
 
 All notable changes to the Prompty Python runtime will be documented here.
 
+## [2.2.0](https://github.com/microsoft/prompty/compare/python/2.1.3...python/2.2.0) (2026-12-29)
+
+
+### ⚠ Behavior change: `model.id` is now required
+
+Prompty no longer picks a default model. A call whose `.prompty` has no `model.id` (or an empty / whitespace one) now raises `ModelIdRequiredError` (a `ValueError`, kind `model_id_required`) **before any request is sent**, for every provider (OpenAI, Azure OpenAI / Foundry, Anthropic) and API type. Loading the file still succeeds; the error is raised when the prompt is called. This ships as a minor release on purpose.
+
+**How to fix your `.prompty`:** set `model.id` explicitly. For Azure OpenAI and Foundry, use your deployment name.
+
+```yaml
+model:
+  id: gpt-4o-mini   # OpenAI model name, or your Azure OpenAI / Foundry deployment name
+  provider: openai
+```
+
+**Embeddings deprecation:** OpenAI embedding calls without `model.id` still fall back to `text-embedding-ada-002` and emit a `FutureWarning` tagged `model_id_missing_embedding_default`. **This fallback becomes an error in 2.3.0.** Azure OpenAI / Foundry embeddings have no fallback.
+
+**Options are sent as written:** the model-name reasoning guard is gone, so `reasoningEffort` and sampling options such as `temperature` are no longer silently dropped for some models. An option the provider doesn't support now fails with the provider's error.
+
+### Features
+
+* require explicit model.id and remove default models ([#643](https://github.com/microsoft/prompty/pull/643)) ([acb0b5d](https://github.com/microsoft/prompty/commit/acb0b5d1c2176b90bfb35aeb84f1458325495764)), closes [#627](https://github.com/microsoft/prompty/issues/627)
+
+
+### Bug Fixes
+
+* commit the final assistant message on delegated Responses turns ([#610](https://github.com/microsoft/prompty/pull/610)) ([1d94fba](https://github.com/microsoft/prompty/commit/1d94fbaf140062a41e9c6cf57120bbc7fb237da1))
+* **python:** avoid ReDoS when stripping fences from tool arguments ([#582](https://github.com/microsoft/prompty/pull/582)) ([b4582f0](https://github.com/microsoft/prompty/commit/b4582f03862a188e9fd75ed9941a0ce24df6d2d5)), closes [#581](https://github.com/microsoft/prompty/issues/581)
+* **python:** keep role attributes in strict mode ([#632](https://github.com/microsoft/prompty/pull/632)) ([943beb1](https://github.com/microsoft/prompty/commit/943beb134efdd0ddefbaf5097a0efc06937182e4))
+
 ## [2.1.3](https://github.com/microsoft/prompty/compare/python/2.1.2...python/2.1.3) (2026-12-26)
 
 

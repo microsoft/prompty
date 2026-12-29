@@ -1,6 +1,6 @@
 {
   "name": "@prompty/openai",
-  "version": "2.1.3",
+  "version": "2.2.0",
   "description": "OpenAI provider for Prompty — executor and processor for OpenAI APIs",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -45,14 +45,14 @@
     "node": ">=18.0.0"
   },
   "peerDependencies": {
-    "@prompty/core": "^2.1.3"
+    "@prompty/core": "^2.2.0"
   },
   "dependencies": {
-    "@prompty/core": "^2.1.3",
+    "@prompty/core": "^2.2.0",
     "openai": "^7.82.1"
   },
   "devDependencies": {
-    "@prompty/core": "^2.1.3",
+    "@prompty/core": "^2.2.0",
     "@types/node": "^26.6.12",
     "dotenv": "^18.0.10",
     "tsup": "^9.0.0",
