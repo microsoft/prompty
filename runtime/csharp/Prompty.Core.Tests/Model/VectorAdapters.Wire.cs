@@ -267,6 +267,10 @@ public static partial class VectorAdapters
             msgArr.Add(SerializeToNode(wire));
         }
         body["messages"] = msgArr;
+        // The SDK selects streaming by method rather than a body field (§7.1.5), so the
+        // seam reports the production streaming decision as the wire `stream` flag.
+        if (Streaming.IsRequested(agent))
+            body["stream"] = true;
         return body;
     }
 
@@ -283,7 +287,7 @@ public static partial class VectorAdapters
     {
         // Mirrors the executor: text is extracted from messages; a single text becomes a
         // string, multiple become an array.
-        var texts = messages.Select(m => m.Text).ToList();
+        var texts = WireFormat.EmbeddingInputs(messages);
         JsonNode input = texts.Count == 1
             ? JsonValue.Create(texts[0])!
             : new JsonArray(texts.Select(t => (JsonNode)JsonValue.Create(t)!).ToArray());

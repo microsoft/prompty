@@ -26,7 +26,8 @@ public class OpenAIExecutor : IExecutor
         // §7.0: select before any client/auth/URL setup so a missing id fails as model_id_required.
         var model = ModelSelection.SelectModelId(agent, apiType);
         var client = CreateClient(agent);
-        var streaming = agent.Metadata?.TryGetValue("stream", out var streamVal) == true && streamVal is true;
+        // additionalProperties.stream is canonical; legacy Metadata["stream"] is the fallback.
+        var streaming = Streaming.IsRequested(agent);
 
         return apiType switch
         {
@@ -153,7 +154,7 @@ public class OpenAIExecutor : IExecutor
         OpenAIClient client, string model, List<Message> messages)
     {
         var embeddingClient = client.GetEmbeddingClient(model);
-        var inputs = messages.Select(m => m.Text).ToList();
+        var inputs = WireFormat.EmbeddingInputs(messages);
         var result = await embeddingClient.GenerateEmbeddingsAsync(inputs);
         return result.Value;
     }

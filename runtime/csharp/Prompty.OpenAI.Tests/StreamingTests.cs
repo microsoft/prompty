@@ -210,7 +210,155 @@ public class StreamingTests : IDisposable
         Assert.False(streamVal);
     }
 
+    // --- Streaming via model.options.additionalProperties.stream (loaded frontmatter) ---
+
+    [Fact]
+    public async Task AdditionalPropertiesStream_FromPromptyFile_StreamsChat()
+    {
+        const string sse =
+            "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"gpt-4\"," +
+            "\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Hi\"},\"finish_reason\":null}]}\n\n" +
+            "data: [DONE]\n\n";
+        using var server = new SseStubServer(sse);
+        var path = WritePrompty($"""
+            ---
+            name: stream-option
+            model:
+              id: gpt-4
+              provider: openai
+              apiType: chat
+              connection:
+                kind: key
+                apiKey: test-key
+                endpoint: {server.BaseUrl}v1
+              options:
+                additionalProperties:
+                  stream: true
+            ---
+            user:
+            Hi
+            """);
+        try
+        {
+            var agent = PromptyLoader.Load(path);
+            var messages = new List<Message> { new() { Role = Role.User, Parts = [new TextPart { Value = "Hi" }] } };
+
+            var result = await new OpenAIExecutor().ExecuteAsync(agent, messages);
+
+            var stream = Assert.IsType<PromptyStream>(result);
+            var chunks = new List<object>();
+            await foreach (var chunk in stream)
+                chunks.Add(chunk);
+            Assert.NotEmpty(chunks);
+            Assert.Equal(1, server.RequestCount);
+            Assert.True(server.LastBody!.RootElement.GetProperty("stream").GetBoolean());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void StreamingIsRequested_AdditionalPropertiesWinOverMetadata()
+    {
+        var agent = TestHelpers.CreateAgent(options: new ModelOptions
+        {
+            AdditionalProperties = new Dictionary<string, object?> { ["stream"] = false },
+        });
+        agent.Metadata = new Dictionary<string, object?> { ["stream"] = true };
+        Assert.False(Streaming.IsRequested(agent));
+
+        agent.Model!.Options!.AdditionalProperties = new Dictionary<string, object?> { ["stream"] = true };
+        agent.Metadata = new Dictionary<string, object?> { ["stream"] = false };
+        Assert.True(Streaming.IsRequested(agent));
+    }
+
+    [Fact]
+    public void StreamingIsRequested_LegacyMetadataUsedWhenOptionAbsent()
+    {
+        var agent = TestHelpers.CreateAgent();
+        Assert.False(Streaming.IsRequested(agent));
+
+        agent.Metadata = new Dictionary<string, object?> { ["stream"] = true };
+        Assert.True(Streaming.IsRequested(agent));
+    }
+
+    [Fact]
+    public void BuildOptions_DoesNotForwardStreamAsPassthrough()
+    {
+        var agent = TestHelpers.CreateAgent(options: new ModelOptions
+        {
+            AdditionalProperties = new Dictionary<string, object?> { ["stream"] = true, ["user"] = "u1" },
+        });
+
+        var options = WireFormat.BuildOptions(agent);
+        var json = System.ClientModel.Primitives.ModelReaderWriter.Write(
+            options, System.ClientModel.Primitives.ModelReaderWriterOptions.Json).ToString();
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+
+        Assert.False(doc.RootElement.TryGetProperty("stream", out _));
+        Assert.Equal("u1", doc.RootElement.GetProperty("user").GetString());
+    }
+
     // --- Helpers ---
+
+    private static string WritePrompty(string content)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, $"stream-{Guid.NewGuid():N}.prompty");
+        File.WriteAllText(path, content);
+        return path;
+    }
+
+    /// <summary>Minimal local HTTP stub that answers every request with an SSE body.</summary>
+    private sealed class SseStubServer : IDisposable
+    {
+        private readonly System.Net.HttpListener _listener = new();
+        private readonly string _body;
+
+        public SseStubServer(string body)
+        {
+            _body = body;
+            var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            probe.Start();
+            var port = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+            BaseUrl = $"http://localhost:{port}/";
+            _listener.Prefixes.Add(BaseUrl);
+            _listener.Start();
+            _ = Task.Run(ServeAsync);
+        }
+
+        public string BaseUrl { get; }
+        public int RequestCount { get; private set; }
+        public System.Text.Json.JsonDocument? LastBody { get; private set; }
+
+        private async Task ServeAsync()
+        {
+            while (_listener.IsListening)
+            {
+                System.Net.HttpListenerContext ctx;
+                try { ctx = await _listener.GetContextAsync(); }
+                catch (Exception) { return; }
+
+                using (var reader = new StreamReader(ctx.Request.InputStream))
+                    LastBody = System.Text.Json.JsonDocument.Parse(await reader.ReadToEndAsync());
+                RequestCount++;
+
+                var bytes = System.Text.Encoding.UTF8.GetBytes(_body);
+                ctx.Response.ContentType = "text/event-stream";
+                ctx.Response.ContentLength64 = bytes.Length;
+                await ctx.Response.OutputStream.WriteAsync(bytes);
+                ctx.Response.Close();
+            }
+        }
+
+        public void Dispose()
+        {
+            _listener.Stop();
+            _listener.Close();
+        }
+    }
 
     private static async IAsyncEnumerable<object> ToAsyncEnumerable<T>(IEnumerable<T> source) where T : notnull
     {

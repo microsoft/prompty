@@ -21,7 +21,8 @@ public class AnthropicExecutor : IExecutor
 
     public async Task<object> ExecuteAsync(Core.Agent agent, List<Message> messages)
     {
-        var streaming = agent.Metadata?.TryGetValue("stream", out var streamVal) == true && streamVal is true;
+        // additionalProperties.stream is canonical; legacy Metadata["stream"] is the fallback.
+        var streaming = Streaming.IsRequested(agent);
 
         if (streaming)
             return ExecuteStreamAsync(agent, messages);

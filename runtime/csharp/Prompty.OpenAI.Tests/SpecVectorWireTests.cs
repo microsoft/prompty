@@ -174,7 +174,7 @@ public class SpecVectorWireTests
         var messages = BuildMessages(input);
 
         // The executor extracts text from messages for embedding
-        var texts = messages.Select(m => m.Text).ToList();
+        var texts = WireFormat.EmbeddingInputs(messages);
 
         // Expected body has "input" field
         var expectedInput = expectedBody.GetProperty("input");
