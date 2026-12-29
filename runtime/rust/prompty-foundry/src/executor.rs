@@ -37,40 +37,8 @@ impl Executor for FoundryExecutor {
         let api_type = prompty::model_access::model_api_type(&agent.model);
         prompty::model_selection::select_model_id(agent, &api_type)?;
 
-        let body = match api_type.as_str() {
-            "chat" | "agent" => wire::build_chat_args(agent, messages)?,
-            "embedding" => wire::build_embedding_args(agent, messages)?,
-            "image" => wire::build_image_args(agent, messages)?,
-            other => {
-                return Err(InvokerError::Execute(
-                    format!("Unsupported apiType: {other}").into(),
-                ));
-            }
-        };
-
-        let (url, auth_header) = build_azure_request(agent, &api_type).await?;
-
-        let client = &*HTTP_CLIENT;
-        let response = client
-            .post(&url)
-            .header(auth_header.0, auth_header.1)
-            .header("Content-Type", "application/json")
-            .json(&body)
-            .send()
-            .await
-            .map_err(|e| InvokerError::Execute(format!("HTTP request failed: {e}").into()))?;
-
-        if !response.status().is_success() {
-            let status = response.status();
-            let body_text = response
-                .text()
-                .await
-                .unwrap_or_else(|_| "unable to read body".to_string());
-            return Err(InvokerError::http_status_error(
-                status.as_u16(),
-                format!("Azure OpenAI API error (HTTP {status}): {body_text}"),
-            ));
-        }
+        let body = build_request_body(agent, messages, &api_type)?;
+        let response = send_request(agent, &api_type, &body).await?;
 
         let result: Value = response
             .json()
@@ -82,12 +50,35 @@ impl Executor for FoundryExecutor {
 
     fn format_tool_messages(
         &self,
-        _raw_response: &Value,
+        raw_response: &Value,
         tool_calls: &[prompty::types::ToolCall],
         tool_results: &[String],
         _text_content: Option<&str>,
     ) -> Vec<Message> {
-        wire::format_tool_messages(tool_calls, tool_results)
+        if raw_response.get("object").and_then(Value::as_str) == Some("response") {
+            wire::format_responses_tool_messages(raw_response, tool_calls, tool_results)
+        } else {
+            wire::format_tool_messages(tool_calls, tool_results)
+        }
+    }
+
+    fn format_stream_tool_messages(
+        &self,
+        raw_chunks: &[Value],
+        tool_calls: &[prompty::types::ToolCall],
+        tool_results: &[String],
+        _text_content: Option<&str>,
+    ) -> Vec<Message> {
+        if raw_chunks.iter().any(|chunk| {
+            chunk
+                .get("type")
+                .and_then(Value::as_str)
+                .is_some_and(|event_type| event_type.starts_with("response."))
+        }) {
+            wire::format_stream_responses_tool_messages(raw_chunks, tool_calls, tool_results)
+        } else {
+            wire::format_tool_messages(tool_calls, tool_results)
+        }
     }
 
     async fn execute_stream(
@@ -97,40 +88,21 @@ impl Executor for FoundryExecutor {
     ) -> Result<std::pin::Pin<Box<dyn futures::Stream<Item = Value> + Send>>, InvokerError> {
         let api_type = prompty::model_access::model_api_type(&agent.model);
         prompty::model_selection::select_model_id(agent, &api_type)?;
-        if api_type != "chat" && api_type != "agent" {
+        if !matches!(api_type.as_str(), "chat" | "agent" | "responses") {
             return Err(InvokerError::Execute(
-                format!("Foundry streaming only supports apiType 'chat', got: {api_type}").into(),
+                format!(
+                    "Foundry streaming only supports apiType 'chat' or 'responses', got: {api_type}"
+                )
+                .into(),
             ));
         }
 
-        let mut body = wire::build_chat_args(agent, messages)?;
-        // Force stream: true and request terminal usage so the done event
-        // reports token counts (Azure omits usage from the stream otherwise).
+        let mut body = build_request_body(agent, messages, &api_type)?;
+        // Force stream: true; for chat, also request terminal usage so the
+        // done event reports token counts (Azure omits usage otherwise).
         wire::enable_streaming(&mut body, &api_type);
 
-        let (url, auth_header) = build_azure_request(agent, &api_type).await?;
-
-        let client = &*HTTP_CLIENT;
-        let response = client
-            .post(&url)
-            .header(auth_header.0, auth_header.1)
-            .header("Content-Type", "application/json")
-            .json(&body)
-            .send()
-            .await
-            .map_err(|e| InvokerError::Execute(format!("HTTP request failed: {e}").into()))?;
-
-        if !response.status().is_success() {
-            let status = response.status();
-            let body_text = response
-                .text()
-                .await
-                .unwrap_or_else(|_| "unable to read body".to_string());
-            return Err(InvokerError::http_status_error(
-                status.as_u16(),
-                format!("Azure OpenAI API error (HTTP {status}): {body_text}"),
-            ));
-        }
+        let response = send_request(agent, &api_type, &body).await?;
 
         // Reuse OpenAI SSE parser — Azure uses the same SSE format
         let byte_stream = response.bytes_stream();
@@ -138,6 +110,56 @@ impl Executor for FoundryExecutor {
     }
 }
 
+/// Build the OpenAI-compatible request body for the given API type.
+fn build_request_body(
+    agent: &Agent,
+    messages: &[Message],
+    api_type: &str,
+) -> Result<Value, InvokerError> {
+    Ok(match api_type {
+        "chat" | "agent" => wire::build_chat_args(agent, messages)?,
+        "responses" => wire::build_responses_args(agent, messages)?,
+        "embedding" => wire::build_embedding_args(agent, messages)?,
+        "image" => wire::build_image_args(agent, messages)?,
+        other => {
+            return Err(InvokerError::Execute(
+                format!("Unsupported apiType: {other}").into(),
+            ));
+        }
+    })
+}
+
+/// POST `body` to the Azure endpoint for `api_type`, mapping HTTP failures.
+async fn send_request(
+    agent: &Agent,
+    api_type: &str,
+    body: &Value,
+) -> Result<reqwest::Response, InvokerError> {
+    let (url, auth_header) = build_azure_request(agent, api_type).await?;
+
+    let response = HTTP_CLIENT
+        .post(&url)
+        .header(auth_header.0, auth_header.1)
+        .header("Content-Type", "application/json")
+        .json(body)
+        .send()
+        .await
+        .map_err(|e| InvokerError::Execute(format!("HTTP request failed: {e}").into()))?;
+
+    if !response.status().is_success() {
+        let status = response.status();
+        let body_text = response
+            .text()
+            .await
+            .unwrap_or_else(|_| "unable to read body".to_string());
+        return Err(InvokerError::http_status_error(
+            status.as_u16(),
+            format!("Azure OpenAI API error (HTTP {status}): {body_text}"),
+        ));
+    }
+
+    Ok(response)
+}
 // ---------------------------------------------------------------------------
 // URL construction and auth
 // ---------------------------------------------------------------------------
@@ -182,6 +204,7 @@ async fn build_azure_request(
 
     let path = match api_type {
         "chat" | "agent" => "chat/completions",
+        "responses" => "responses",
         "embedding" => "embeddings",
         "image" => "images/generations",
         other => {
@@ -193,17 +216,21 @@ async fn build_azure_request(
 
     let conn = resolve_connection(agent)?;
     let kind = conn.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+    let endpoint = endpoint.trim_end_matches('/');
     let url = if kind == "foundry" {
-        format!("{}/{}", endpoint.trim_end_matches('/'), path)
+        format!("{endpoint}/{path}")
+    } else if api_type == "responses" {
+        // The Responses API is not deployment-scoped on Azure: it lives on the
+        // OpenAI/v1 surface and takes the deployment name as `model` in the body.
+        let base = if endpoint.ends_with("/openai/v1") {
+            endpoint.to_string()
+        } else {
+            format!("{endpoint}/openai/v1")
+        };
+        format!("{base}/{path}")
     } else {
         let api_version = get_api_version(agent);
-        format!(
-            "{}/openai/deployments/{}/{}?api-version={}",
-            endpoint.trim_end_matches('/'),
-            deployment,
-            path,
-            api_version,
-        )
+        format!("{endpoint}/openai/deployments/{deployment}/{path}?api-version={api_version}")
     };
 
     let auth_header = get_auth_header(agent).await?;
@@ -688,6 +715,238 @@ mod tests {
         assert!(result.is_err());
     }
 
+    // --- Responses API ---
+
+    /// Captured HTTP request seen by the mock server.
+    struct CapturedRequest {
+        request_line: String,
+        headers: String,
+        body: Value,
+    }
+
+    /// Serve a single HTTP request, replying with `content_type` + `body`.
+    async fn serve_once(
+        content_type: &'static str,
+        body: String,
+    ) -> (String, tokio::task::JoinHandle<CapturedRequest>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut raw = Vec::new();
+            let mut buffer = [0u8; 4096];
+            let (head, body_start) = loop {
+                let n = socket.read(&mut buffer).await.unwrap();
+                assert!(n > 0, "connection closed before request headers");
+                raw.extend_from_slice(&buffer[..n]);
+                if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+                    break (String::from_utf8_lossy(&raw[..pos]).to_string(), pos + 4);
+                }
+            };
+            let content_length = head
+                .lines()
+                .find_map(|line| {
+                    let (name, value) = line.split_once(':')?;
+                    name.eq_ignore_ascii_case("content-length")
+                        .then(|| value.trim().parse::<usize>().unwrap())
+                })
+                .unwrap_or(0);
+            while raw.len() < body_start + content_length {
+                let n = socket.read(&mut buffer).await.unwrap();
+                assert!(n > 0, "connection closed before request body");
+                raw.extend_from_slice(&buffer[..n]);
+            }
+            let response = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: {content_type}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+            socket.shutdown().await.unwrap();
+
+            let (request_line, headers) = head.split_once("\r\n").unwrap_or((&head, ""));
+            CapturedRequest {
+                request_line: request_line.to_string(),
+                headers: headers.to_ascii_lowercase(),
+                body: serde_json::from_slice(&raw[body_start..body_start + content_length])
+                    .unwrap(),
+            }
+        });
+        (format!("http://{address}"), server)
+    }
+
+    fn responses_agent(endpoint: &str) -> Agent {
+        make_agent(json!({
+            "id": "my-gpt-deployment",
+            "provider": "foundry",
+            "apiType": "responses",
+            "connection": { "kind": "key", "endpoint": endpoint, "apiKey": "azure-key" },
+            "options": { "temperature": 0.2 }
+        }))
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_build_url_responses_api_key_uses_openai_v1_surface() {
+        let agent = responses_agent("https://myresource.openai.azure.com/");
+        let (url, (header, value)) = build_azure_request(&agent, "responses").await.unwrap();
+        assert_eq!(
+            url,
+            "https://myresource.openai.azure.com/openai/v1/responses"
+        );
+        assert_eq!((header, value.as_str()), ("api-key", "azure-key"));
+
+        let agent = responses_agent("https://myresource.openai.azure.com/openai/v1");
+        let (url, _) = build_azure_request(&agent, "responses").await.unwrap();
+        assert_eq!(
+            url,
+            "https://myresource.openai.azure.com/openai/v1/responses"
+        );
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_build_url_responses_foundry_connection() {
+        let agent = make_agent(json!({
+            "id": "gpt-4o",
+            "apiType": "responses",
+            "connection": {
+                "kind": "foundry",
+                "endpoint": "https://myresource.services.ai.azure.com/api/projects/my-project",
+                "bearerToken": "caller-token"
+            }
+        }));
+        let (url, (header, value)) = build_azure_request(&agent, "responses").await.unwrap();
+        assert_eq!(
+            url,
+            "https://myresource.openai.azure.com/openai/v1/responses"
+        );
+        assert_eq!(header, "Authorization");
+        assert_eq!(value, ["Bearer", "caller-token"].join(" "));
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_execute_responses_posts_to_v1_with_deployment_as_model() {
+        use prompty::interfaces::Processor;
+
+        let response = json!({
+            "object": "response",
+            "id": "resp_1",
+            "status": "completed",
+            "output": [{
+                "type": "message",
+                "role": "assistant",
+                "content": [{ "type": "output_text", "text": "Hello from Foundry Responses" }]
+            }]
+        });
+        let (endpoint, server) = serve_once("application/json", response.to_string()).await;
+        let agent = responses_agent(&endpoint);
+        let messages = [
+            Message::with_text(prompty::Role::System, "Be brief."),
+            Message::with_text(prompty::Role::User, "hi"),
+        ];
+
+        let raw = FoundryExecutor.execute(&agent, &messages).await.unwrap();
+        let request = server.await.unwrap();
+
+        assert_eq!(request.request_line, "POST /openai/v1/responses HTTP/1.1");
+        assert!(request.headers.contains("api-key: azure-key"));
+        assert_eq!(request.body["model"], "my-gpt-deployment");
+        assert!(request.body["input"].is_array());
+        assert!(request.body.get("messages").is_none());
+        assert!(request.body.get("stream").is_none());
+
+        let result = crate::FoundryProcessor.process(&agent, raw).await.unwrap();
+        assert_eq!(result, "Hello from Foundry Responses");
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_execute_stream_responses() {
+        use futures::StreamExt;
+        use prompty::interfaces::Processor;
+
+        let events = [
+            json!({"type": "response.created", "response": {"id": "resp_1", "status": "in_progress"}}),
+            json!({"type": "response.output_text.delta", "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": "Hello"}),
+            json!({"type": "response.output_text.delta", "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": " stream"}),
+            json!({"type": "response.completed", "response": {"id": "resp_1", "status": "completed"}}),
+        ];
+        let sse: String = events
+            .iter()
+            .map(|event| {
+                format!(
+                    "event: {}\ndata: {event}\n\n",
+                    event["type"].as_str().unwrap()
+                )
+            })
+            .collect();
+        let (endpoint, server) = serve_once("text/event-stream", sse).await;
+        let agent = responses_agent(&endpoint);
+        let messages = [Message::with_text(prompty::Role::User, "hi")];
+
+        let stream = FoundryExecutor
+            .execute_stream(&agent, &messages)
+            .await
+            .unwrap();
+        let mut processed = crate::FoundryProcessor.process_stream(stream).unwrap();
+        let mut text = String::new();
+        while let Some(chunk) = processed.next().await {
+            if let prompty::types::StreamChunk::Text(value) = chunk {
+                text.push_str(&value);
+            }
+        }
+        let request = server.await.unwrap();
+
+        assert_eq!(text, "Hello stream");
+        assert_eq!(request.request_line, "POST /openai/v1/responses HTTP/1.1");
+        assert_eq!(request.body["model"], "my-gpt-deployment");
+        assert_eq!(request.body["stream"], true);
+        assert!(request.body.get("stream_options").is_none());
+    }
+
+    #[test]
+    fn test_responses_tool_messages_preserve_function_call_items() {
+        let calls = vec![prompty::types::ToolCall {
+            id: "call_1".to_string(),
+            name: "lookup".to_string(),
+            arguments: "{}".to_string(),
+        }];
+        let item = json!({
+            "type": "function_call",
+            "id": "fc_1",
+            "call_id": "call_1",
+            "name": "lookup",
+            "arguments": "{}",
+            "status": "completed"
+        });
+
+        let messages = FoundryExecutor.format_tool_messages(
+            &json!({ "object": "response", "output": [item.clone()] }),
+            &calls,
+            &["result".to_string()],
+            None,
+        );
+        assert_eq!(
+            messages[0].metadata["responses_function_call"]["id"],
+            "fc_1"
+        );
+        assert!(messages[0].metadata.get("tool_calls").is_none());
+
+        let messages = FoundryExecutor.format_stream_tool_messages(
+            &[json!({ "type": "response.output_item.done", "output_index": 0, "item": item })],
+            &calls,
+            &["result".to_string()],
+            None,
+        );
+        assert_eq!(
+            messages[0].metadata["responses_function_call"]["id"],
+            "fc_1"
+        );
+        assert!(messages[0].metadata.get("tool_calls").is_none());
+    }
     // --- Reference connection resolution tests ---
 
     #[test]
