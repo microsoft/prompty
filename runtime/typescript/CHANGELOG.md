@@ -2,6 +2,30 @@
 
 All notable changes to the Prompty TypeScript runtime will be documented here.
 
+## [2.2.0] — 2026-12-29
+
+### ⚠ Behavior change: `model.id` is now required
+Prompty no longer picks a default model. A call whose `.prompty` has no `model.id` (or an empty / whitespace one) now throws `ModelIdRequiredError` (kind `model_id_required`) **before any request is sent**, for every provider (OpenAI, Azure OpenAI / Foundry, Anthropic) and API type. Loading the file still succeeds; the error is raised when the prompt is called (#643). This ships as a minor release on purpose.
+
+**How to fix your `.prompty`:** set `model.id` explicitly. For Azure OpenAI and Foundry, use your deployment name.
+
+```yaml
+model:
+  id: gpt-4o-mini   # OpenAI model name, or your Azure OpenAI / Foundry deployment name
+  provider: openai
+```
+
+**Embeddings deprecation:** OpenAI embedding calls without `model.id` still fall back to `text-embedding-ada-002` and emit a `model_id_missing_embedding_default` deprecation warning (`process.emitWarning` with type `DeprecationWarning`). **This fallback becomes an error in 2.3.0.** Azure OpenAI / Foundry embeddings have no fallback.
+
+### Changed
+- Default models for OpenAI chat, agent, Responses and image calls, and the Anthropic default model, are removed (#643)
+
+### Fixed
+- Delegated OpenAI Responses turns commit the final assistant message to the turn transcript (#610)
+- Strict-mode `preRender` keeps authored role attributes, with the nonce appended last (#640)
+- Nunjucks renderer follows Jinja2 truthiness and filter coercion: empty lists and maps are falsy (#584)
+- Avoid ReDoS when stripping code fences from tool arguments (#585)
+
 ## [2.1.3] — 2026-12-26
 
 ### Security
