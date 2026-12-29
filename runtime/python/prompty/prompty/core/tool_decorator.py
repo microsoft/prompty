@@ -28,7 +28,8 @@ from __future__ import annotations
 
 import functools
 import inspect
-from typing import Any, overload
+import types
+from typing import Any, Union, get_args, get_origin, overload
 
 from .tool_dispatch import register_tool
 
@@ -56,6 +57,12 @@ def _kind_from_annotation(annotation: Any) -> str:
     # Direct match
     if annotation in _TYPE_MAP:
         return _TYPE_MAP[annotation]
+
+    # Optional[X] and X | None describe X
+    if get_origin(annotation) in (Union, types.UnionType):
+        members = [a for a in get_args(annotation) if a is not type(None)]
+        if len(members) == 1:
+            return _kind_from_annotation(members[0])
 
     # Handle typing generics (list[str], dict[str, Any], etc.)
     origin = getattr(annotation, "__origin__", None)
@@ -108,6 +115,9 @@ def _build_function_tool(
 
     for param_name, param in sig.parameters.items():
         if param_name in ("self", "cls"):
+            continue
+        # *args and **kwargs are not arguments a model can supply by name
+        if param.kind in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD):
             continue
 
         annotation = hints.get(param_name, param.annotation)
