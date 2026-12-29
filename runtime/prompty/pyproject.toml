@@ -8,10 +8,10 @@ requires-python = ">=3.10"
 
 license = { text = "MIT" }
 dependencies = [
-    "pyyaml>=6.0.3",
+    "pyyaml>=6.0.5",
     "jinja2>=3.1.6",
-    "python-dotenv>=1.2.3",
-    "click>=8.5.0",
+    "python-dotenv>=1.2.4",
+    "click>=8.5.1",
     "aiofiles>=25.1.0",
     "chevron>=0.14.0",
 ]
@@ -63,7 +63,7 @@ asyncio_default_fixture_loop_scope = "function"
 show_missing = true
 
 [build-system]
-requires = ["flit_core >=4.0.2,<5"]
+requires = ["flit_core >=4.2.0,<5"]
 build-backend = "flit_core.buildapi"
 
 [project.scripts]
