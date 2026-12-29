@@ -239,10 +239,10 @@ def _pre_process(
 
             if protocol == "env":
                 # Support ${env:VAR:default}
-                var_name, _, default = val.partition(":")
+                var_name, separator, default = val.partition(":")
                 env_val = os.environ.get(var_name)
                 if env_val is None:
-                    if default:
+                    if separator:
                         data[key] = default
                     else:
                         raise PromptyLoadError(
