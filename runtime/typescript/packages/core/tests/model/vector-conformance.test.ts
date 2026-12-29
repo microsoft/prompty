@@ -675,6 +675,18 @@ describe("callable vector conformance", () => {
     ) as Record<string, unknown>;
     await runVector("MemoryConformance", "operate", vector, false, seam);
   });
+  it("PromptConformance.invoke:embedding_invoke_batch_returns_vectors", async () => {
+    const vector = JSON.parse(
+      '{"name":"embedding_invoke_batch_returns_vectors","description":"§1.4/§7.2/§8.2 — invoke on an embedding prompt with several prepared messages sends one string input per message and returns number[][] in order","stage":"invoke","input":{"agent":{"name":"embed-batch","model":{"id":"text-embedding-3-small","provider":"openai","apiType":"embedding","connection":{"kind":"key","endpoint":"https://stub.invalid/v1","apiKey":"test-key"}},"template":{"format":{"kind":"jinja2"},"parser":{"kind":"prompty"}},"instructions":"user:\\n{{first}}\\n\\nuser:\\n{{second}}"},"inputs":{"first":"alpha","second":"beta"},"response":{"object":"list","model":"text-embedding-3-small","data":[{"object":"embedding","index":0,"embedding":[0.5,0.25,0.125]},{"object":"embedding","index":1,"embedding":[0.75,0.5,0.25]}],"usage":{"prompt_tokens":2,"total_tokens":2}}},"expected":{"request":{"model":"text-embedding-3-small","input":["alpha","beta"]},"result":[[0.5,0.25,0.125],[0.75,0.5,0.25]]},"operation":"invoke"}',
+    ) as Record<string, unknown>;
+    await runVector("PromptConformance", "invoke", vector, false, seam);
+  });
+  it("PromptConformance.invoke:embedding_invoke_returns_vector", async () => {
+    const vector = JSON.parse(
+      '{"name":"embedding_invoke_returns_vector","description":"§1.4/§7.2/§8.2 — invoke on an apiType embedding prompt sends the prepared message text as a scalar string input and returns the plain number[] embedding","stage":"invoke","input":{"agent":{"name":"embed","model":{"id":"text-embedding-3-small","provider":"openai","apiType":"embedding","connection":{"kind":"key","endpoint":"https://stub.invalid/v1","apiKey":"test-key"}},"template":{"format":{"kind":"jinja2"},"parser":{"kind":"prompty"}},"instructions":"user:\\n{{text}}"},"inputs":{"text":"hello world"},"response":{"object":"list","model":"text-embedding-3-small","data":[{"object":"embedding","index":0,"embedding":[0.5,0.25,0.125]}],"usage":{"prompt_tokens":2,"total_tokens":2}}},"expected":{"request":{"model":"text-embedding-3-small","input":"hello world"},"result":[0.5,0.25,0.125]},"operation":"invoke"}',
+    ) as Record<string, unknown>;
+    await runVector("PromptConformance", "invoke", vector, false, seam);
+  });
   it("PromptConformance.parseToolArguments:empty_fence_fails", async () => {
     const vector = JSON.parse(
       '{"name":"empty_fence_fails","description":"A fence with no content fails instead of becoming an empty object","stage":"tool_arguments","input":{"arguments":"```json\\n```"},"expectedError":{"kind":"invalid_arguments"},"operation":"parseToolArguments"}',

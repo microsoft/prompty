@@ -77,6 +77,7 @@ public static partial class VectorAdapters
         ["PromptConformance.render"] = new(PromptRenderInvoke, ProjectNormalize),
         ["PromptConformance.prepare"] = new(PromptPrepareInvoke, LoadNormalize),
         ["PromptConformance.parseToolArguments"] = new(PromptToolArgumentsInvoke, LoadNormalize),
+        ["PromptConformance.invoke"] = new(PromptInvokeInvoke, ProjectNormalize),
     };
 
     public static IReadOnlyDictionary<string, string> Waivers() => new Dictionary<string, string>();

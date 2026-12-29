@@ -13,6 +13,8 @@ package prompty
 // runtime must produce the expected observable result.
 
 type PromptConformance interface {
+	// Invoke — Run the real top-level invoke pipeline (prepare, provider executor, provider processor) against a stubbed provider transport and return the request body sent plus the final result
+	Invoke(input interface{}) (interface{}, error)
 	// ParseToolArguments — Parse raw model-emitted tool-call arguments with the resilient JSON strategy chain
 	ParseToolArguments(input interface{}) (interface{}, error)
 	// Prepare — Run the real prepare pipeline (render, strict pre-render, parse) and return normalized messages

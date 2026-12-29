@@ -2355,6 +2355,18 @@
           "source": "PromptConformance.cs",
           "methods": [
             {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "parseToolArguments",
               "returns": "unknown",
               "params": {
@@ -5004,6 +5016,18 @@
           "symbol": "PromptConformance",
           "source": "prompt_conformance.go",
           "methods": [
+            {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "parseToolArguments",
               "returns": "unknown",
@@ -7655,6 +7679,18 @@
           "source": "PromptConformance.java",
           "methods": [
             {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "parseToolArguments",
               "returns": "unknown",
               "params": {
@@ -10303,6 +10339,18 @@
           "symbol": "PromptConformance",
           "source": "PromptConformance",
           "methods": [
+            {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "parseToolArguments",
               "returns": "unknown",
@@ -12954,6 +13002,18 @@
           "source": "._PromptConformance",
           "methods": [
             {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "parseToolArguments",
               "returns": "unknown",
               "params": {
@@ -15480,6 +15540,18 @@
           "symbol": "PromptConformance",
           "source": "prompt_conformance",
           "methods": [
+            {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "parseToolArguments",
               "returns": "unknown",
@@ -18009,6 +18081,18 @@
           "symbol": "PromptConformance",
           "source": "Sources/PromptyModel/prompt_conformance.swift",
           "methods": [
+            {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "parseToolArguments",
               "returns": "unknown",
@@ -20659,6 +20743,18 @@
           "symbol": "PromptConformance",
           "source": "./prompt-conformance",
           "methods": [
+            {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "parseToolArguments",
               "returns": "unknown",

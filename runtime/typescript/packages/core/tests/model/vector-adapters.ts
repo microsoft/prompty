@@ -31,6 +31,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { stringify as yamlStringify } from "yaml";
@@ -109,6 +111,11 @@ import {
   buildChatArgs as anthropicBuildChatArgs,
 } from "@prompty/anthropic";
 import { AzureExecutor, FoundryExecutor } from "@prompty/foundry";
+// The provider packages resolve `@prompty/core` to its built entry, a module
+// instance distinct from `../../src`. The invoke adapter runs entirely on that
+// instance so the provider's `instanceof` checks and registry lookups see the
+// same classes the production wiring does.
+import * as providerCore from "@prompty/core";
 
 // The pipeline drives renderer/parser lookups through the registry; register the
 // built-ins once so the render/parse adapters exercise the real runtime path.
@@ -1344,6 +1351,59 @@ function promptToolArgumentsInvoke(
   return { arguments: parsed };
 }
 
+// Runs the real top-level `invoke` (prepare -> registered OpenAI executor ->
+// registered OpenAI processor). Only the network is replaced: the connection
+// endpoint points at an in-process HTTP stub that records the bytes sent.
+async function promptInvokeInvoke(
+  input: any,
+  _context: AdapterContext,
+): Promise<unknown> {
+  providerCore.registerRenderer("jinja2", new providerCore.NunjucksRenderer());
+  providerCore.registerParser("prompty", new providerCore.PromptyChatParser());
+  providerCore.registerExecutor("openai", new OpenAIExecutor());
+  providerCore.registerProcessor("openai", new OpenAIProcessor());
+  const captured: { method: string; path: string; body: string }[] = [];
+  const reply = JSON.stringify(input.response);
+  const server = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      captured.push({
+        method: req.method ?? "",
+        path: req.url ?? "",
+        body: Buffer.concat(chunks).toString("utf8"),
+      });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(reply);
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    const port = (server.address() as AddressInfo).port;
+    const agentData = structuredClone(input.agent);
+    agentData.model.connection.endpoint = `http://127.0.0.1:${port}/v1`;
+    const result = await providerCore.invoke(
+      providerCore.Agent.load(agentData),
+      input.inputs ?? {},
+    );
+    if (captured.length !== 1) {
+      throw new Error(
+        `expected exactly one provider request, got ${captured.length}`,
+      );
+    }
+    const [request] = captured;
+    if (request.method !== "POST" || request.path !== "/v1/embeddings") {
+      throw new Error(`unexpected request ${request.method} ${request.path}`);
+    }
+    return {
+      request: JSON.parse(request.body),
+      result: JSON.parse(JSON.stringify(result)),
+    };
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()));
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Adapter registry
 // ---------------------------------------------------------------------------
@@ -1380,6 +1440,10 @@ export const vectorAdapters = {
   },
   "PromptConformance.parseToolArguments": {
     invoke: promptToolArgumentsInvoke,
+    normalize: projectNormalize,
+  },
+  "PromptConformance.invoke": {
+    invoke: promptInvokeInvoke,
     normalize: projectNormalize,
   },
 };

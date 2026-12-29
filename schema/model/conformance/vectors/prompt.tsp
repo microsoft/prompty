@@ -376,3 +376,96 @@ const ToolArgumentVectors = """
     }
   ]
   """;
+
+// InvokeVectors drive the real top-level invoke pipeline (spec §1.4):
+// prepare -> registered provider executor -> registered provider processor.
+// Only the network round-trip is replaced: the adapter points
+// model.connection.endpoint at an in-process stub (keeping the /v1 base path),
+// the stub requires exactly one POST to {endpoint}/embeddings, parses the
+// bytes actually sent, and replies with input.response. The observed value is
+// { request: <parsed JSON body>, result: <invoke result> }, projected to the
+// expected keys. Adapters MUST NOT rebuild or coerce the request input, and
+// MUST NOT stub the SDK method itself — the point is to pin the glue between
+// prepare and the executor (spec §7.2) and between the processor and the
+// caller (spec §8.2: a plain number array, never a Message).
+const InvokeVectors = """
+  [
+    {
+      "name": "embedding_invoke_returns_vector",
+      "description": "§1.4/§7.2/§8.2 — invoke on an apiType embedding prompt sends the prepared message text as a scalar string input and returns the plain number[] embedding",
+      "stage": "invoke",
+      "input": {
+        "agent": {
+          "name": "embed",
+          "model": {
+            "id": "text-embedding-3-small",
+            "provider": "openai",
+            "apiType": "embedding",
+            "connection": { "kind": "key", "endpoint": "https://stub.invalid/v1", "apiKey": "test-key" }
+          },
+          "template": { "format": { "kind": "jinja2" }, "parser": { "kind": "prompty" } },
+          "instructions": "user:\\n{{text}}"
+        },
+        "inputs": {
+          "text": "hello world"
+        },
+        "response": {
+          "object": "list",
+          "model": "text-embedding-3-small",
+          "data": [
+            { "object": "embedding", "index": 0, "embedding": [0.5, 0.25, 0.125] }
+          ],
+          "usage": { "prompt_tokens": 2, "total_tokens": 2 }
+        }
+      },
+      "expected": {
+        "request": {
+          "model": "text-embedding-3-small",
+          "input": "hello world"
+        },
+        "result": [0.5, 0.25, 0.125]
+      }
+    },
+    {
+      "name": "embedding_invoke_batch_returns_vectors",
+      "description": "§1.4/§7.2/§8.2 — invoke on an embedding prompt with several prepared messages sends one string input per message and returns number[][] in order",
+      "stage": "invoke",
+      "input": {
+        "agent": {
+          "name": "embed-batch",
+          "model": {
+            "id": "text-embedding-3-small",
+            "provider": "openai",
+            "apiType": "embedding",
+            "connection": { "kind": "key", "endpoint": "https://stub.invalid/v1", "apiKey": "test-key" }
+          },
+          "template": { "format": { "kind": "jinja2" }, "parser": { "kind": "prompty" } },
+          "instructions": "user:\\n{{first}}\\n\\nuser:\\n{{second}}"
+        },
+        "inputs": {
+          "first": "alpha",
+          "second": "beta"
+        },
+        "response": {
+          "object": "list",
+          "model": "text-embedding-3-small",
+          "data": [
+            { "object": "embedding", "index": 0, "embedding": [0.5, 0.25, 0.125] },
+            { "object": "embedding", "index": 1, "embedding": [0.75, 0.5, 0.25] }
+          ],
+          "usage": { "prompt_tokens": 2, "total_tokens": 2 }
+        }
+      },
+      "expected": {
+        "request": {
+          "model": "text-embedding-3-small",
+          "input": ["alpha", "beta"]
+        },
+        "result": [
+          [0.5, 0.25, 0.125],
+          [0.75, 0.5, 0.25]
+        ]
+      }
+    }
+  ]
+  """;

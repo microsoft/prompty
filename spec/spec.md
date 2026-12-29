@@ -119,6 +119,13 @@ The five pipeline stages compose into higher-level operations:
 > end-to-end is called **invoke** to avoid ambiguity. For multi-turn conversations with
 > optional tool-calling, use **turn**.
 
+`run` and `invoke` on an agent whose `model.apiType` is `"embedding"` MUST pass the
+prepared `Message[]` to the executor, which builds the request per §7.2, and MUST
+return the §8.2 result unchanged: a plain number array for one input, or an array of
+number arrays for several, never a `Message`. The `PromptConformance.invoke` vectors
+(`embedding_invoke_returns_vector`, `embedding_invoke_batch_returns_vectors`) pin this
+end to end, replacing only the network round-trip.
+
 ### §1.5 Public API Surface
 
 Implementations MUST expose the following functions. Each function MUST have an async

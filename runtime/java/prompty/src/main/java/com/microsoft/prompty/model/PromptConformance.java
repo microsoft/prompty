@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 public interface PromptConformance {
+  Object invoke(Object input);
   Object parseToolArguments(Object input);
   Object prepare(Object input);
   Object render(Object input);

@@ -60,6 +60,10 @@ enum VectorAdapters {
     return [
       "PromptConformance.prepare": gap,
       "PromptConformance.parseToolArguments": gap,
+      // The model package has no pipeline or providers; swift/prompty's
+      // InvokeVectorTests runs these vectors through Pipeline.invoke.
+      "PromptConformance.invoke":
+        "model package has no invoke pipeline; covered by swift/prompty InvokeVectorTests",
     ]
   }
 

@@ -23,6 +23,7 @@ Design notes
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import tempfile
@@ -1249,6 +1250,45 @@ def _prompt_tool_arguments_invoke(resolved_input: dict, _context: dict) -> dict:
     return {"arguments": parsed}
 
 
+def _prompt_invoke_invoke(resolved_input: dict, _context: dict) -> dict:
+    """Run the real ``invoke`` against an in-process HTTP stub (only the network is replaced)."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from prompty.core.pipeline import invoke
+
+    captured: list[tuple[str, str, bytes]] = []
+    body_out = json.dumps(resolved_input["response"]).encode("utf-8")
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:  # noqa: N802
+            length = int(self.headers.get("Content-Length") or 0)
+            captured.append(("POST", self.path, self.rfile.read(length)))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body_out)))
+            self.end_headers()
+            self.wfile.write(body_out)
+
+        def log_message(self, *_args: Any) -> None:
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        agent_data = copy.deepcopy(resolved_input["agent"])
+        agent_data["model"]["connection"]["endpoint"] = f"http://127.0.0.1:{server.server_address[1]}/v1"
+        result = invoke(Agent.load(agent_data), resolved_input.get("inputs") or {})
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert len(captured) == 1, f"expected exactly one provider request, got {len(captured)}"
+    method, path, raw = captured[0]
+    assert (method, path) == ("POST", "/v1/embeddings"), f"unexpected request {method} {path}"
+    return {"request": json.loads(raw), "result": json.loads(json.dumps(result))}
+
+
 # ---------------------------------------------------------------------------
 # Adapter registry
 # ---------------------------------------------------------------------------
@@ -1269,6 +1309,7 @@ VECTOR_ADAPTERS: dict[str, Any] = {
         "invoke": _prompt_tool_arguments_invoke,
         "normalize": _project_normalize,
     },
+    "PromptConformance.invoke": {"invoke": _prompt_invoke_invoke, "normalize": _project_normalize},
 }
 
 # Contracts introduced/tightened by Typra 0.12.0 that the Python runtime does not

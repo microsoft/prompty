@@ -25,4 +25,8 @@ interface PromptConformance {
   @doc("Parse raw model-emitted tool-call arguments with the resilient JSON strategy chain")
   @vector(ToolArgumentVectors)
   parseToolArguments(input: unknown): unknown;
+
+  @doc("Run the real top-level invoke pipeline (prepare, provider executor, provider processor) against a stubbed provider transport and return the request body sent plus the final result")
+  @vector(InvokeVectors)
+  invoke(input: unknown): unknown;
 }

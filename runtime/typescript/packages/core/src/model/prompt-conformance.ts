@@ -11,6 +11,8 @@ The typed Renderer/Parser rails only smoke-check that an implementation is
 attached; these operations run through the enforced vector runner so every
 runtime must produce the expected observable result. */
 export interface PromptConformance {
+  /** Run the real top-level invoke pipeline (prepare, provider executor, provider processor) against a stubbed provider transport and return the request body sent plus the final result */
+  invoke(input: unknown): Promise<unknown>;
   /** Parse raw model-emitted tool-call arguments with the resilient JSON strategy chain */
   parseToolArguments(input: unknown): Promise<unknown>;
   /** Run the real prepare pipeline (render, strict pre-render, parse) and return normalized messages */

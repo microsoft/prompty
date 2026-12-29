@@ -13,6 +13,11 @@
 /// Conformance-only seam that hosts enforced prompt-pipeline behavior vectors: Jinja truthiness through the configured renderer, strict-mode role-marker protection through the real prepare pipeline (render + pre-render nonce + parse), and resilient tool-argument parsing (spec §9.8). The typed Renderer/Parser rails only smoke-check that an implementation is attached; these operations run through the enforced vector runner so every runtime must produce the expected observable result.
 #[async_trait::async_trait]
 pub trait PromptConformance: Send + Sync {
+    /// Run the real top-level invoke pipeline (prepare, provider executor, provider processor) against a stubbed provider transport and return the request body sent plus the final result
+    async fn invoke(
+        &self,
+        input: &serde_json::Value,
+    ) -> Result<serde_json::Value, Box<dyn std::error::Error + Send + Sync>>;
     /// Parse raw model-emitted tool-call arguments with the resilient JSON strategy chain
     async fn parse_tool_arguments(
         &self,
