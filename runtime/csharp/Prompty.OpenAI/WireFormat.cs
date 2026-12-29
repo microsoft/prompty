@@ -178,6 +178,9 @@ public static class WireFormat
             foreach (var s in opts.StopSequences)
                 options.StopSequences.Add(s);
         }
+        // Chat Completions keeps reasoning_effort flat (§7.1.5); sent as written.
+        if (!string.IsNullOrEmpty(opts.ReasoningEffort))
+            options.ReasoningEffortLevel = new ChatReasoningEffortLevel(opts.ReasoningEffort);
 
         // Tools
         var tools = ToolsToWire(agent);

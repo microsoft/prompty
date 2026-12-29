@@ -6,6 +6,7 @@ import com.microsoft.prompty.Environment;
 import com.microsoft.prompty.Executor;
 import com.microsoft.prompty.Http;
 import com.microsoft.prompty.InvokerException;
+import com.microsoft.prompty.ModelSelection;
 import com.microsoft.prompty.Streams;
 import com.microsoft.prompty.model.AnonymousConnection;
 import com.microsoft.prompty.model.ApiKeyConnection;
@@ -41,6 +42,7 @@ public class AnthropicExecutor implements Executor {
 
   @Override
   public Object execute(Agent agent, List<Message> messages) {
+    ModelSelection.selectAndWarn(agent, apiType(agent), providerName());
     Map<String, Object> body = buildArgs(agent, messages);
     return Http.postJson(providerName(), buildUrl(agent), authHeaders(agent), body);
   }
@@ -60,6 +62,7 @@ public class AnthropicExecutor implements Executor {
 
   @Override
   public Iterator<Object> executeStream(Agent agent, List<Message> messages) {
+    ModelSelection.selectAndWarn(agent, apiType(agent), providerName());
     Map<String, Object> body = buildArgs(agent, messages);
     Wire.enableStreaming(body);
     return Http.postSse(providerName(), buildUrl(agent), authHeaders(agent), body);

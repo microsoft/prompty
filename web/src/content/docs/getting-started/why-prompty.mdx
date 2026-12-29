@@ -44,14 +44,14 @@ markdown body is the prompt itself, written with template syntax.
 ---
 name: customer-support
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: azure
   connection:
     kind: key
     endpoint: ${env:AZURE_OPENAI_ENDPOINT}
     apiKey: ${env:AZURE_OPENAI_API_KEY}
   options:
-    temperature: 0.3
+    reasoningEffort: low
 inputs:
   - name: issue
     kind: string

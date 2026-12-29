@@ -64,12 +64,10 @@ public class FoundryExecutor : OpenAI.OpenAIExecutor
             throw new InvalidOperationException(
                 "Azure/Foundry endpoint is required. Set model.connection.endpoint or ${env:AZURE_OPENAI_ENDPOINT}.");
 
-        _ = agent.Model?.Id
-            ?? throw new InvalidOperationException("Model ID (deployment name) is required for Azure/Foundry.");
-
         if (!string.IsNullOrEmpty(apiKey))
         {
-            return CreateApiKeyClient(endpoint, agent.Model!.Id!, apiKey);
+            var deployment = ModelSelection.SelectModelId(agent, agent.Model?.ApiType ?? "chat").Id;
+            return CreateApiKeyClient(endpoint, deployment, apiKey);
         }
 
         // Entra ID auth for Foundry deployments uses the GA OpenAI/v1 endpoint.

@@ -10,6 +10,8 @@ import com.microsoft.prompty.LoadOptions;
 import com.microsoft.prompty.Loader;
 import com.microsoft.prompty.Memory;
 import com.microsoft.prompty.Messages;
+import com.microsoft.prompty.ModelIdRequiredException;
+import com.microsoft.prompty.ModelSelection;
 import com.microsoft.prompty.Pipeline;
 import com.microsoft.prompty.SpecVectors;
 import com.microsoft.prompty.VectorAgents;
@@ -519,35 +521,61 @@ public final class VectorAdapters {
   }
 
   // --------------------------------------------------- WireConformance.toRequest
+  //
+  // The agent carries exactly the vector's model_id (verbatim, even blank) and no injected default,
+  // so the production selector decides. Only ModelIdRequiredException maps into expectedError.
   private static Object wireInvoke(Object rawInput, VectorRunner.VectorContext ctx) {
     Map<String, Object> input = asMap(rawInput);
     String provider = seamDiscriminator(input, "model", "provider");
     String apiType = input.get("apiType") instanceof String a ? a : "chat";
     Map<String, Object> agentInput = new LinkedHashMap<>(input);
     agentInput.put("provider", provider);
-    Agent agent =
-        VectorAgents.buildAgent(agentInput, "anthropic".equals(provider) ? "claude-3" : "gpt-4", provider);
+    Agent agent = VectorAgents.buildAgent(agentInput, null, provider);
     List<Message> messages = VectorAgents.buildMessages(input);
 
     Map<String, Object> actual;
-    if ("anthropic".equals(provider)) {
-      if (!"chat".equals(apiType) && !"agent".equals(apiType)) {
-        throw new AssertionError("Anthropic vectors must use apiType chat or agent, got: " + apiType);
+    List<Object> warnings = new ArrayList<>();
+    try {
+      if ("anthropic".equals(provider)) {
+        if (!"chat".equals(apiType) && !"agent".equals(apiType)) {
+          throw new AssertionError("Anthropic vectors must use apiType chat or agent, got: " + apiType);
+        }
+        actual = com.microsoft.prompty.anthropic.Wire.buildChatArgs(agent, messages);
+      } else {
+        // OpenAI and Foundry share the OpenAI wire builders; the agent's own provider is what the
+        // selector reports, so a Foundry vector still fails as provider 'foundry'.
+        actual =
+            switch (apiType) {
+              case "chat", "agent" -> com.microsoft.prompty.openai.Wire.buildChatArgs(agent, messages);
+              case "responses" -> com.microsoft.prompty.openai.Wire.buildResponsesArgs(agent, messages);
+              case "embedding" -> com.microsoft.prompty.openai.Wire.buildEmbeddingArgs(agent, messages);
+              case "image" -> com.microsoft.prompty.openai.Wire.buildImageArgs(agent, messages);
+              default -> throw new AssertionError("Unknown apiType: " + apiType);
+            };
       }
-      actual = com.microsoft.prompty.anthropic.Wire.buildChatArgs(agent, messages);
-    } else {
-      actual =
-          switch (apiType) {
-            case "chat", "agent" -> com.microsoft.prompty.openai.Wire.buildChatArgs(agent, messages);
-            case "responses" -> com.microsoft.prompty.openai.Wire.buildResponsesArgs(agent, messages);
-            case "embedding" -> com.microsoft.prompty.openai.Wire.buildEmbeddingArgs(agent, messages);
-            case "image" -> com.microsoft.prompty.openai.Wire.buildImageArgs(agent, messages);
-            default -> throw new AssertionError("Unknown apiType: " + apiType);
-          };
+      String warning = ModelSelection.select(agent, apiType, provider).warning();
+      if (warning != null) {
+        warnings.add(warning);
+      }
+    } catch (ModelIdRequiredException e) {
+      Map<String, Object> payload = new LinkedHashMap<>();
+      payload.put("kind", e.kind());
+      payload.put("provider", e.provider());
+      payload.put("apiType", e.apiType());
+      payload.put("message", e.getMessage());
+      throw new VectorRunner.VectorException(e.getMessage(), payload);
     }
-    Object expected = asMap(expectedNode(ctx)).get("request_body");
-    SpecVectors.assertEquivalent(vectorName(ctx), expected, actual);
-    return expectedNode(ctx);
+
+    Map<String, Object> expected = asMap(expectedNode(ctx));
+    SpecVectors.assertEquivalent(vectorName(ctx), expected.get("request_body"), actual);
+    // request_body was graded semantically above (numeric widths differ from parsed JSON), so the
+    // observed node echoes it and carries the warnings the production selector actually reported.
+    Map<String, Object> observed = new LinkedHashMap<>();
+    observed.put("request_body", expected.get("request_body"));
+    if (expected.containsKey("warnings")) {
+      observed.put("warnings", warnings);
+    }
+    return observed;
   }
 
   // ------------------------------------------------- DiscoveryConformance.enrich

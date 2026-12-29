@@ -358,19 +358,28 @@ private func processAnthropicResponse(_ resp: [String: Any], hasOutputs: Bool) -
 }
 
 public func buildWireRequest(_ input: [String: Any]) throws -> [String: Any] {
-  let provider = input["provider"] as? String ?? ""
+  try buildWireRequestWithSelection(input).body
+}
+
+/// Build a wire request body and return the model selection used for it.
+///
+/// Model selection (spec §7.0) runs before anything else, so a missing id
+/// raises ``ModelIdRequiredError`` reporting the requested provider and apiType.
+public func buildWireRequestWithSelection(_ input: [String: Any]) throws -> (body: [String: Any], selection: ModelSelection) {
+  let provider = input["provider"] as? String ?? "openai"
   let apiType = input["apiType"] as? String ?? "chat"
-  let modelID = input["model_id"] as? String ?? ""
+  let selection = try selectModelId(input["model_id"] as? String, provider: provider, apiType: apiType)
+  let modelID = selection.id
   let messages = input["messages"] as? [[String: Any]] ?? []
   let tools = input["tools"] as? [[String: Any]] ?? []
   let outputs = input["outputs"] as? [[String: Any]] ?? []
   let options = input["options"] as? [String: Any] ?? [:]
-  if provider == "anthropic" { return buildAnthropicWire(modelID, messages, tools, options) }
+  if provider == "anthropic" { return (buildAnthropicWire(modelID, messages, tools, options), selection) }
   switch apiType {
-  case "chat": return buildOpenAIChatWire(modelID, messages, tools, options, outputs)
-  case "responses": return buildOpenAIResponsesWire(modelID, messages, tools, options, outputs)
-  case "embedding": return buildOpenAIEmbeddingWire(modelID, messages)
-  case "image": return buildOpenAIImageWire(modelID, messages)
+  case "chat", "agent": return (buildOpenAIChatWire(modelID, messages, tools, options, outputs), selection)
+  case "responses": return (buildOpenAIResponsesWire(modelID, messages, tools, options, outputs), selection)
+  case "embedding": return (buildOpenAIEmbeddingWire(modelID, messages), selection)
+  case "image": return (buildOpenAIImageWire(modelID, messages), selection)
   default: throw TypraRuntimeError.unsupported("unsupported apiType \(apiType) for wire request")
   }
 }

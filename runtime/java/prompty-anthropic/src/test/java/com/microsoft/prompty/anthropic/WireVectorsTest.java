@@ -36,7 +36,7 @@ class WireVectorsTest {
   }
 
   private static void runVector(String name, Map<String, Object> vector, Map<String, Object> input) {
-    Agent agent = VectorAgents.buildAgent(input, "claude-3", "anthropic");
+    Agent agent = VectorAgents.buildAgent(input, null, "anthropic");
     List<Message> messages = VectorAgents.buildMessages(input);
     String apiType = String.valueOf(input.getOrDefault("apiType", "chat"));
 
@@ -45,8 +45,7 @@ class WireVectorsTest {
       throw new AssertionError("Anthropic vectors must use apiType chat or agent, got: " + apiType);
     }
 
-    Map<String, Object> actual = Wire.buildChatArgs(agent, messages);
-    Object expected = SpecVectors.map(vector, "expected").get("request_body");
-    SpecVectors.assertEquivalent(name, expected, actual);
+    VectorAgents.gradeWireVector(
+        name, vector, agent, apiType, "anthropic", () -> Wire.buildChatArgs(agent, messages));
   }
 }

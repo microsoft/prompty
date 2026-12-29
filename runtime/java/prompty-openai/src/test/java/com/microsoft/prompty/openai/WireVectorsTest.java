@@ -36,20 +36,23 @@ class WireVectorsTest {
   }
 
   private static void runVector(String name, Map<String, Object> vector, Map<String, Object> input) {
-    Agent agent = VectorAgents.buildAgent(input, "gpt-4", "openai");
+    Agent agent = VectorAgents.buildAgent(input, null, "openai");
     List<Message> messages = VectorAgents.buildMessages(input);
     String apiType = String.valueOf(input.getOrDefault("apiType", "chat"));
 
-    Map<String, Object> actual =
-        switch (apiType) {
-          case "chat", "agent" -> Wire.buildChatArgs(agent, messages);
-          case "responses" -> Wire.buildResponsesArgs(agent, messages);
-          case "embedding" -> Wire.buildEmbeddingArgs(agent, messages);
-          case "image" -> Wire.buildImageArgs(agent, messages);
-          default -> throw new AssertionError("Unknown apiType: " + apiType);
-        };
-
-    Object expected = SpecVectors.map(vector, "expected").get("request_body");
-    SpecVectors.assertEquivalent(name, expected, actual);
+    VectorAgents.gradeWireVector(
+        name,
+        vector,
+        agent,
+        apiType,
+        "openai",
+        () ->
+            switch (apiType) {
+              case "chat", "agent" -> Wire.buildChatArgs(agent, messages);
+              case "responses" -> Wire.buildResponsesArgs(agent, messages);
+              case "embedding" -> Wire.buildEmbeddingArgs(agent, messages);
+              case "image" -> Wire.buildImageArgs(agent, messages);
+              default -> throw new AssertionError("Unknown apiType: " + apiType);
+            });
   }
 }

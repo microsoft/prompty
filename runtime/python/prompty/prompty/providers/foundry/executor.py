@@ -19,6 +19,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from ..._version import VERSION
 from ...core.connections import get_connection
+from ...core.model_selection import select_model_id
 from ...model import (
     Agent,
     ApiKeyConnection,
@@ -66,8 +67,9 @@ class FoundryExecutor(_BaseExecutor):
 
     @trace
     def execute(self, agent: Agent, data: Any) -> Any:
-        client = self._resolve_client(agent)
         api_type = agent.model.api_type or "chat"
+        select_model_id(agent, api_type)
+        client = self._resolve_client(agent)
 
         if api_type == "chat":
             return self._execute_chat(client, agent, data)
@@ -82,8 +84,9 @@ class FoundryExecutor(_BaseExecutor):
 
     @trace
     async def execute_async(self, agent: Agent, data: Any) -> Any:
-        client = self._resolve_client_async(agent)
         api_type = agent.model.api_type or "chat"
+        select_model_id(agent, api_type)
+        client = self._resolve_client_async(agent)
 
         if api_type == "chat":
             return await self._execute_chat_async(client, agent, data)

@@ -1,6 +1,7 @@
 package com.microsoft.prompty.openai;
 
 import com.microsoft.prompty.Messages;
+import com.microsoft.prompty.ModelSelection;
 import com.microsoft.prompty.model.ArrayProperty;
 import com.microsoft.prompty.model.AudioPart;
 import com.microsoft.prompty.model.Binding;
@@ -120,7 +121,7 @@ public final class Wire {
   /** Build the request body for a chat completions call. */
   public static Map<String, Object> buildChatArgs(Agent agent, List<Message> messages) {
     Map<String, Object> args = new LinkedHashMap<>();
-    args.put("model", modelId(agent, ""));
+    args.put("model", modelId(agent, chatApiType(agent)));
 
     List<Object> wireMessages = new ArrayList<>();
     for (Message message : messages) {
@@ -160,7 +161,7 @@ public final class Wire {
   /** Build the request body for an embedding call. */
   public static Map<String, Object> buildEmbeddingArgs(Agent agent, List<Message> messages) {
     Map<String, Object> args = new LinkedHashMap<>();
-    args.put("model", modelId(agent, "text-embedding-ada-002"));
+    args.put("model", modelId(agent, "embedding"));
     args.put("input", extractTextInput(messages));
     applyAdditionalProperties(args, options(agent), true);
     return args;
@@ -183,7 +184,7 @@ public final class Wire {
     }
 
     Map<String, Object> args = new LinkedHashMap<>();
-    args.put("model", modelId(agent, "dall-e-3"));
+    args.put("model", modelId(agent, "image"));
     args.put("prompt", prompt);
     applyAdditionalProperties(args, options(agent), true);
     return args;
@@ -200,9 +201,15 @@ public final class Wire {
     return texts.size() == 1 ? texts.get(0) : new ArrayList<Object>(texts);
   }
 
-  private static String modelId(Agent agent, String fallback) {
-    String id = agent == null || agent.model == null ? null : agent.model.id;
-    return id == null || id.isEmpty() ? fallback : id;
+  /** The explicit model id for a request (spec §7.0); no default model is substituted. */
+  private static String modelId(Agent agent, String apiType) {
+    return ModelSelection.select(agent, apiType, "openai").id();
+  }
+
+  /** The chat-wire apiType the caller asked for: {@code agent} is reported as itself. */
+  private static String chatApiType(Agent agent) {
+    String apiType = agent == null || agent.model == null ? null : agent.model.apiType;
+    return "agent".equals(apiType) ? "agent" : "chat";
   }
 
   private static ModelOptions options(Agent agent) {
@@ -564,7 +571,7 @@ public final class Wire {
     }
 
     Map<String, Object> args = new LinkedHashMap<>();
-    args.put("model", modelId(agent, "gpt-4o"));
+    args.put("model", modelId(agent, "responses"));
     args.put("input", input);
     if (!instructions.isEmpty()) {
       args.put("instructions", String.join("\n\n", instructions));

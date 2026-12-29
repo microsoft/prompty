@@ -6,6 +6,7 @@ import com.microsoft.prompty.Environment;
 import com.microsoft.prompty.Executor;
 import com.microsoft.prompty.Http;
 import com.microsoft.prompty.InvokerException;
+import com.microsoft.prompty.ModelSelection;
 import com.microsoft.prompty.Streams;
 import com.microsoft.prompty.model.AnonymousConnection;
 import com.microsoft.prompty.model.ApiKeyConnection;
@@ -159,6 +160,8 @@ public class OpenAIExecutor implements Executor {
   private Object executeRequest(
       Agent agent, List<Message> messages, ModelInvocationRequest request) {
     String apiType = apiType(agent);
+    // Selection runs before any client, auth, or URL work so a missing id surfaces as itself.
+    ModelSelection.selectAndWarn(agent, apiType, providerName());
     Map<String, Object> body = buildRequestArgs(agent, messages, request);
     String url = endpointFor(agent, apiType, false);
     return Http.postJson(providerName(), url, authHeaders(agent), body);
@@ -167,6 +170,7 @@ public class OpenAIExecutor implements Executor {
   private Iterator<Object> executeStreamRequest(
       Agent agent, List<Message> messages, ModelInvocationRequest request) {
     String apiType = apiType(agent);
+    ModelSelection.selectAndWarn(agent, apiType, providerName());
     Map<String, Object> body = buildRequestArgs(agent, messages, request);
     String url = endpointFor(agent, apiType, true);
     Wire.enableStreaming(body, apiType);

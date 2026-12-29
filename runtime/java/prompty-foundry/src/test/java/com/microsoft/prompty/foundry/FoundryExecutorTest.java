@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.microsoft.prompty.Environment;
 import com.microsoft.prompty.InvokerException;
+import com.microsoft.prompty.ModelIdRequiredException;
 import com.microsoft.prompty.model.LoadContext;
 import com.microsoft.prompty.model.Agent;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -138,12 +140,15 @@ class FoundryExecutorTest {
   }
 
   @Test
-  void theDeploymentFallsBackToTheEnvironment() {
+  void theDeploymentNeverFallsBackToTheEnvironment() {
     Environment.set("AZURE_OPENAI_DEPLOYMENT", "env-deployment");
     Map<String, Object> model = new LinkedHashMap<>(keyModel());
     model.remove("id");
-    assertTrue(
-        executor.buildUrl(agent(model), "/v1/chat/completions").contains("/deployments/env-deployment/"));
+    ModelIdRequiredException error =
+        assertThrows(
+            ModelIdRequiredException.class,
+            () -> executor.buildUrl(agent(model), "/v1/chat/completions"));
+    assertEquals("foundry", error.provider());
   }
 
   @Test
@@ -157,14 +162,17 @@ class FoundryExecutorTest {
   }
 
   @Test
-  void aMissingDeploymentIsReportedRatherThanGuessed() {
-    Environment.mask("AZURE_OPENAI_DEPLOYMENT");
-    Map<String, Object> model = new LinkedHashMap<>(keyModel());
-    model.remove("id");
-    InvokerException error =
-        assertThrows(
-            InvokerException.class, () -> executor.buildUrl(agent(model), "/v1/chat/completions"));
-    assertTrue(error.getMessage().contains("AZURE_OPENAI_DEPLOYMENT"), error.getMessage());
+  void aMissingDeploymentFailsBeforeEndpointOrAuthSetup() {
+    // No connection and no environment: model selection must fail first, not URL or auth lookup.
+    Environment.mask("AZURE_OPENAI_ENDPOINT");
+    Environment.mask("AZURE_OPENAI_API_KEY");
+    Map<String, Object> model =
+        new LinkedHashMap<>(Map.of("provider", "foundry", "apiType", "embedding"));
+    ModelIdRequiredException error =
+        assertThrows(ModelIdRequiredException.class, () -> executor.execute(agent(model), List.of()));
+    assertEquals("model_id_required", error.kind());
+    assertEquals("foundry", error.provider());
+    assertEquals("embedding", error.apiType());
   }
 
   // ------------------------------------------------------------------- auth

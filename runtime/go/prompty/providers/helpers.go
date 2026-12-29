@@ -26,12 +26,16 @@ var ErrStreamingUnsupported = errors.New("streaming is not supported by this pro
 var DefaultHTTPClient = &http.Client{}
 
 // BuildInput assembles the canonical wire-input map consumed by
-// model.BuildWireRequest from an Agent and its rendered messages. wireProvider
-// selects the wire family ("openai" or "anthropic"); Foundry/Azure use "openai".
-func BuildInput(agent prompty.Agent, messages []prompty.Message, wireProvider string) map[string]interface{} {
+// model.BuildWireRequest from an Agent and its rendered messages. providerKey is
+// the executor's registered provider ("openai", "foundry", "anthropic"), used
+// when the agent's model declares no provider. wireFamily selects the wire
+// format ("openai" or "anthropic"); Foundry/Azure use "openai" but keep their
+// real provider for model selection and errors.
+func BuildInput(agent prompty.Agent, messages []prompty.Message, providerKey, wireFamily string) map[string]interface{} {
 	input := map[string]interface{}{
-		"provider": wireProvider,
-		"messages": messagesToWire(messages),
+		"provider":   Provider(agent, providerKey),
+		"wireFamily": wireFamily,
+		"messages":   messagesToWire(messages),
 	}
 	if saved := modelToMap(agent.Model); saved != nil {
 		if v, ok := saved["id"]; ok {
@@ -61,6 +65,31 @@ func APIType(agent prompty.Agent) string {
 		}
 	}
 	return "chat"
+}
+
+// Provider returns the agent's declared model.provider, or fallback when absent.
+func Provider(agent prompty.Agent, fallback string) string {
+	if saved := modelToMap(agent.Model); saved != nil {
+		if v, ok := saved["provider"].(string); ok && v != "" {
+			return v
+		}
+	}
+	return fallback
+}
+
+// SelectModelID runs the spec §7.0 model selection for agent at call time,
+// before any client, auth, or URL setup. It returns a
+// *prompty.ModelIDRequiredError when the id is missing (with no deprecated
+// fallback) and emits the deprecated-embedding warning when one applies.
+func SelectModelID(agent prompty.Agent, providerKey string) (string, error) {
+	id, warning, err := prompty.SelectModelID(Provider(agent, providerKey), APIType(agent), ModelID(agent))
+	if err != nil {
+		return "", err
+	}
+	if warning != "" {
+		prompty.EmitModelWarning(warning)
+	}
+	return id, nil
 }
 
 // HasOutputs reports whether the agent declared structured outputs.

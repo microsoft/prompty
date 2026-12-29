@@ -37,7 +37,12 @@ func Register() {
 // resolves the connection, POSTs to /v1/messages, and returns the decoded JSON
 // response.
 func (Executor) Execute(agent prompty.Agent, messages []prompty.Message) (interface{}, error) {
-	input := providers.BuildInput(agent, messages, "anthropic")
+	modelID, err := providers.SelectModelID(agent, "anthropic")
+	if err != nil {
+		return nil, err
+	}
+	input := providers.BuildInput(agent, messages, "anthropic", "anthropic")
+	input["model_id"] = modelID
 	body, err := prompty.BuildWireRequest(input)
 	if err != nil {
 		return nil, err

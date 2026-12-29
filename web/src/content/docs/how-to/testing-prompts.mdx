@@ -30,7 +30,7 @@ Load a `.prompty` file and assert its properties. No LLM call is made.
         agent = load("prompts/chat.prompty")
 
         assert agent.name == "openai-chat"
-        assert agent.model.id == "gpt-4o-mini"
+        assert agent.model.id == "gpt-6-luna"
         assert agent.model.provider == "openai"
         assert agent.model.apiType == "chat"
         # Verify inputs were declared
@@ -49,7 +49,7 @@ Load a `.prompty` file and assert its properties. No LLM call is made.
         const agent = await load(path.resolve("prompts/chat.prompty"));
 
         expect(agent.name).toBe("openai-chat");
-        expect(agent.model.id).toBe("gpt-4o-mini");
+        expect(agent.model.id).toBe("gpt-6-luna");
         expect(agent.model.provider).toBe("openai");
       });
     });
@@ -68,7 +68,7 @@ Load a `.prompty` file and assert its properties. No LLM call is made.
             var agent = await PromptyLoader.LoadAsync("Prompts/chat.prompty");
 
             Assert.Equal("openai-chat", agent.Name);
-            Assert.Equal("gpt-4o-mini", agent.Model.Id);
+            Assert.Equal("gpt-6-luna", agent.Model.Id);
             Assert.Equal("openai", agent.Model.Provider);
         }
     }
@@ -86,7 +86,7 @@ Load a `.prompty` file and assert its properties. No LLM call is made.
             let agent = prompty::load("prompts/chat.prompty").unwrap();
 
             assert_eq!(agent.name, "openai-chat");
-            assert_eq!(agent.model.id, "gpt-4o-mini");
+            assert_eq!(agent.model.id, "gpt-6-luna");
             assert_eq!(agent.model.provider, "openai");
         }
     }

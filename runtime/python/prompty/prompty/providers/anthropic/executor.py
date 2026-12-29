@@ -18,6 +18,7 @@ import warnings
 from typing import Any
 
 from ...core.connections import get_connection
+from ...core.model_selection import resolve_model_id, select_model_id
 from ...core.types import (
     AsyncPromptyStream,
     ContentPart,
@@ -385,7 +386,7 @@ def _output_schema_to_wire(agent: Agent) -> dict[str, Any] | None:
 
 def _build_chat_args(agent: Agent, messages: list[Message]) -> dict[str, Any]:
     """Build Anthropic Messages API arguments."""
-    model = agent.model.id or "claude-sonnet-4-5-20250929"
+    model = resolve_model_id(agent, "agent" if agent.model.api_type == "agent" else "chat")
 
     system_parts: list[str] = []
     conversation: list[dict[str, Any]] = []
@@ -441,8 +442,9 @@ class AnthropicExecutor:
 
     @trace
     def execute(self, agent: Agent, data: Any) -> Any:
-        client = self._resolve_client(agent)
         api_type = agent.model.api_type or "chat"
+        select_model_id(agent, api_type)
+        client = self._resolve_client(agent)
 
         if api_type == "chat":
             return self._execute_chat(client, agent, data)
@@ -453,8 +455,9 @@ class AnthropicExecutor:
 
     @trace
     async def execute_async(self, agent: Agent, data: Any) -> Any:
-        client = self._resolve_client_async(agent)
         api_type = agent.model.api_type or "chat"
+        select_model_id(agent, api_type)
+        client = self._resolve_client_async(agent)
 
         if api_type == "chat":
             return await self._execute_chat_async(client, agent, data)

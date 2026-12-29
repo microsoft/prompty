@@ -70,7 +70,7 @@ using Prompty.Core;
 var agent = PromptyLoader.Load("chat.prompty");
 
 Console.WriteLine(agent.Name);          // "chat"
-Console.WriteLine(agent.Model.Id);      // "gpt-4o"
+Console.WriteLine(agent.Model.Id);      // "gpt-6.2-sol"
 Console.WriteLine(agent.Instructions);  // the markdown body
 ```
 
@@ -132,7 +132,7 @@ Configure the provider in your `.prompty` frontmatter:
   <TabItem label="OpenAI">
     ```yaml
     model:
-      id: gpt-4o
+      id: gpt-6.2-sol
       provider: openai
       connection:
         kind: key
@@ -142,7 +142,7 @@ Configure the provider in your `.prompty` frontmatter:
   <TabItem label="Foundry (Azure)">
     ```yaml
     model:
-      id: gpt-4o
+      id: gpt-6.2-sol
       provider: foundry
       connection:
         kind: key

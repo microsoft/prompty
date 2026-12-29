@@ -6,7 +6,7 @@ if not os.environ.get("OPENAI_API_KEY"):
 
 from langchain.chat_models import init_chat_model
 
-model = init_chat_model("gpt-4o-mini", model_provider="openai")
+model = init_chat_model("gpt-6-luna", model_provider="openai")
 
 # Added lines for simple test
 response = model.invoke("What can you tell me about your tents? Respond in 1 paragraph.")

@@ -28,9 +28,9 @@ impl Executor for AnthropicExecutor {
                 format!("Anthropic only supports apiType 'chat', got: {api_type}").into(),
             ));
         }
+        prompty::model_selection::resolve_model_id(agent, &api_type)?;
 
-        let body = wire::build_chat_args(agent, messages)
-            .map_err(|error| InvokerError::Validation(error.to_string()))?;
+        let body = wire::build_chat_args(agent, messages)?;
         let url = build_url(agent)?;
         let api_key = get_api_key(agent)?;
 
@@ -96,9 +96,9 @@ impl Executor for AnthropicExecutor {
                 format!("Anthropic only supports apiType 'chat', got: {api_type}").into(),
             ));
         }
+        prompty::model_selection::resolve_model_id(agent, &api_type)?;
 
-        let mut body = wire::build_chat_args(agent, messages)
-            .map_err(|error| InvokerError::Validation(error.to_string()))?;
+        let mut body = wire::build_chat_args(agent, messages)?;
         // Force stream: true
         if let Some(obj) = body.as_object_mut() {
             obj.insert("stream".into(), Value::Bool(true));
@@ -144,8 +144,7 @@ impl AnthropicExecutor {
                 format!("Anthropic only supports apiType 'chat', got: {api_type}").into(),
             ));
         }
-        wire::build_chat_args(agent, messages)
-            .map_err(|error| InvokerError::Validation(error.to_string()))
+        wire::build_chat_args(agent, messages).map_err(InvokerError::from)
     }
 }
 

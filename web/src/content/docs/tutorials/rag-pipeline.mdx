@@ -304,14 +304,14 @@ Create **`rag-qa.prompty`** — a chat prompt that receives retrieved context:
 name: rag-qa
 description: Answer questions using retrieved context
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
   connection:
     kind: key
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0.3
+    reasoningEffort: low
     maxOutputTokens: 1024
 inputs:
   - name: question

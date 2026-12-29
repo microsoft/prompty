@@ -43,10 +43,9 @@ export class AnthropicConnectionProvider implements IConnectionProvider {
 			},
 			{
 				key: "model",
-				label: "Default Model",
-				placeholder: "claude-sonnet-4-6",
+				label: "Model (optional)",
+				placeholder: "e.g. claude-sonnet-4-6",
 				required: false,
-				defaultValue: "claude-sonnet-4-6",
 			},
 		];
 	}
@@ -65,18 +64,14 @@ export class AnthropicConnectionProvider implements IConnectionProvider {
 			const endpoint = p.endpoint ?? "https://api.anthropic.com";
 			const start = Date.now();
 
-			const response = await fetch(`${endpoint}/v1/messages`, {
-				method: "POST",
+			// List models rather than sending a message, so testing a connection
+			// needs no model id and costs no tokens.
+			const response = await fetch(`${endpoint}/v1/models?limit=1`, {
+				method: "GET",
 				headers: {
 					"x-api-key": secret,
 					"anthropic-version": "2023-06-01",
-					"content-type": "application/json",
 				},
-				body: JSON.stringify({
-					model: p.model ?? "claude-sonnet-4-6",
-					max_tokens: 1,
-					messages: [{ role: "user", content: "hi" }],
-				}),
 			});
 
 			const latencyMs = Date.now() - start;

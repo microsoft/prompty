@@ -12,6 +12,7 @@
 
 import type { Agent } from "@prompty/core";
 import type { ContentPart, Message } from "@prompty/core";
+import { selectModelId } from "@prompty/core";
 
 // ---------------------------------------------------------------------------
 // Message conversion
@@ -124,8 +125,9 @@ const DEFAULT_MAX_TOKENS = 4096;
 export function buildChatArgs(
   agent: Agent,
   messages: Message[],
+  apiType = "chat",
 ): Record<string, unknown> {
-  const model = agent.model?.id || "claude-sonnet-4-5-20250929";
+  const model = selectModelId(agent, apiType, "anthropic").id;
 
   // Separate system messages from conversation messages
   const systemParts: string[] = [];

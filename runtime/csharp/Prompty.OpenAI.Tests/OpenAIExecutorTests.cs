@@ -88,15 +88,63 @@ public class OpenAIExecutorTests
         Assert.Equal("chat", agent.Model?.ApiType ?? "chat");
     }
 
-    [Fact]
-    public void DefaultModelId_IsGpt4WhenNull()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task ExecuteAsync_MissingModelId_ThrowsBeforeClientSetup(string? id)
     {
+        var executor = new SentinelClientExecutor();
         var agent = new Core.Agent
         {
-            Model = new Model { Id = null! },
+            Model = new Model { Id = id!, Provider = "openai", ApiType = "chat" },
         };
 
-        Assert.Equal("gpt-4", agent.Model?.Id ?? "gpt-4");
+        var ex = await Assert.ThrowsAsync<ModelIdRequiredException>(
+            () => executor.ExecuteAsync(agent, [new Message { Role = Role.User, Parts = [new TextPart { Value = "hi" }] }]));
+        Assert.Equal("model_id_required", ex.Kind);
+        Assert.Equal("openai", ex.Provider);
+        Assert.Equal("chat", ex.ApiType);
+        Assert.Equal(
+            "model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).",
+            ex.Message);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("my-embedding-deployment", false)]
+    public async Task ExecuteAsync_Embedding_WarnsOnlyForMissingId(string? id, bool expectWarning)
+    {
+        var executor = new SentinelClientExecutor();
+        var agent = new Core.Agent
+        {
+            Model = new Model { Id = id!, Provider = "openai", ApiType = "embedding" },
+        };
+
+        var original = Console.Error;
+        var captured = new StringWriter();
+        Console.SetError(captured);
+        try
+        {
+            await Assert.ThrowsAsync<SentinelException>(
+                () => executor.ExecuteAsync(agent, [new Message { Role = Role.User, Parts = [new TextPart { Value = "hi" }] }]));
+        }
+        finally
+        {
+            Console.SetError(original);
+        }
+
+        var output = captured.ToString();
+        Assert.Equal(expectWarning, output.Contains(ModelSelection.MissingEmbeddingDefaultWarning));
+        if (expectWarning)
+            Assert.Contains("2.3.0", output);
+    }
+
+    private sealed class SentinelException : Exception;
+
+    private sealed class SentinelClientExecutor : OpenAI.OpenAIExecutor
+    {
+        protected override global::OpenAI.OpenAIClient CreateClient(Core.Agent agent) => throw new SentinelException();
     }
 
     /// <summary>

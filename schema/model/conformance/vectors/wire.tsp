@@ -889,6 +889,567 @@ const WireVectors = """
       }
     },
     {
+      "name": "model_id_required_chat",
+      "description": "§7.0 — model.id omitted for chat: request building MUST fail with model_id_required naming the provider and apiType; no default model is substituted.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "chat",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "chat",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Be helpful"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "openai",
+        "apiType": "chat",
+        "message": "model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      }
+    },
+    {
+      "name": "model_id_required_agent",
+      "description": "§7.0 — model.id omitted for apiType agent: MUST fail with model_id_required reporting apiType 'agent' (agent uses the chat wire format).",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "agent",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "agent",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Be helpful"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "openai",
+        "apiType": "agent",
+        "message": "model.id is required for provider 'openai' apiType 'agent'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      }
+    },
+    {
+      "name": "model_id_required_responses",
+      "description": "§7.0 — model.id omitted for responses: MUST fail with model_id_required.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "responses",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "responses",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Be helpful"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "openai",
+        "apiType": "responses",
+        "message": "model.id is required for provider 'openai' apiType 'responses'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      }
+    },
+    {
+      "name": "model_id_required_image",
+      "description": "§7.0 — model.id omitted for image: MUST fail with model_id_required; no default image model.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "image",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "image",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "A cat"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "openai",
+        "apiType": "image",
+        "message": "model.id is required for provider 'openai' apiType 'image'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      }
+    },
+    {
+      "name": "model_id_required_whitespace",
+      "description": "§7.0 — a whitespace-only model.id is treated as missing and MUST fail with model_id_required.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "chat",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "chat",
+        "model_id": "   ",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Be helpful"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "openai",
+        "apiType": "chat",
+        "message": "model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      }
+    },
+    {
+      "name": "model_id_required_anthropic",
+      "description": "§7.0 — Anthropic provider, model.id omitted: MUST fail with model_id_required; no default Claude model.",
+      "stage": "wire",
+      "provider": "anthropic",
+      "targetApi": "chat",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "anthropic"
+          }
+        },
+        "apiType": "chat",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Be helpful"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "anthropic",
+        "apiType": "chat",
+        "message": "model.id is required for provider 'anthropic' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      }
+    },
+    {
+      "name": "model_id_required_foundry",
+      "description": "§7.0 — Foundry / Azure OpenAI provider, model.id (deployment name) omitted: MUST fail with model_id_required, including for embeddings; no environment-variable fallback.",
+      "stage": "wire",
+      "provider": "foundry",
+      "targetApi": "embedding",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "foundry"
+          }
+        },
+        "apiType": "embedding",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello world"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "foundry",
+        "apiType": "embedding",
+        "message": "model.id is required for provider 'foundry' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      }
+    },
+    {
+      "name": "model_id_missing_embedding_deprecated",
+      "description": "§7.0 — OpenAI provider, model.id omitted for embedding: falls back to text-embedding-ada-002 and MUST surface the model_id_missing_embedding_default deprecation warning (becomes model_id_required in 2.3.0).",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "embedding",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "embedding",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello world"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "text-embedding-ada-002",
+          "input": "Hello world"
+        },
+        "warnings": [
+          "model_id_missing_embedding_default"
+        ]
+      }
+    },
+    {
+      "name": "model_id_explicit_embedding_no_warning",
+      "description": "§7.0 — explicit model.id for embedding is sent verbatim and MUST NOT warn.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "embedding",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "embedding",
+        "model_id": "my-embedding-deployment",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello world"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "my-embedding-deployment",
+          "input": "Hello world"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "model_id_explicit_passthrough",
+      "description": "§7.0 — an explicit model.id (any deployment name) is sent verbatim with no warnings.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "chat",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "chat",
+        "model_id": "my-deployment",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Be helpful"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "my-deployment",
+          "messages": [
+            {
+              "role": "system",
+              "content": "Be helpful"
+            },
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ]
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "reasoning_passthrough_chat_deployment",
+      "description": "§7.1.5 — reasoningEffort and sampling options are sent as written for an arbitrary deployment name; runtimes MUST NOT strip options using model-name heuristics.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "chat",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "chat",
+        "model_id": "my-deployment",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {
+          "temperature": 0.2,
+          "reasoningEffort": "high"
+        },
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "my-deployment",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "temperature": 0.2,
+          "reasoning_effort": "high"
+        }
+      }
+    },
+    {
+      "name": "reasoning_passthrough_chat_reasoning_model",
+      "description": "§7.1.5 — on a recognized reasoning-model name, user-set sampling options (temperature) are still sent as written alongside reasoning_effort; the provider is authoritative.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "chat",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "chat",
+        "model_id": "gpt-6.2-sol",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {
+          "temperature": 0.2,
+          "reasoningEffort": "low"
+        },
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "gpt-6.2-sol",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "temperature": 0.2,
+          "reasoning_effort": "low"
+        }
+      }
+    },
+    {
+      "name": "reasoning_passthrough_responses_deployment",
+      "description": "§7.4.2 — Responses: reasoningEffort on an arbitrary deployment name nests as reasoning.effort and is never stripped; temperature is sent as written.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "responses",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "responses",
+        "model_id": "my-deployment",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {
+          "temperature": 0.2,
+          "reasoningEffort": "medium"
+        },
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "my-deployment",
+          "input": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "temperature": 0.2,
+          "reasoning": {
+            "effort": "medium"
+          }
+        }
+      }
+    },
+    {
       "name": "options_max_completion_tokens",
       "description": "§7.1.5 — maxOutputTokens MUST map to max_completion_tokens, NOT the deprecated max_tokens.",
       "stage": "wire",

@@ -76,6 +76,10 @@ pub enum InvokerError {
     #[error("load error: {0}")]
     Load(String),
 
+    /// `model.id` is missing for a provider / apiType that requires it (spec §7.0).
+    #[error("{0}")]
+    ModelIdRequired(crate::model_selection::ModelIdRequiredError),
+
     /// The operation was cancelled via the cancellation token.
     #[error("cancelled: {0}")]
     Cancelled(String),
@@ -87,6 +91,12 @@ pub enum InvokerError {
     /// A generic retryable/other error.
     #[error("{0}")]
     Other(String),
+}
+
+impl From<crate::model_selection::ModelIdRequiredError> for InvokerError {
+    fn from(error: crate::model_selection::ModelIdRequiredError) -> Self {
+        Self::ModelIdRequired(error)
+    }
 }
 
 /// Provider HTTP error response, boxed inside [`InvokerError::Execute`] so callers
@@ -132,6 +142,9 @@ impl InvokerError {
     /// Whether retrying the same request could succeed (§9.10). Errors without an
     /// HTTP status (connection failures, timeouts, other executor errors) stay retryable.
     pub fn is_retryable(&self) -> bool {
+        if matches!(self, Self::ModelIdRequired(_)) {
+            return false;
+        }
         self.http_status().is_none_or(is_retryable_http_status)
     }
 

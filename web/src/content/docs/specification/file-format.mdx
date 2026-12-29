@@ -101,18 +101,18 @@ The `model` property configures the LLM provider and parameters.
 
 ```yaml
 # Shorthand
-model: gpt-4
+model: gpt-6.2-sol
 
 # Equivalent expanded form
 model:
-  id: gpt-4
+  id: gpt-6.2-sol
 ```
 
 **Full Model properties**:
 
 | Property     | Type             | Default   | Description                                         |
 | ------------ | ---------------- | --------- | --------------------------------------------------- |
-| `id`         | `string`         | —         | Model identifier (e.g., `gpt-4`, `text-embedding-3-small`) |
+| `id`         | `string`         | —         | Model identifier (e.g., `gpt-6.2-sol`, `text-embedding-3-small`) |
 | `provider`   | `string`         | —         | Provider key: `openai`, `azure`, `anthropic`, `foundry`, etc. |
 | `apiType`    | `string`         | `"chat"`  | API type: `chat`, `embedding`, `image`, `responses` |
 | `connection` | `Connection`     | —         | Authentication and endpoint configuration           |

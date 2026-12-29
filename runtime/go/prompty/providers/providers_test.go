@@ -2,6 +2,7 @@ package providers
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -63,7 +64,7 @@ func TestBuildInputChat(t *testing.T) {
 		},
 	})
 
-	input := BuildInput(agent, []prompty.Message{textMessage("user", "hi")}, "openai")
+	input := BuildInput(agent, []prompty.Message{textMessage("user", "hi")}, "openai", "openai")
 	if input["provider"] != "openai" {
 		t.Fatalf("provider = %v", input["provider"])
 	}
@@ -198,5 +199,50 @@ func TestPostJSONErrorStatus(t *testing.T) {
 	_, err := PostJSON(srv.URL, nil, map[string]interface{}{})
 	if err == nil {
 		t.Fatal("expected error on non-2xx status")
+	}
+}
+
+func TestSelectModelIDWarnsOnlyForMissingOpenAIEmbedding(t *testing.T) {
+	var codes []string
+	prev := prompty.EmitModelWarning
+	prompty.EmitModelWarning = func(code string) { codes = append(codes, code) }
+	defer func() { prompty.EmitModelWarning = prev }()
+
+	missing := loadAgent(t, map[string]interface{}{
+		"name":  "t",
+		"model": map[string]interface{}{"provider": "openai", "apiType": "embedding"},
+	})
+	id, err := SelectModelID(missing, "openai")
+	if err != nil || id != "text-embedding-ada-002" {
+		t.Fatalf("id = %q, err = %v", id, err)
+	}
+	if len(codes) != 1 || codes[0] != prompty.ModelIDMissingEmbeddingDefault {
+		t.Fatalf("warnings = %v", codes)
+	}
+
+	explicit := loadAgent(t, map[string]interface{}{
+		"name":  "t",
+		"model": map[string]interface{}{"id": "my-embed", "provider": "openai", "apiType": "embedding"},
+	})
+	if id, err := SelectModelID(explicit, "openai"); err != nil || id != "my-embed" {
+		t.Fatalf("id = %q, err = %v", id, err)
+	}
+	if len(codes) != 1 {
+		t.Fatalf("explicit id must not warn, got %v", codes)
+	}
+}
+
+func TestSelectModelIDRequiredReportsRealProvider(t *testing.T) {
+	agent := loadAgent(t, map[string]interface{}{
+		"name":  "t",
+		"model": map[string]interface{}{"provider": "foundry", "apiType": "embedding"},
+	})
+	_, err := SelectModelID(agent, "foundry")
+	var required *prompty.ModelIDRequiredError
+	if !errors.As(err, &required) {
+		t.Fatalf("expected ModelIDRequiredError, got %v", err)
+	}
+	if required.Provider != "foundry" || required.APIType != "embedding" {
+		t.Fatalf("provider/apiType = %q/%q", required.Provider, required.APIType)
 	}
 }

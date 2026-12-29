@@ -1412,6 +1412,68 @@ the parser in §5) is converted to the wire format expected by each LLM
 provider's API. Implementations MUST support at least one provider; OpenAI
 Chat Completions is the reference format.
 
+### §7.0 Model Selection
+
+Model selection is **explicit and required**. Implementations MUST NOT
+substitute a hard-coded default model for any provider (OpenAI, Azure OpenAI /
+Foundry, Anthropic, or any other). `agent.model.id` names the model, or for
+providers that address a deployment (Azure OpenAI / Foundry) the deployment
+name, and it is sent to the provider verbatim.
+
+The pseudo-code in this section calls the selection step
+`select_model_id(agent, apiType)`. It MUST run when a call is made, before any
+client, authentication, or URL setup, so a missing id surfaces as the error
+below rather than as a connection or auth failure. Loading a `.prompty` file
+with no `model.id` remains valid (§2); the error is raised only when the model
+is invoked.
+
+```
+function select_model_id(agent, apiType) -> string:
+  id = agent.model.id
+  if id is not null and trim(id) != "": return id        // verbatim, untrimmed
+  provider = agent.model.provider
+  if apiType == "embedding" and provider == "openai":
+    warn("model_id_missing_embedding_default")            // deprecated, see below
+    return "text-embedding-ada-002"
+  raise ModelIdRequired(provider, apiType)
+```
+
+- An id that is omitted, `null`, empty, or whitespace-only is **missing**.
+- `apiType` is reported as the caller requested it (`chat`, `agent`,
+  `responses`, `image`, `embedding`), even when `agent` uses the chat wire
+  format.
+- Implementations MUST NOT fall back to environment variables (for example
+  `AZURE_OPENAI_DEPLOYMENT`) or connection defaults to supply a missing id.
+
+**Error contract.** A missing id raises the runtime's native configuration
+error (for example `ValueError` in Python or `Error` in TypeScript) carrying
+the vector-facing kind `model_id_required` plus `provider` and `apiType`, with
+exactly this message:
+
+```
+model.id is required for provider '<provider>' apiType '<apiType>'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).
+```
+
+**Embedding deprecation.** For one release only, an OpenAI-provider
+`embedding` call with a missing id falls back to `text-embedding-ada-002` and
+MUST emit a caller-visible deprecation warning in the runtime's native warning
+channel, identified as `model_id_missing_embedding_default`. Explicit ids MUST
+NOT warn. This fallback is removed in **2.3.0**, after which a missing
+embedding id raises `model_id_required` like every other `apiType`. Azure
+OpenAI / Foundry embeddings get no fallback: they require the deployment name
+now.
+
+The `model_id_required_*`, `model_id_missing_embedding_deprecated`,
+`model_id_explicit_*` and `reasoning_passthrough_*` wire vectors are
+authoritative.
+
+**Option passthrough.** Runtimes MUST NOT add, drop, or rewrite user-set model
+options (for example `reasoningEffort`, `temperature`, `topP`) based on model
+name heuristics. Options are sent as written, mapped only by §7.1.5 / §7.4.2.
+The provider is authoritative: an option a model does not support yields a
+provider 4xx, which fails fast without retry (§9.10). This applies to the OpenAI
+wire family; Anthropic's option mapping (§7.5) is unchanged.
+
 ### §7.1 OpenAI Chat Completions
 
 #### §7.1.1 Message Conversion
@@ -1686,7 +1748,7 @@ present (see §8.1).
 ```
 function build_chat_args(agent, messages) → dict:
   args = {
-    model: agent.model.id,
+    model: select_model_id(agent, "chat"),
     messages: [message_to_wire(m) for m in messages],
     **build_options(agent.model.options)
   }
@@ -1736,7 +1798,7 @@ function build_embedding_args(agent, messages) → dict:
   input = texts[0] if len(texts) == 1 else texts
 
   return {
-    model: agent.model.id,
+    model: select_model_id(agent, "embedding"),
     input: input
   }
 ```
@@ -1763,7 +1825,7 @@ function build_image_args(agent, messages) → dict:
           break
       break
 
-  args = { model: agent.model.id, prompt: prompt }
+  args = { model: select_model_id(agent, "image"), prompt: prompt }
 
   // Pass through model options (size, quality, n, etc.)
   opts = build_options(agent.model.options)
@@ -1808,7 +1870,7 @@ function build_responses_args(agent, messages) → dict:
 
     input_items.append(item)
 
-  args = { model: agent.model.id, input: input_items, **build_responses_options(agent.model.options) }
+  args = { model: select_model_id(agent, "responses"), input: input_items, **build_responses_options(agent.model.options) }
 
   // Tools
   tools = tools_to_wire(agent.tools, null)
@@ -1884,7 +1946,7 @@ function build_anthropic_args(agent, messages) → dict:
       non_system.append(anthropic_message(msg))
 
   args = {
-    model: agent.model.id,
+    model: select_model_id(agent, "chat"),
     messages: non_system,
     max_tokens: agent.model.options.maxOutputTokens or 4096
   }

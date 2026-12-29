@@ -117,7 +117,7 @@ Every `.prompty` file has two parts separated by `---` delimiters:
 # YAML frontmatter — agent configuration
 name: greeting
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: openai
   apiType: chat
   connection:
@@ -125,7 +125,7 @@ model:
     endpoint: ${env:OPENAI_ENDPOINT}
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0.7
+    reasoningEffort: low
     maxOutputTokens: 256
 inputs:
   firstName:

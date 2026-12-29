@@ -12,7 +12,7 @@ import { Tabs, TabItem, Aside, LinkCard, CardGrid } from '@astrojs/starlight/com
 ## What you'll build
 
 A chat assistant that:
-1. **Answers questions** using OpenAI (gpt-4o-mini)
+1. **Answers questions** using OpenAI (gpt-6-luna)
 2. **Maintains conversation history** across multiple turns
 3. Has a **configurable system prompt** you can tweak without changing code
 
@@ -69,14 +69,14 @@ Create a file called **`assistant.prompty`**:
 name: chat-assistant
 description: A friendly chat assistant
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
   connection:
     kind: key
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0.7
+    reasoningEffort: low
     maxOutputTokens: 1024
 inputs:
   - name: question
@@ -279,14 +279,14 @@ Update **`assistant.prompty`** to add a `conversation` input:
 name: chat-assistant
 description: A friendly chat assistant with conversation history
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
   connection:
     kind: key
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0.7
+    reasoningEffort: low
     maxOutputTokens: 1024
 inputs:
   - name: question

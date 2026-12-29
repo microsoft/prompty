@@ -96,7 +96,7 @@ public class SpecVectorWireTests
         {
             // Model is not in ChatCompletionOptions serialization, it's set at call time.
             // We verify the agent has the right model.
-            Assert.Equal(expectedModel.GetString(), agent.Model?.Id);
+            Assert.Equal(expectedModel.GetString(), ModelSelection.SelectModelId(agent, "chat").Id);
         }
 
         // 2. Check messages
@@ -148,6 +148,7 @@ public class SpecVectorWireTests
     {
         foreach (var vec in Vectors)
         {
+            if (!vec.TryGetProperty("expected", out _)) continue; // expectedError vectors run in VectorConformanceTests
             var input = vec.GetProperty("input");
             var provider = input.GetProperty("agent").GetProperty("model").GetProperty("provider").GetString();
             var apiType = input.GetProperty("apiType").GetString();
@@ -196,7 +197,7 @@ public class SpecVectorWireTests
         // Verify model
         if (expectedBody.TryGetProperty("model", out var expectedModel))
         {
-            var modelId = input.GetProperty("model_id").GetString();
+            var modelId = ModelSelection.SelectModelId(BuildAgentFromVector(input), input.GetProperty("apiType").GetString()!).Id;
             Assert.Equal(expectedModel.GetString(), modelId);
         }
     }
@@ -205,6 +206,7 @@ public class SpecVectorWireTests
     {
         foreach (var vec in Vectors)
         {
+            if (!vec.TryGetProperty("expected", out _)) continue; // expectedError vectors run in VectorConformanceTests
             var input = vec.GetProperty("input");
             var provider = input.GetProperty("agent").GetProperty("model").GetProperty("provider").GetString();
             var apiType = input.GetProperty("apiType").GetString();
@@ -240,7 +242,7 @@ public class SpecVectorWireTests
         // Verify model
         if (expectedBody.TryGetProperty("model", out var expectedModel))
         {
-            var modelId = input.GetProperty("model_id").GetString();
+            var modelId = ModelSelection.SelectModelId(BuildAgentFromVector(input), input.GetProperty("apiType").GetString()!).Id;
             Assert.Equal(expectedModel.GetString(), modelId);
         }
     }
@@ -249,6 +251,7 @@ public class SpecVectorWireTests
     {
         foreach (var vec in Vectors)
         {
+            if (!vec.TryGetProperty("expected", out _)) continue; // expectedError vectors run in VectorConformanceTests
             var input = vec.GetProperty("input");
             var provider = input.GetProperty("agent").GetProperty("model").GetProperty("provider").GetString();
             var apiType = input.GetProperty("apiType").GetString();
@@ -273,7 +276,7 @@ public class SpecVectorWireTests
     {
         var agent = BuildAgentFromVector(input);
         var messages = BuildMessages(input);
-        var model = input.GetProperty("model_id").GetString()!;
+        var model = ModelSelection.SelectModelId(agent, "responses").Id;
 
         var options = WireFormat.BuildResponsesOptions(model, agent, messages);
 
@@ -336,6 +339,7 @@ public class SpecVectorWireTests
     {
         foreach (var vec in Vectors)
         {
+            if (!vec.TryGetProperty("expected", out _)) continue; // expectedError vectors run in VectorConformanceTests
             var input = vec.GetProperty("input");
             var provider = input.GetProperty("agent").GetProperty("model").GetProperty("provider").GetString();
             var apiType = input.GetProperty("apiType").GetString();
@@ -398,6 +402,7 @@ public class SpecVectorWireTests
     {
         foreach (var vec in Vectors)
         {
+            if (!vec.TryGetProperty("expected", out _)) continue; // expectedError vectors run in VectorConformanceTests
             var input = vec.GetProperty("input");
             var provider = input.GetProperty("agent").GetProperty("model").GetProperty("provider").GetString();
             if (provider != "anthropic") continue;
@@ -419,7 +424,7 @@ public class SpecVectorWireTests
     /// </summary>
     private static Core.Agent BuildAgentFromVector(JsonElement input)
     {
-        var modelId = input.GetProperty("model_id").GetString()!;
+        var modelId = input.TryGetProperty("model_id", out var mid) ? mid.GetString() : null;
         var provider = input.GetProperty("agent").GetProperty("model").GetProperty("provider").GetString()!;
         var apiType = input.GetProperty("apiType").GetString()!;
 

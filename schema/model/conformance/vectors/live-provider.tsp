@@ -19,7 +19,7 @@ const LiveProviderVectors = """
         "input": {
           "provider": "openai",
           "apiType": "chat",
-          "model": "gpt-4o-mini",
+          "model": "gpt-6-luna",
           "messages": [
             {
               "role": "user",
@@ -27,8 +27,8 @@ const LiveProviderVectors = """
             }
           ],
           "options": {
-            "temperature": 0,
-            "maxOutputTokens": 16
+            "reasoningEffort": "none",
+            "maxOutputTokens": 64
           }
         },
         "expected": {

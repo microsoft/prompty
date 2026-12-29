@@ -33,7 +33,12 @@ func Register() {
 // connection, POSTs to the appropriate OpenAI endpoint, and returns the decoded
 // JSON response.
 func (Executor) Execute(agent prompty.Agent, messages []prompty.Message) (interface{}, error) {
-	input := providers.BuildInput(agent, messages, "openai")
+	modelID, err := providers.SelectModelID(agent, "openai")
+	if err != nil {
+		return nil, err
+	}
+	input := providers.BuildInput(agent, messages, "openai", "openai")
+	input["model_id"] = modelID
 	body, err := prompty.BuildWireRequest(input)
 	if err != nil {
 		return nil, err

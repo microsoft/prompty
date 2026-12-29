@@ -19,7 +19,7 @@ path_to_prompty = folder + "/basic.prompty"
 prompt = create_chat_prompt(path_to_prompty)
 
 os.environ["OPENAI_API_KEY"] = getpass.getpass()
-model = ChatOpenAI(model="gpt-4")
+model = ChatOpenAI(model="gpt-6.2-sol")
 
 
 output_parser = StrOutputParser()

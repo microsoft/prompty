@@ -677,7 +677,7 @@ async def test_vector_19_liveproviderconformance_invoke_openai_chat_accepts_wire
       "input": {
         "provider": "openai",
         "apiType": "chat",
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
         "messages": [
           {
             "role": "user",
@@ -685,8 +685,8 @@ async def test_vector_19_liveproviderconformance_invoke_openai_chat_accepts_wire
           }
         ],
         "options": {
-          "temperature": 0,
-          "maxOutputTokens": 16
+          "reasoningEffort": "none",
+          "maxOutputTokens": 64
         }
       },
       "expected": {
@@ -10131,7 +10131,508 @@ async def test_vector_183_wireconformance_torequest_kind_to_json_type_mapping():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_184_wireconformance_torequest_options_additional_properties():
+async def test_vector_184_wireconformance_torequest_model_id_explicit_embedding_no_warning():
+    vector_json = r"""
+    {
+      "name": "model_id_explicit_embedding_no_warning",
+      "description": "§7.0 — explicit model.id for embedding is sent verbatim and MUST NOT warn.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "embedding",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "embedding",
+        "model_id": "my-embedding-deployment",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello world"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "my-embedding-deployment",
+          "input": "Hello world"
+        },
+        "warnings": []
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_185_wireconformance_torequest_model_id_explicit_passthrough():
+    vector_json = r"""
+    {
+      "name": "model_id_explicit_passthrough",
+      "description": "§7.0 — an explicit model.id (any deployment name) is sent verbatim with no warnings.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "chat",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "chat",
+        "model_id": "my-deployment",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Be helpful"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "my-deployment",
+          "messages": [
+            {
+              "role": "system",
+              "content": "Be helpful"
+            },
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ]
+        },
+        "warnings": []
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_186_wireconformance_torequest_model_id_missing_embedding_deprecated():
+    vector_json = r"""
+    {
+      "name": "model_id_missing_embedding_deprecated",
+      "description": "§7.0 — OpenAI provider, model.id omitted for embedding: falls back to text-embedding-ada-002 and MUST surface the model_id_missing_embedding_default deprecation warning (becomes model_id_required in 2.3.0).",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "embedding",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "embedding",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello world"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "text-embedding-ada-002",
+          "input": "Hello world"
+        },
+        "warnings": [
+          "model_id_missing_embedding_default"
+        ]
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_187_wireconformance_torequest_model_id_required_agent():
+    vector_json = r"""
+    {
+      "name": "model_id_required_agent",
+      "description": "§7.0 — model.id omitted for apiType agent: MUST fail with model_id_required reporting apiType 'agent' (agent uses the chat wire format).",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "agent",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "agent",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Be helpful"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "openai",
+        "apiType": "agent",
+        "message": "model.id is required for provider 'openai' apiType 'agent'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_188_wireconformance_torequest_model_id_required_anthropic():
+    vector_json = r"""
+    {
+      "name": "model_id_required_anthropic",
+      "description": "§7.0 — Anthropic provider, model.id omitted: MUST fail with model_id_required; no default Claude model.",
+      "stage": "wire",
+      "provider": "anthropic",
+      "targetApi": "chat",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "anthropic"
+          }
+        },
+        "apiType": "chat",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Be helpful"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "anthropic",
+        "apiType": "chat",
+        "message": "model.id is required for provider 'anthropic' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_189_wireconformance_torequest_model_id_required_chat():
+    vector_json = r"""
+    {
+      "name": "model_id_required_chat",
+      "description": "§7.0 — model.id omitted for chat: request building MUST fail with model_id_required naming the provider and apiType; no default model is substituted.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "chat",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "chat",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Be helpful"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "openai",
+        "apiType": "chat",
+        "message": "model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_190_wireconformance_torequest_model_id_required_foundry():
+    vector_json = r"""
+    {
+      "name": "model_id_required_foundry",
+      "description": "§7.0 — Foundry / Azure OpenAI provider, model.id (deployment name) omitted: MUST fail with model_id_required, including for embeddings; no environment-variable fallback.",
+      "stage": "wire",
+      "provider": "foundry",
+      "targetApi": "embedding",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "foundry"
+          }
+        },
+        "apiType": "embedding",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello world"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "foundry",
+        "apiType": "embedding",
+        "message": "model.id is required for provider 'foundry' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_191_wireconformance_torequest_model_id_required_image():
+    vector_json = r"""
+    {
+      "name": "model_id_required_image",
+      "description": "§7.0 — model.id omitted for image: MUST fail with model_id_required; no default image model.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "image",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "image",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "A cat"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "openai",
+        "apiType": "image",
+        "message": "model.id is required for provider 'openai' apiType 'image'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_192_wireconformance_torequest_model_id_required_responses():
+    vector_json = r"""
+    {
+      "name": "model_id_required_responses",
+      "description": "§7.0 — model.id omitted for responses: MUST fail with model_id_required.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "responses",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "responses",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Be helpful"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "openai",
+        "apiType": "responses",
+        "message": "model.id is required for provider 'openai' apiType 'responses'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_193_wireconformance_torequest_model_id_required_whitespace():
+    vector_json = r"""
+    {
+      "name": "model_id_required_whitespace",
+      "description": "§7.0 — a whitespace-only model.id is treated as missing and MUST fail with model_id_required.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "chat",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "chat",
+        "model_id": "   ",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Be helpful"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "openai",
+        "apiType": "chat",
+        "message": "model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_194_wireconformance_torequest_options_additional_properties():
     vector_json = r"""
     {
       "name": "options_additional_properties",
@@ -10185,7 +10686,7 @@ async def test_vector_184_wireconformance_torequest_options_additional_propertie
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_185_wireconformance_torequest_options_max_completion_tokens():
+async def test_vector_195_wireconformance_torequest_options_max_completion_tokens():
     vector_json = r"""
     {
       "name": "options_max_completion_tokens",
@@ -10237,7 +10738,7 @@ async def test_vector_185_wireconformance_torequest_options_max_completion_token
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_186_wireconformance_torequest_options_stop_sequences():
+async def test_vector_196_wireconformance_torequest_options_stop_sequences():
     vector_json = r"""
     {
       "name": "options_stop_sequences",
@@ -10295,7 +10796,171 @@ async def test_vector_186_wireconformance_torequest_options_stop_sequences():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_187_wireconformance_torequest_responses_reasoning_effort():
+async def test_vector_197_wireconformance_torequest_reasoning_passthrough_chat_deployment():
+    vector_json = r"""
+    {
+      "name": "reasoning_passthrough_chat_deployment",
+      "description": "§7.1.5 — reasoningEffort and sampling options are sent as written for an arbitrary deployment name; runtimes MUST NOT strip options using model-name heuristics.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "chat",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "chat",
+        "model_id": "my-deployment",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {
+          "temperature": 0.2,
+          "reasoningEffort": "high"
+        },
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "my-deployment",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "temperature": 0.2,
+          "reasoning_effort": "high"
+        }
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_198_wireconformance_torequest_reasoning_passthrough_chat_reasoning_model():
+    vector_json = r"""
+    {
+      "name": "reasoning_passthrough_chat_reasoning_model",
+      "description": "§7.1.5 — on a recognized reasoning-model name, user-set sampling options (temperature) are still sent as written alongside reasoning_effort; the provider is authoritative.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "chat",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "chat",
+        "model_id": "gpt-6.2-sol",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {
+          "temperature": 0.2,
+          "reasoningEffort": "low"
+        },
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "gpt-6.2-sol",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "temperature": 0.2,
+          "reasoning_effort": "low"
+        }
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_199_wireconformance_torequest_reasoning_passthrough_responses_deployment():
+    vector_json = r"""
+    {
+      "name": "reasoning_passthrough_responses_deployment",
+      "description": "§7.4.2 — Responses: reasoningEffort on an arbitrary deployment name nests as reasoning.effort and is never stripped; temperature is sent as written.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "responses",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "responses",
+        "model_id": "my-deployment",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {
+          "temperature": 0.2,
+          "reasoningEffort": "medium"
+        },
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "my-deployment",
+          "input": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "temperature": 0.2,
+          "reasoning": {
+            "effort": "medium"
+          }
+        }
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_200_wireconformance_torequest_responses_reasoning_effort():
     vector_json = r"""
     {
       "name": "responses_reasoning_effort",
@@ -10351,7 +11016,7 @@ async def test_vector_187_wireconformance_torequest_responses_reasoning_effort()
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_188_wireconformance_torequest_responses_reasoning_effort_merges_additional_properties():
+async def test_vector_201_wireconformance_torequest_responses_reasoning_effort_merges_additional_properties():
     vector_json = r"""
     {
       "name": "responses_reasoning_effort_merges_additional_properties",
@@ -10412,7 +11077,7 @@ async def test_vector_188_wireconformance_torequest_responses_reasoning_effort_m
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_189_wireconformance_torequest_responses_simple():
+async def test_vector_202_wireconformance_torequest_responses_simple():
     vector_json = r"""
     {
       "name": "responses_simple",
@@ -10471,7 +11136,7 @@ async def test_vector_189_wireconformance_torequest_responses_simple():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_190_wireconformance_torequest_responses_structured_output():
+async def test_vector_203_wireconformance_torequest_responses_structured_output():
     vector_json = r"""
     {
       "name": "responses_structured_output",
@@ -10558,7 +11223,7 @@ async def test_vector_190_wireconformance_torequest_responses_structured_output(
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_191_wireconformance_torequest_responses_with_tools():
+async def test_vector_204_wireconformance_torequest_responses_with_tools():
     vector_json = r"""
     {
       "name": "responses_with_tools",
@@ -10638,7 +11303,7 @@ async def test_vector_191_wireconformance_torequest_responses_with_tools():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_192_wireconformance_torequest_structured_output():
+async def test_vector_205_wireconformance_torequest_structured_output():
     vector_json = r"""
     {
       "name": "structured_output",
@@ -10721,7 +11386,7 @@ async def test_vector_192_wireconformance_torequest_structured_output():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_193_wireconformance_torequest_structured_output_nested_optional():
+async def test_vector_206_wireconformance_torequest_structured_output_nested_optional():
     vector_json = r"""
     {
       "name": "structured_output_nested_optional",
@@ -10823,7 +11488,7 @@ async def test_vector_193_wireconformance_torequest_structured_output_nested_opt
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_194_wireconformance_torequest_tools_bindings_stripped():
+async def test_vector_207_wireconformance_torequest_tools_bindings_stripped():
     vector_json = r"""
     {
       "name": "tools_bindings_stripped",
@@ -10915,7 +11580,7 @@ async def test_vector_194_wireconformance_torequest_tools_bindings_stripped():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_195_wireconformance_torequest_tools_function_wire():
+async def test_vector_208_wireconformance_torequest_tools_function_wire():
     vector_json = r"""
     {
       "name": "tools_function_wire",
@@ -10997,7 +11662,7 @@ async def test_vector_195_wireconformance_torequest_tools_function_wire():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_196_wireconformance_torequest_tools_null_when_empty():
+async def test_vector_209_wireconformance_torequest_tools_null_when_empty():
     vector_json = r"""
     {
       "name": "tools_null_when_empty",
@@ -11046,7 +11711,7 @@ async def test_vector_196_wireconformance_torequest_tools_null_when_empty():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_197_wireconformance_torequest_tools_strict_mode():
+async def test_vector_210_wireconformance_torequest_tools_strict_mode():
     vector_json = r"""
     {
       "name": "tools_strict_mode",

@@ -20,7 +20,12 @@ import {
   ReferenceConnection,
   PromptyStream,
 } from "@prompty/core";
-import { getConnection, traceSpan, sanitizeValue } from "@prompty/core";
+import {
+  getConnection,
+  resolveModelIdForCall,
+  traceSpan,
+  sanitizeValue,
+} from "@prompty/core";
 import { OpenAIExecutor } from "@prompty/openai";
 import {
   buildChatArgs,
@@ -54,6 +59,10 @@ export class FoundryExecutor extends OpenAIExecutor {
       emit("signature", "prompty.foundry.executor.FoundryExecutor.invoke");
       emit("inputs", { data: messages });
 
+      const apiType = agent.model?.apiType ?? "chat";
+      // Select the model before any client/auth setup (spec §7.0).
+      resolveModelIdForCall(agent, apiType, "foundry");
+
       const client = this.resolveClient(agent);
       const clientName = client.constructor?.name ?? "OpenAI";
 
@@ -78,7 +87,6 @@ export class FoundryExecutor extends OpenAIExecutor {
         ctorEmit("result", clientName);
       });
 
-      const apiType = agent.model?.apiType ?? "chat";
       const result = await this.dispatchApiCall(
         client,
         clientName,

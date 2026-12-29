@@ -30,14 +30,14 @@ needs a `name`, `kind` (type), and optional `description`:
 name: weather-report
 description: Returns structured weather data for a city
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
   connection:
     kind: key
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0.3
+    reasoningEffort: low
 inputs:
   - name: city
     kind: string
@@ -162,7 +162,7 @@ For complex responses, use `kind: object` with nested `properties`:
 ---
 name: detailed-weather
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
   connection:

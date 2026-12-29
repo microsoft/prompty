@@ -716,7 +716,7 @@ public class VectorConformanceTests
   "input": {
     "provider": "openai",
     "apiType": "chat",
-    "model": "gpt-4o-mini",
+    "model": "gpt-6-luna",
     "messages": [
       {
         "role": "user",
@@ -724,8 +724,8 @@ public class VectorConformanceTests
       }
     ],
     "options": {
-      "temperature": 0,
-      "maxOutputTokens": 16
+      "reasoningEffort": "none",
+      "maxOutputTokens": 64
     }
   },
   "expected": {
@@ -10499,7 +10499,528 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector184WireConformanceToRequestOptionsAdditionalProperties()
+    public async Task Vector184WireConformanceToRequestModelIdExplicitEmbeddingNoWarning()
+    {
+        string vectorJson = """
+{
+  "name": "model_id_explicit_embedding_no_warning",
+  "description": "\u00a77.0 \u2014 explicit model.id for embedding is sent verbatim and MUST NOT warn.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "embedding",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "embedding",
+    "model_id": "my-embedding-deployment",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello world"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "my-embedding-deployment",
+      "input": "Hello world"
+    },
+    "warnings": []
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector185WireConformanceToRequestModelIdExplicitPassthrough()
+    {
+        string vectorJson = """
+{
+  "name": "model_id_explicit_passthrough",
+  "description": "\u00a77.0 \u2014 an explicit model.id (any deployment name) is sent verbatim with no warnings.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "chat",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "chat",
+    "model_id": "my-deployment",
+    "messages": [
+      {
+        "role": "system",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Be helpful"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "my-deployment",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Be helpful"
+        },
+        {
+          "role": "user",
+          "content": "Hello"
+        }
+      ]
+    },
+    "warnings": []
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector186WireConformanceToRequestModelIdMissingEmbeddingDeprecated()
+    {
+        string vectorJson = """
+{
+  "name": "model_id_missing_embedding_deprecated",
+  "description": "\u00a77.0 \u2014 OpenAI provider, model.id omitted for embedding: falls back to text-embedding-ada-002 and MUST surface the model_id_missing_embedding_default deprecation warning (becomes model_id_required in 2.3.0).",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "embedding",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "embedding",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello world"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "text-embedding-ada-002",
+      "input": "Hello world"
+    },
+    "warnings": [
+      "model_id_missing_embedding_default"
+    ]
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector187WireConformanceToRequestModelIdRequiredAgent()
+    {
+        string vectorJson = """
+{
+  "name": "model_id_required_agent",
+  "description": "\u00a77.0 \u2014 model.id omitted for apiType agent: MUST fail with model_id_required reporting apiType 'agent' (agent uses the chat wire format).",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "agent",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "agent",
+    "messages": [
+      {
+        "role": "system",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Be helpful"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "openai",
+    "apiType": "agent",
+    "message": "model.id is required for provider 'openai' apiType 'agent'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector188WireConformanceToRequestModelIdRequiredAnthropic()
+    {
+        string vectorJson = """
+{
+  "name": "model_id_required_anthropic",
+  "description": "\u00a77.0 \u2014 Anthropic provider, model.id omitted: MUST fail with model_id_required; no default Claude model.",
+  "stage": "wire",
+  "provider": "anthropic",
+  "targetApi": "chat",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "anthropic"
+      }
+    },
+    "apiType": "chat",
+    "messages": [
+      {
+        "role": "system",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Be helpful"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "anthropic",
+    "apiType": "chat",
+    "message": "model.id is required for provider 'anthropic' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector189WireConformanceToRequestModelIdRequiredChat()
+    {
+        string vectorJson = """
+{
+  "name": "model_id_required_chat",
+  "description": "\u00a77.0 \u2014 model.id omitted for chat: request building MUST fail with model_id_required naming the provider and apiType; no default model is substituted.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "chat",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "chat",
+    "messages": [
+      {
+        "role": "system",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Be helpful"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "openai",
+    "apiType": "chat",
+    "message": "model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector190WireConformanceToRequestModelIdRequiredFoundry()
+    {
+        string vectorJson = """
+{
+  "name": "model_id_required_foundry",
+  "description": "\u00a77.0 \u2014 Foundry / Azure OpenAI provider, model.id (deployment name) omitted: MUST fail with model_id_required, including for embeddings; no environment-variable fallback.",
+  "stage": "wire",
+  "provider": "foundry",
+  "targetApi": "embedding",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "foundry"
+      }
+    },
+    "apiType": "embedding",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello world"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "foundry",
+    "apiType": "embedding",
+    "message": "model.id is required for provider 'foundry' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector191WireConformanceToRequestModelIdRequiredImage()
+    {
+        string vectorJson = """
+{
+  "name": "model_id_required_image",
+  "description": "\u00a77.0 \u2014 model.id omitted for image: MUST fail with model_id_required; no default image model.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "image",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "image",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "A cat"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "openai",
+    "apiType": "image",
+    "message": "model.id is required for provider 'openai' apiType 'image'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector192WireConformanceToRequestModelIdRequiredResponses()
+    {
+        string vectorJson = """
+{
+  "name": "model_id_required_responses",
+  "description": "\u00a77.0 \u2014 model.id omitted for responses: MUST fail with model_id_required.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "responses",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "responses",
+    "messages": [
+      {
+        "role": "system",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Be helpful"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "openai",
+    "apiType": "responses",
+    "message": "model.id is required for provider 'openai' apiType 'responses'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector193WireConformanceToRequestModelIdRequiredWhitespace()
+    {
+        string vectorJson = """
+{
+  "name": "model_id_required_whitespace",
+  "description": "\u00a77.0 \u2014 a whitespace-only model.id is treated as missing and MUST fail with model_id_required.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "chat",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "chat",
+    "model_id": "   ",
+    "messages": [
+      {
+        "role": "system",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Be helpful"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "openai",
+    "apiType": "chat",
+    "message": "model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector194WireConformanceToRequestOptionsAdditionalProperties()
     {
         string vectorJson = """
 {
@@ -10555,7 +11076,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector185WireConformanceToRequestOptionsMaxCompletionTokens()
+    public async Task Vector195WireConformanceToRequestOptionsMaxCompletionTokens()
     {
         string vectorJson = """
 {
@@ -10609,7 +11130,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector186WireConformanceToRequestOptionsStopSequences()
+    public async Task Vector196WireConformanceToRequestOptionsStopSequences()
     {
         string vectorJson = """
 {
@@ -10669,7 +11190,177 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector187WireConformanceToRequestResponsesReasoningEffort()
+    public async Task Vector197WireConformanceToRequestReasoningPassthroughChatDeployment()
+    {
+        string vectorJson = """
+{
+  "name": "reasoning_passthrough_chat_deployment",
+  "description": "\u00a77.1.5 \u2014 reasoningEffort and sampling options are sent as written for an arbitrary deployment name; runtimes MUST NOT strip options using model-name heuristics.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "chat",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "chat",
+    "model_id": "my-deployment",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {
+      "temperature": 0.2,
+      "reasoningEffort": "high"
+    },
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "my-deployment",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hello"
+        }
+      ],
+      "temperature": 0.2,
+      "reasoning_effort": "high"
+    }
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector198WireConformanceToRequestReasoningPassthroughChatReasoningModel()
+    {
+        string vectorJson = """
+{
+  "name": "reasoning_passthrough_chat_reasoning_model",
+  "description": "\u00a77.1.5 \u2014 on a recognized reasoning-model name, user-set sampling options (temperature) are still sent as written alongside reasoning_effort; the provider is authoritative.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "chat",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "chat",
+    "model_id": "gpt-6.2-sol",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {
+      "temperature": 0.2,
+      "reasoningEffort": "low"
+    },
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "gpt-6.2-sol",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hello"
+        }
+      ],
+      "temperature": 0.2,
+      "reasoning_effort": "low"
+    }
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector199WireConformanceToRequestReasoningPassthroughResponsesDeployment()
+    {
+        string vectorJson = """
+{
+  "name": "reasoning_passthrough_responses_deployment",
+  "description": "\u00a77.4.2 \u2014 Responses: reasoningEffort on an arbitrary deployment name nests as reasoning.effort and is never stripped; temperature is sent as written.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "responses",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "responses",
+    "model_id": "my-deployment",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {
+      "temperature": 0.2,
+      "reasoningEffort": "medium"
+    },
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "my-deployment",
+      "input": [
+        {
+          "role": "user",
+          "content": "Hello"
+        }
+      ],
+      "temperature": 0.2,
+      "reasoning": {
+        "effort": "medium"
+      }
+    }
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector200WireConformanceToRequestResponsesReasoningEffort()
     {
         string vectorJson = """
 {
@@ -10727,7 +11418,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector188WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties()
+    public async Task Vector201WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties()
     {
         string vectorJson = """
 {
@@ -10790,7 +11481,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector189WireConformanceToRequestResponsesSimple()
+    public async Task Vector202WireConformanceToRequestResponsesSimple()
     {
         string vectorJson = """
 {
@@ -10851,7 +11542,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector190WireConformanceToRequestResponsesStructuredOutput()
+    public async Task Vector203WireConformanceToRequestResponsesStructuredOutput()
     {
         string vectorJson = """
 {
@@ -10940,7 +11631,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector191WireConformanceToRequestResponsesWithTools()
+    public async Task Vector204WireConformanceToRequestResponsesWithTools()
     {
         string vectorJson = """
 {
@@ -11022,7 +11713,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector192WireConformanceToRequestStructuredOutput()
+    public async Task Vector205WireConformanceToRequestStructuredOutput()
     {
         string vectorJson = """
 {
@@ -11107,7 +11798,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector193WireConformanceToRequestStructuredOutputNestedOptional()
+    public async Task Vector206WireConformanceToRequestStructuredOutputNestedOptional()
     {
         string vectorJson = """
 {
@@ -11211,7 +11902,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector194WireConformanceToRequestToolsBindingsStripped()
+    public async Task Vector207WireConformanceToRequestToolsBindingsStripped()
     {
         string vectorJson = """
 {
@@ -11305,7 +11996,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector195WireConformanceToRequestToolsFunctionWire()
+    public async Task Vector208WireConformanceToRequestToolsFunctionWire()
     {
         string vectorJson = """
 {
@@ -11389,7 +12080,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector196WireConformanceToRequestToolsNullWhenEmpty()
+    public async Task Vector209WireConformanceToRequestToolsNullWhenEmpty()
     {
         string vectorJson = """
 {
@@ -11440,7 +12131,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector197WireConformanceToRequestToolsStrictMode()
+    public async Task Vector210WireConformanceToRequestToolsStrictMode()
     {
         string vectorJson = """
 {

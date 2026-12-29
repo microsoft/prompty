@@ -260,6 +260,14 @@ extension Agent {
   /// The configured model id, or an empty string when no `model` block is present.
   public var modelId: String { model?.id ?? "" }
 
+  /// Select the model id for a call (spec §7.0).
+  ///
+  /// `apiType` defaults to ``apiTypeName``. Throws ``ModelIdRequiredError`` when
+  /// the id is missing and no deprecated fallback applies.
+  public func selectModel(apiType: String? = nil) throws -> ModelSelection {
+    try selectModelId(model?.id, provider: providerKind, apiType: apiType ?? apiTypeName)
+  }
+
   /// The configured model options, when a `model` block is present.
   public var modelOptions: ModelOptions? { model?.options }
 

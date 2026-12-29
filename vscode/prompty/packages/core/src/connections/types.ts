@@ -85,7 +85,7 @@ export type ConnectionProfile =
 export interface ModelInfo {
 	/** Model ID / deployment name */
 	id: string;
-	/** Underlying model name (e.g., "gpt-4o" for a deployment named "my-gpt4") */
+	/** Underlying model name (e.g., "gpt-6.2-sol" for a deployment named "my-sol") */
 	modelName?: string;
 	/** Owner or publisher */
 	ownedBy?: string;

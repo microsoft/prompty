@@ -3,33 +3,68 @@
 //! Converts Prompty `Message`s, tools, options, and output schemas into the
 //! JSON bodies expected by the OpenAI API.
 
+use prompty::interfaces::InvokerError;
 use prompty::model::{Agent, ModelOptions, Property, PropertyKind, Tool, ToolKind};
+use prompty::model_selection::{ModelIdRequiredError, select_model_id};
 use prompty::types::{ContentPart, ContentPartKind, Message};
 use serde_json::{Map, Value, json};
 
-/// Error raised when a portable Property schema cannot be represented safely
-/// by the OpenAI JSON Schema subset.
+/// Error raised while building an OpenAI request: either a portable Property
+/// schema cannot be represented safely by the OpenAI JSON Schema subset, or
+/// `model.id` is missing (spec §7.0).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SchemaError(String);
+pub struct SchemaError(SchemaErrorKind);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SchemaErrorKind {
+    Schema(String),
+    ModelIdRequired(ModelIdRequiredError),
+}
 
 impl SchemaError {
     fn invalid_union() -> Self {
-        Self(
+        Self(SchemaErrorKind::Schema(
             "UnionProperty must contain exactly one non-empty `oneOf` or `anyOf` array".to_string(),
-        )
+        ))
     }
 
     fn unsupported_one_of() -> Self {
-        Self(
+        Self(SchemaErrorKind::Schema(
             "OpenAI schemas do not support UnionProperty.oneOf; use the provider-supported anyOf composition"
                 .to_string(),
-        )
+        ))
+    }
+
+    /// The model selection failure, when this error is a missing `model.id`.
+    pub fn model_id_required(&self) -> Option<&ModelIdRequiredError> {
+        match &self.0 {
+            SchemaErrorKind::ModelIdRequired(error) => Some(error),
+            SchemaErrorKind::Schema(_) => None,
+        }
+    }
+}
+
+impl From<ModelIdRequiredError> for SchemaError {
+    fn from(error: ModelIdRequiredError) -> Self {
+        Self(SchemaErrorKind::ModelIdRequired(error))
+    }
+}
+
+impl From<SchemaError> for InvokerError {
+    fn from(error: SchemaError) -> Self {
+        match error.0 {
+            SchemaErrorKind::ModelIdRequired(error) => InvokerError::ModelIdRequired(error),
+            SchemaErrorKind::Schema(message) => InvokerError::Validation(message),
+        }
     }
 }
 
 impl std::fmt::Display for SchemaError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.0)
+        match &self.0 {
+            SchemaErrorKind::Schema(message) => formatter.write_str(message),
+            SchemaErrorKind::ModelIdRequired(error) => error.fmt(formatter),
+        }
     }
 }
 
@@ -123,6 +158,18 @@ fn mime_to_audio_format(mime: &str) -> String {
 // Build request arguments
 // ---------------------------------------------------------------------------
 
+/// The model id for `api_type` via the shared selector (spec §7.0). The
+/// requested apiType comes from the agent (`agent` stays `agent` even though it
+/// uses the chat wire format).
+fn selected_model_id(agent: &Agent, wire_api_type: &str) -> Result<String, ModelIdRequiredError> {
+    let requested = prompty::model_access::model_api_type(&agent.model);
+    let api_type = match (wire_api_type, requested.as_str()) {
+        ("chat", "agent") => "agent",
+        _ => wire_api_type,
+    };
+    select_model_id(agent, api_type).map(|selection| selection.id)
+}
+
 /// Build the full request body for a chat completions call.
 pub fn build_chat_args(agent: &Agent, messages: &[Message]) -> Result<Value, SchemaError> {
     let mut args = Map::new();
@@ -130,7 +177,7 @@ pub fn build_chat_args(agent: &Agent, messages: &[Message]) -> Result<Value, Sch
     // Model ID
     args.insert(
         "model".to_string(),
-        Value::String(prompty::model_access::model_id(&agent.model)),
+        Value::String(selected_model_id(agent, "chat")?),
     );
 
     // Messages
@@ -177,13 +224,8 @@ pub fn enable_streaming(body: &mut Value, api_type: &str) {
 }
 
 /// Build the request body for an embedding call.
-pub fn build_embedding_args(agent: &Agent, messages: &[Message]) -> Value {
-    let model_id = prompty::model_access::model_id(&agent.model);
-    let model = if model_id.is_empty() {
-        "text-embedding-ada-002".to_string()
-    } else {
-        model_id.to_string()
-    };
+pub fn build_embedding_args(agent: &Agent, messages: &[Message]) -> Result<Value, SchemaError> {
+    let model = selected_model_id(agent, "embedding")?;
 
     let input = extract_text_input(messages);
 
@@ -201,17 +243,12 @@ pub fn build_embedding_args(agent: &Agent, messages: &[Message]) -> Value {
         }
     }
 
-    args
+    Ok(args)
 }
 
 /// Build the request body for an image generation call.
-pub fn build_image_args(agent: &Agent, messages: &[Message]) -> Value {
-    let model_id = prompty::model_access::model_id(&agent.model);
-    let model = if model_id.is_empty() {
-        "gpt-image-1".to_string()
-    } else {
-        model_id.to_string()
-    };
+pub fn build_image_args(agent: &Agent, messages: &[Message]) -> Result<Value, SchemaError> {
+    let model = selected_model_id(agent, "image")?;
 
     let prompt = extract_text_input(messages);
     let prompt_str = match prompt {
@@ -238,7 +275,7 @@ pub fn build_image_args(agent: &Agent, messages: &[Message]) -> Value {
         }
     }
 
-    args
+    Ok(args)
 }
 
 fn extract_text_input(messages: &[Message]) -> Value {
@@ -445,9 +482,9 @@ fn property_to_json_schema_with_optional(
     let mut schema = property_to_json_schema(prop, strict)?;
     if strict && optional && !prop.nullable.unwrap_or(false) {
         let Some(schema) = schema.as_object_mut() else {
-            return Err(SchemaError(
+            return Err(SchemaError(SchemaErrorKind::Schema(
                 "Property schema conversion must produce a JSON object".to_string(),
-            ));
+            )));
         };
         add_nullability(schema);
     }
@@ -566,12 +603,7 @@ fn output_schema_to_wire(agent: &Agent) -> Result<Option<Value>, SchemaError> {
 ///
 /// System/developer messages become `instructions`; other messages become `input` items.
 pub fn build_responses_args(agent: &Agent, messages: &[Message]) -> Result<Value, SchemaError> {
-    let model_id = prompty::model_access::model_id(&agent.model);
-    let model = if model_id.is_empty() {
-        "gpt-4o".to_string()
-    } else {
-        model_id.to_string()
-    };
+    let model = selected_model_id(agent, "responses")?;
 
     let mut system_parts: Vec<String> = Vec::new();
     let mut input_messages: Vec<Value> = Vec::new();

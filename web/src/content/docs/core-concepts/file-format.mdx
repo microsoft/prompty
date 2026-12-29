@@ -89,7 +89,7 @@ Configures the LLM to call. Full form:
 
 ```yaml
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: foundry          # or "openai"
   apiType: chat            # chat | responses | embedding | image
   connection:
@@ -97,17 +97,17 @@ model:
     endpoint: ${env:AZURE_OPENAI_ENDPOINT}
     apiKey: ${env:AZURE_OPENAI_API_KEY}
   options:
-    temperature: 0.7
+    reasoningEffort: low
     maxOutputTokens: 1000
 ```
 
 Or the **shorthand** — just a model name:
 
 ```yaml
-model: gpt-4o
+model: gpt-6.2-sol
 ```
 
-This expands to `{ id: "gpt-4o" }` with provider and connection
+This expands to `{ id: "gpt-6.2-sol" }` with provider and connection
 inherited from defaults or environment.
 
 ### Input &amp; Output Schema
@@ -448,11 +448,11 @@ A plain string becomes `Model(id: <string>)`:
 
 ```yaml
 # Shorthand — just the model name
-model: gpt-4o
+model: gpt-6.2-sol
 
 # Equivalent full form
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
 ```
 
 ### Input Shorthand (Scalar → Property)
@@ -546,7 +546,7 @@ metadata:
   version: "2.1"
 
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: foundry
   apiType: chat
   connection:
@@ -554,7 +554,7 @@ model:
     endpoint: ${env:AZURE_OPENAI_ENDPOINT}
     apiKey: ${env:AZURE_OPENAI_API_KEY}
   options:
-    temperature: 0.3
+    reasoningEffort: low
     maxOutputTokens: 2000
 
 inputs:

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Rebuilds prompts and messages from the declarative descriptions in the shared spec vectors.
@@ -22,13 +23,18 @@ public final class VectorAgents {
   /**
    * Rebuild the prompt a wire vector describes.
    *
-   * @param defaultModelId the model id to use when the vector does not name one
+   * @param defaultModelId the model id to use when the vector does not name one; null or empty
+   *     leaves {@code model.id} unset, which is how model-selection vectors express a missing id
    * @param defaultProvider the provider to assume when the vector does not name one
    */
   public static Agent buildAgent(
       Map<String, Object> input, String defaultModelId, String defaultProvider) {
     Map<String, Object> model = new LinkedHashMap<>();
-    model.put("id", input.getOrDefault("model_id", defaultModelId));
+    if (input.containsKey("model_id")) {
+      model.put("id", input.get("model_id"));
+    } else if (defaultModelId != null && !defaultModelId.isEmpty()) {
+      model.put("id", defaultModelId);
+    }
     model.put("apiType", input.getOrDefault("apiType", "chat"));
     model.put("provider", seamProvider(input, defaultProvider));
     // Empty collections are omitted rather than passed through, because an empty `options` object
@@ -104,6 +110,49 @@ public final class VectorAgents {
       data.put("outputs", List.of(Map.of("name", "result", "kind", "string")));
     }
     return Agent.load(data, new LoadContext());
+  }
+
+  /**
+   * Grade one wire vector against a production request builder.
+   *
+   * <p>An {@code expectedError} vector must fail with {@link ModelIdRequiredException} carrying the
+   * expected kind, provider, apiType, and message; any other exception propagates. Otherwise the
+   * built body is compared with {@code request_body}, and a {@code warnings} list, when the vector
+   * declares one, with the warning codes the production selector reports.
+   */
+  public static void gradeWireVector(
+      String name,
+      Map<String, Object> vector,
+      Agent agent,
+      String apiType,
+      String provider,
+      Supplier<Map<String, Object>> build) {
+    if (vector.get("expectedError") instanceof Map<?, ?> expectedError) {
+      try {
+        build.get();
+      } catch (ModelIdRequiredException e) {
+        Map<String, Object> observed = new LinkedHashMap<>();
+        observed.put("kind", e.kind());
+        observed.put("provider", e.provider());
+        observed.put("apiType", e.apiType());
+        observed.put("message", e.getMessage());
+        SpecVectors.assertEquivalent(name, expectedError, observed);
+        return;
+      }
+      throw new AssertionError(name + ": expected model_id_required, but the request built");
+    }
+
+    Map<String, Object> actual = build.get();
+    Map<String, Object> expected = SpecVectors.map(vector, "expected");
+    SpecVectors.assertEquivalent(name, expected.get("request_body"), actual);
+    if (expected.containsKey("warnings")) {
+      List<Object> warnings = new ArrayList<>();
+      String warning = ModelSelection.select(agent, apiType, provider).warning();
+      if (warning != null) {
+        warnings.add(warning);
+      }
+      SpecVectors.assertEquivalent(name + " warnings", expected.get("warnings"), warnings);
+    }
   }
 
   /**

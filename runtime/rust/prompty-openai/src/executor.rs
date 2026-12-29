@@ -118,6 +118,7 @@ impl OpenAIExecutor {
         request: Option<&ModelInvocationRequest>,
     ) -> Result<Value, InvokerError> {
         let api_type = prompty::model_access::model_api_type(&agent.model);
+        prompty::model_selection::resolve_model_id(agent, &api_type)?;
 
         let body = Self::build_request_args(agent, messages, request)?;
         let url = match api_type.as_str() {
@@ -171,6 +172,7 @@ impl OpenAIExecutor {
         request: Option<&ModelInvocationRequest>,
     ) -> Result<std::pin::Pin<Box<dyn futures::Stream<Item = Value> + Send>>, InvokerError> {
         let api_type = prompty::model_access::model_api_type(&agent.model);
+        prompty::model_selection::resolve_model_id(agent, &api_type)?;
 
         let mut body = Self::build_request_args(agent, messages, request)?;
         let url = match api_type.as_str() {
@@ -225,8 +227,7 @@ impl OpenAIExecutor {
     ) -> Result<Value, InvokerError> {
         let api_type = prompty::model_access::model_api_type(&agent.model);
         Ok(match api_type.as_str() {
-            "chat" | "agent" => wire::build_chat_args(agent, messages)
-                .map_err(|error| InvokerError::Validation(error.to_string()))?,
+            "chat" | "agent" => wire::build_chat_args(agent, messages)?,
             "responses" => {
                 let continuation = request.map(responses_continuation).transpose()?.flatten();
                 let input_messages = continuation
@@ -242,15 +243,14 @@ impl OpenAIExecutor {
                 } else {
                     input_messages.to_vec()
                 };
-                let mut args = wire::build_responses_args(agent, &input_messages)
-                    .map_err(|error| InvokerError::Validation(error.to_string()))?;
+                let mut args = wire::build_responses_args(agent, &input_messages)?;
                 if let Some(continuation) = continuation {
                     args["previous_response_id"] = Value::String(continuation.response_id);
                 }
                 args
             }
-            "embedding" => wire::build_embedding_args(agent, messages),
-            "image" => wire::build_image_args(agent, messages),
+            "embedding" => wire::build_embedding_args(agent, messages)?,
+            "image" => wire::build_image_args(agent, messages)?,
             other => {
                 return Err(InvokerError::Execute(
                     format!("Unsupported apiType: {other}").into(),
