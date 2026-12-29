@@ -238,7 +238,10 @@ func openAIResponsesTools(tools []map[string]interface{}) []interface{} {
 func buildOpenAIEmbeddingWire(modelID string, messages []map[string]interface{}) map[string]interface{} {
 	texts := make([]string, 0, len(messages))
 	for _, m := range messages {
-		texts = append(texts, partsText(wireMapSlice(m["content"])))
+		// §7.2: one input per message; messages without text are skipped.
+		if text := partsText(wireMapSlice(m["content"])); text != "" {
+			texts = append(texts, text)
+		}
 	}
 	var input interface{}
 	if len(texts) == 1 {

@@ -118,21 +118,17 @@ export function buildEmbeddingArgs(
 ): Record<string, unknown> {
   const model = selectModelId(agent, "embedding");
 
-  // Extract text content from Message objects if needed
+  // §7.2: one input per message (its text content); messages without text are skipped.
   let input: unknown;
   if (Array.isArray(data)) {
-    const texts = data.map((item: unknown) => {
-      if (typeof item === "string") return item;
-      if (item && typeof item === "object" && "text" in item)
-        return (item as { text: string }).text;
-      if (item && typeof item === "object" && "toTextContent" in item) {
-        const content = (
-          item as { toTextContent: () => unknown }
-        ).toTextContent();
-        return typeof content === "string" ? content : String(content);
-      }
-      return String(item);
-    });
+    const texts = data
+      .map((item: unknown) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item === "object" && "text" in item)
+          return (item as { text: string }).text;
+        return String(item);
+      })
+      .filter((text) => text !== "");
     // Single input → string, multiple → array
     input = texts.length === 1 ? texts[0] : texts;
   } else if (typeof data === "string") {

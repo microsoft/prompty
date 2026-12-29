@@ -462,7 +462,8 @@ private func openAIResponsesTools(_ tools: [[String: Any]]) -> [[String: Any]]? 
 }
 
 private func buildOpenAIEmbeddingWire(_ modelID: String, _ messages: [[String: Any]]) -> [String: Any] {
-  let texts = messages.map { partsText($0["content"] as? [[String: Any]] ?? []) }
+  // §7.2: one input per message; messages without text are skipped.
+  let texts = messages.map { partsText($0["content"] as? [[String: Any]] ?? []) }.filter { !$0.isEmpty }
   return ["model": modelID, "input": texts.count == 1 ? texts[0] : texts]
 }
 
