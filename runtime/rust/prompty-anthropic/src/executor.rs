@@ -195,17 +195,16 @@ fn get_api_key(agent: &Agent) -> Result<String, InvokerError> {
         .get("apiKey")
         .or(conn.get("api_key"))
         .and_then(|k| k.as_str())
+        && !key.is_empty()
     {
-        if !key.is_empty() {
-            return Ok(key.to_string());
-        }
+        return Ok(key.to_string());
     }
 
     // Fall back to ANTHROPIC_API_KEY env var
-    if let Ok(key) = std::env::var("ANTHROPIC_API_KEY") {
-        if !key.is_empty() {
-            return Ok(key);
-        }
+    if let Ok(key) = std::env::var("ANTHROPIC_API_KEY")
+        && !key.is_empty()
+    {
+        return Ok(key);
     }
 
     Err(InvokerError::Execute(
@@ -293,10 +292,10 @@ impl AnthropicSseParser {
             match serde_json::from_str::<Value>(&data_str) {
                 Ok(mut parsed) => {
                     // Inject the event type for downstream processing
-                    if !event_type.is_empty() {
-                        if let Some(obj) = parsed.as_object_mut() {
-                            obj.insert("event".to_string(), Value::String(event_type));
-                        }
+                    if !event_type.is_empty()
+                        && let Some(obj) = parsed.as_object_mut()
+                    {
+                        obj.insert("event".to_string(), Value::String(event_type));
                     }
                     self.pending.push_back(parsed);
                 }

@@ -317,11 +317,11 @@ impl SegBuilder {
         if text.is_empty() {
             return;
         }
-        if let Some(last) = self.segs.last_mut() {
-            if last.kind == "literal" {
-                last.text.push_str(text);
-                return;
-            }
+        if let Some(last) = self.segs.last_mut()
+            && last.kind == "literal"
+        {
+            last.text.push_str(text);
+            return;
         }
         self.segs.push(Segment {
             kind: "literal".to_string(),
@@ -378,10 +378,8 @@ fn render_nodes(
                         break;
                     }
                 }
-                if !matched {
-                    if let Some(else_nodes) = else_body {
-                        render_nodes(else_nodes, scope, strict_props, builder)?;
-                    }
+                if !matched && let Some(else_nodes) = else_body {
+                    render_nodes(else_nodes, scope, strict_props, builder)?;
                 }
             }
             Node::For {

@@ -217,20 +217,20 @@ fn get_endpoint(agent: &Agent) -> Result<String, InvokerError> {
     let kind = conn.get("kind").and_then(|v| v.as_str()).unwrap_or("");
 
     // Check typed endpoint field
-    if let Some(ep) = conn.get("endpoint").and_then(|v| v.as_str()) {
-        if !ep.is_empty() {
-            return match kind {
-                "foundry" => Ok(strip_project_path(ep)),
-                _ => Ok(ep.to_string()),
-            };
-        }
+    if let Some(ep) = conn.get("endpoint").and_then(|v| v.as_str())
+        && !ep.is_empty()
+    {
+        return match kind {
+            "foundry" => Ok(strip_project_path(ep)),
+            _ => Ok(ep.to_string()),
+        };
     }
 
     // Fall back to environment variable
-    if let Ok(ep) = std::env::var("AZURE_OPENAI_ENDPOINT") {
-        if !ep.is_empty() {
-            return Ok(ep);
-        }
+    if let Ok(ep) = std::env::var("AZURE_OPENAI_ENDPOINT")
+        && !ep.is_empty()
+    {
+        return Ok(ep);
     }
 
     Err(InvokerError::Execute(
@@ -279,14 +279,13 @@ fn get_deployment(agent: &Agent, api_type: &str) -> Result<String, InvokerError>
 /// Get the API version, defaulting to the latest preview.
 fn get_api_version(agent: &Agent) -> String {
     // Check model options for custom api version
-    if let Some(opts) = &prompty::model_access::model_options(&agent.model) {
-        if let Some(version) = opts
+    if let Some(opts) = &prompty::model_access::model_options(&agent.model)
+        && let Some(version) = opts
             .additional_properties
             .get("apiVersion")
             .and_then(|v| v.as_str())
-        {
-            return version.to_string();
-        }
+    {
+        return version.to_string();
     }
 
     DEFAULT_API_VERSION.to_string()
@@ -306,30 +305,30 @@ async fn get_auth_header(agent: &Agent) -> Result<(&'static str, String), Invoke
     } else {
         connection_api_key(&conn)
     };
-    if let Some(key) = connection_credential {
-        if !key.is_empty() {
-            return if kind == "foundry" {
-                Ok(("Authorization", format!("Bearer {key}")))
-            } else {
-                Ok(("api-key", key.to_string()))
-            };
-        }
+    if let Some(key) = connection_credential
+        && !key.is_empty()
+    {
+        return if kind == "foundry" {
+            Ok(("Authorization", format!("Bearer {key}")))
+        } else {
+            Ok(("api-key", key.to_string()))
+        };
     }
 
     if kind == "foundry" {
-        if let Ok(key) = std::env::var("AZURE_INFERENCE_CREDENTIAL") {
-            if !key.is_empty() {
-                return Ok(("Authorization", format!("Bearer {key}")));
-            }
+        if let Ok(key) = std::env::var("AZURE_INFERENCE_CREDENTIAL")
+            && !key.is_empty()
+        {
+            return Ok(("Authorization", format!("Bearer {key}")));
         }
         return get_entra_token().await;
     }
 
     // Fall back to environment variable for Azure OpenAI API-key connections.
-    if let Ok(key) = std::env::var("AZURE_OPENAI_API_KEY") {
-        if !key.is_empty() {
-            return Ok(("api-key", key));
-        }
+    if let Ok(key) = std::env::var("AZURE_OPENAI_API_KEY")
+        && !key.is_empty()
+    {
+        return Ok(("api-key", key));
     }
 
     Err(InvokerError::Execute(

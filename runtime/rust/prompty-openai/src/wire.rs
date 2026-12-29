@@ -235,11 +235,11 @@ pub fn build_embedding_args(agent: &Agent, messages: &[Message]) -> Result<Value
     });
 
     // Only additionalProperties from options
-    if let Some(ref opts) = prompty::model_access::model_options(&agent.model) {
-        if let Some(map) = opts.additional_properties.as_object() {
-            for (k, v) in map {
-                args[k.clone()] = v.clone();
-            }
+    if let Some(ref opts) = prompty::model_access::model_options(&agent.model)
+        && let Some(map) = opts.additional_properties.as_object()
+    {
+        for (k, v) in map {
+            args[k.clone()] = v.clone();
         }
     }
 
@@ -267,11 +267,11 @@ pub fn build_image_args(agent: &Agent, messages: &[Message]) -> Result<Value, Sc
     });
 
     // Only additionalProperties from options
-    if let Some(ref opts) = prompty::model_access::model_options(&agent.model) {
-        if let Some(map) = opts.additional_properties.as_object() {
-            for (k, v) in map {
-                args[k.clone()] = v.clone();
-            }
+    if let Some(ref opts) = prompty::model_access::model_options(&agent.model)
+        && let Some(map) = opts.additional_properties.as_object()
+    {
+        for (k, v) in map {
+            args[k.clone()] = v.clone();
         }
     }
 
@@ -300,12 +300,12 @@ fn extract_text_input(messages: &[Message]) -> Value {
 /// serde_json serializes f32 via f64, causing 0.1 → 0.10000000149011612.
 /// Round-trip through f32 display to get a clean decimal representation.
 fn fix_f32_value(v: Value) -> Value {
-    if v.is_f64() {
-        if let Some(f) = v.as_f64() {
-            let s = format!("{}", f as f32);
-            let clean: f64 = s.parse().unwrap_or(f);
-            return json!(clean);
-        }
+    if v.is_f64()
+        && let Some(f) = v.as_f64()
+    {
+        let s = format!("{}", f as f32);
+        let clean: f64 = s.parse().unwrap_or(f);
+        return json!(clean);
     }
     v
 }
@@ -512,10 +512,10 @@ fn add_nullability(schema: &mut Map<String, Value>) {
         );
     }
 
-    if let Some(Value::Array(enum_values)) = schema.get_mut("enum") {
-        if !enum_values.iter().any(Value::is_null) {
-            enum_values.push(Value::Null);
-        }
+    if let Some(Value::Array(enum_values)) = schema.get_mut("enum")
+        && !enum_values.iter().any(Value::is_null)
+    {
+        enum_values.push(Value::Null);
     }
 }
 
@@ -893,44 +893,38 @@ pub fn format_stream_responses_tool_messages(
     let mut originals = BTreeMap::<usize, Value>::new();
     for chunk in raw_chunks {
         let event_type = chunk.get("type").and_then(Value::as_str);
-        if event_type == Some("response.completed") {
-            if let Some(output) = chunk
+        if event_type == Some("response.completed")
+            && let Some(output) = chunk
                 .get("response")
                 .and_then(|response| response.get("output"))
                 .and_then(Value::as_array)
-            {
-                for (index, item) in output.iter().enumerate() {
-                    if item.get("type").and_then(Value::as_str) == Some("function_call") {
-                        originals.insert(index, item.clone());
-                    }
+        {
+            for (index, item) in output.iter().enumerate() {
+                if item.get("type").and_then(Value::as_str) == Some("function_call") {
+                    originals.insert(index, item.clone());
                 }
             }
         }
         if matches!(
             event_type,
             Some("response.output_item.added" | "response.output_item.done")
-        ) {
-            if let Some(item) = chunk.get("item") {
-                if item.get("type").and_then(Value::as_str) == Some("function_call") {
-                    let index = chunk
-                        .get("output_index")
-                        .and_then(Value::as_u64)
-                        .unwrap_or(originals.len() as u64) as usize;
-                    originals.insert(index, item.clone());
-                }
-            }
+        ) && let Some(item) = chunk.get("item")
+            && item.get("type").and_then(Value::as_str) == Some("function_call")
+        {
+            let index = chunk
+                .get("output_index")
+                .and_then(Value::as_u64)
+                .unwrap_or(originals.len() as u64) as usize;
+            originals.insert(index, item.clone());
         }
-        if event_type == Some("response.function_call_arguments.done") {
-            if let Some(call_id) = chunk.get("call_id").and_then(Value::as_str) {
-                if let Some(arguments) = chunk.get("arguments").and_then(Value::as_str) {
-                    if let Some(item) = originals
-                        .values_mut()
-                        .find(|item| item.get("call_id").and_then(Value::as_str) == Some(call_id))
-                    {
-                        item["arguments"] = Value::String(arguments.to_string());
-                    }
-                }
-            }
+        if event_type == Some("response.function_call_arguments.done")
+            && let Some(call_id) = chunk.get("call_id").and_then(Value::as_str)
+            && let Some(arguments) = chunk.get("arguments").and_then(Value::as_str)
+            && let Some(item) = originals
+                .values_mut()
+                .find(|item| item.get("call_id").and_then(Value::as_str) == Some(call_id))
+        {
+            item["arguments"] = Value::String(arguments.to_string());
         }
     }
 

@@ -52,12 +52,11 @@ impl LiveEvents {
     }
 
     fn emit(&self, event: AgentEvent) {
-        if let Some(callback) = &self.callback {
-            if let Err(error) =
+        if let Some(callback) = &self.callback
+            && let Err(error) =
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback(event)))
-            {
-                eprintln!("[prompty] Event callback panicked: {error:?}");
-            }
+        {
+            eprintln!("[prompty] Event callback panicked: {error:?}");
         }
     }
 }
@@ -317,12 +316,12 @@ impl HostPolicyPort for LivePolicy {
             let before_trim = messages.clone();
             let (dropped, mut trimmed) = crate::context::trim_to_context_window(&messages, budget);
             trimmed_count = dropped.len();
-            if !dropped.is_empty() {
-                if let Some(compaction) = &self.compaction {
-                    let span = Tracer::start(&format!("turn.iteration.{}", request.iteration));
-                    super::apply_compaction(compaction, &dropped, &mut trimmed, &span).await;
-                    span.end();
-                }
+            if !dropped.is_empty()
+                && let Some(compaction) = &self.compaction
+            {
+                let span = Tracer::start(&format!("turn.iteration.{}", request.iteration));
+                super::apply_compaction(compaction, &dropped, &mut trimmed, &span).await;
+                span.end();
             }
             stable_prefix_messages =
                 stable_prefix_messages.min(common_prefix_len(&before_trim, &trimmed));
@@ -358,20 +357,20 @@ impl HostPolicyPort for LivePolicy {
         _cancellation: &CancellationToken,
     ) -> Result<FinalOutputPolicyResult, HostPolicyError> {
         let mut output = request.output;
-        if let Some(guardrails) = &self.guardrails {
-            if !self.skip_output_guardrail.load(Ordering::Acquire) {
-                let guardrail_output = output.as_ref().unwrap_or(&Value::Null);
-                let result = guardrails.check_output(guardrail_output, &self.agent).await;
-                if !result.allowed {
-                    let reason = result.reason.unwrap_or_else(|| "Output denied".to_string());
-                    return Err(HostPolicyError::new(
-                        "output_guardrail_denied",
-                        format!("Output guardrail denied: {reason}"),
-                    ));
-                }
-                if let Some(rewrite) = result.rewrite {
-                    output = Some(rewrite);
-                }
+        if let Some(guardrails) = &self.guardrails
+            && !self.skip_output_guardrail.load(Ordering::Acquire)
+        {
+            let guardrail_output = output.as_ref().unwrap_or(&Value::Null);
+            let result = guardrails.check_output(guardrail_output, &self.agent).await;
+            if !result.allowed {
+                let reason = result.reason.unwrap_or_else(|| "Output denied".to_string());
+                return Err(HostPolicyError::new(
+                    "output_guardrail_denied",
+                    format!("Output guardrail denied: {reason}"),
+                ));
+            }
+            if let Some(rewrite) = result.rewrite {
+                output = Some(rewrite);
             }
         }
         output = output.map(|value| unwrap_structured(&value));

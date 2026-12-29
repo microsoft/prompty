@@ -418,17 +418,16 @@ fn get_api_key(agent: &Agent) -> Result<String, InvokerError> {
         .get("apiKey")
         .or(conn.get("api_key"))
         .and_then(|k| k.as_str())
+        && !key.is_empty()
     {
-        if !key.is_empty() {
-            return Ok(key.to_string());
-        }
+        return Ok(key.to_string());
     }
 
     // Fall back to OPENAI_API_KEY env var
-    if let Ok(key) = std::env::var("OPENAI_API_KEY") {
-        if !key.is_empty() {
-            return Ok(key);
-        }
+    if let Ok(key) = std::env::var("OPENAI_API_KEY")
+        && !key.is_empty()
+    {
+        return Ok(key);
     }
 
     Err(InvokerError::Execute(

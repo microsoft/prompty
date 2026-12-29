@@ -221,14 +221,14 @@ pub fn check_connection_trust(
         return Ok(());
     }
     for key in DESTINATION_KEYS {
-        if let Some(destination) = file_controlled_destination(connection.get(key)) {
-            if !is_trusted_endpoint(&destination, trusted_endpoints) {
-                return Err(LoadError::UntrustedEndpoint(format!(
-                    "Connection {key} '{destination}' is not trusted to receive ambient credentials. \
+        if let Some(destination) = file_controlled_destination(connection.get(key))
+            && !is_trusted_endpoint(&destination, trusted_endpoints)
+        {
+            return Err(LoadError::UntrustedEndpoint(format!(
+                "Connection {key} '{destination}' is not trusted to receive ambient credentials. \
                      Set the {key} via ${{env:VAR}}, add its origin to trusted_endpoints or \
                      {TRUSTED_ENDPOINTS_ENV}, or use 'kind: reference'."
-                )));
-            }
+            )));
         }
     }
     Ok(())

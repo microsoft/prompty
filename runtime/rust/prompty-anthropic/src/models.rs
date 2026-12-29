@@ -30,16 +30,15 @@ fn get_api_key(connection: &Value) -> Result<String, InvokerError> {
         .get("apiKey")
         .or(connection.get("api_key"))
         .and_then(|k| k.as_str())
+        && !key.is_empty()
     {
-        if !key.is_empty() {
-            return Ok(key.to_string());
-        }
+        return Ok(key.to_string());
     }
 
-    if let Ok(key) = std::env::var("ANTHROPIC_API_KEY") {
-        if !key.is_empty() {
-            return Ok(key);
-        }
+    if let Ok(key) = std::env::var("ANTHROPIC_API_KEY")
+        && !key.is_empty()
+    {
+        return Ok(key);
     }
 
     Err(InvokerError::Execute(

@@ -106,14 +106,14 @@ pub fn build_chat_args(agent: &Agent, messages: &[Message]) -> Result<Value, Sch
     apply_options(agent, &mut body);
 
     // Tools
-    if let Some(tools) = agent.as_tools() {
-        if !tools.is_empty() {
-            let wire_tools = tools
-                .iter()
-                .map(tool_to_wire)
-                .collect::<Result<Vec<_>, _>>()?;
-            body.insert("tools".into(), json!(wire_tools));
-        }
+    if let Some(tools) = agent.as_tools()
+        && !tools.is_empty()
+    {
+        let wire_tools = tools
+            .iter()
+            .map(tool_to_wire)
+            .collect::<Result<Vec<_>, _>>()?;
+        body.insert("tools".into(), json!(wire_tools));
     }
 
     // Structured output (outputs → output_config)
@@ -258,12 +258,12 @@ fn part_to_wire(part: &ContentPart) -> Value {
 /// serde_json serializes f32 via f64, causing 0.1 → 0.10000000149011612.
 /// Round-trip through f32 display to get a clean decimal representation.
 fn fix_f32_value(v: Value) -> Value {
-    if v.is_f64() {
-        if let Some(f) = v.as_f64() {
-            let s = format!("{}", f as f32);
-            let clean: f64 = s.parse().unwrap_or(f);
-            return json!(clean);
-        }
+    if v.is_f64()
+        && let Some(f) = v.as_f64()
+    {
+        let s = format!("{}", f as f32);
+        let clean: f64 = s.parse().unwrap_or(f);
+        return json!(clean);
     }
     v
 }
@@ -476,10 +476,10 @@ fn add_nullability(schema: &mut Map<String, Value>) {
         );
     }
 
-    if let Some(Value::Array(enum_values)) = schema.get_mut("enum") {
-        if !enum_values.iter().any(Value::is_null) {
-            enum_values.push(Value::Null);
-        }
+    if let Some(Value::Array(enum_values)) = schema.get_mut("enum")
+        && !enum_values.iter().any(Value::is_null)
+    {
+        enum_values.push(Value::Null);
     }
 }
 
@@ -632,10 +632,10 @@ pub fn format_stream_tool_messages(
     }
 
     for (index, input) in partial_inputs {
-        if let Some(block) = blocks.get_mut(&index) {
-            if !input.is_empty() {
-                block["input"] = serde_json::from_str(&input).unwrap_or_else(|_| json!({}));
-            }
+        if let Some(block) = blocks.get_mut(&index)
+            && !input.is_empty()
+        {
+            block["input"] = serde_json::from_str(&input).unwrap_or_else(|_| json!({}));
         }
     }
 
