@@ -1854,7 +1854,27 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector182WireConformanceToRequestImageWire() async throws {
+  func testVector182WireConformanceToRequestEmbeddingWireMultipleMessages() async throws {
+    guard let vectorData = "{\"name\":\"embedding_wire_multiple_messages\",\"description\":\"\u{a7}7.2 \u{2014} Embedding request from prepared messages: each message contributes its text content as one input, in order; non-text parts are ignored and messages without text are skipped. Multiple inputs are sent as an array of strings.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"model_id\":\"text-embedding-3-small\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"first\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"second\"},{\"kind\":\"image\",\"value\":\"https://example.com/cat.png\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"image\",\"value\":\"https://example.com/dog.png\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"third\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"text-embedding-3-small\",\"input\":[\"first\",\"second\",\"third\"]}},\"operation\":\"toRequest\"}".data(using: .utf8),
+      let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
+    else {
+      XCTFail("failed to parse embedded vector")
+      return
+    }
+    _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
+  }
+
+  func testVector183WireConformanceToRequestFoundryResponsesSimple() async throws {
+    guard let vectorData = "{\"name\":\"foundry_responses_simple\",\"description\":\"\u{a7}7.4 \u{2014} Foundry with apiType responses builds the same Responses request body as OpenAI; the deployment name is sent as model.\",\"stage\":\"wire\",\"provider\":\"foundry\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"foundry\"}},\"apiType\":\"responses\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"instructions\":\"Be helpful\",\"input\":[{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}".data(using: .utf8),
+      let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
+    else {
+      XCTFail("failed to parse embedded vector")
+      return
+    }
+    _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
+  }
+
+  func testVector184WireConformanceToRequestImageWire() async throws {
     guard let vectorData = "{\"name\":\"image_wire\",\"description\":\"\u{a7}7.3 \u{2014} Image generation request: prompt extracted from last user message.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"image\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"image\",\"model_id\":\"dall-e-3\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"A cat\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"dall-e-3\",\"prompt\":\"A cat\"}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1864,7 +1884,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector183WireConformanceToRequestKindToJsonTypeMapping() async throws {
+  func testVector185WireConformanceToRequestKindToJsonTypeMapping() async throws {
     guard let vectorData = "{\"name\":\"kind_to_json_type_mapping\",\"description\":\"\u{a7}7.1.4 \u{2014} All Property kind values mapped to JSON Schema types: string\u{2192}string, integer\u{2192}integer, float\u{2192}number, boolean\u{2192}boolean, array\u{2192}array, object\u{2192}object.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Test\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"test_types\",\"description\":\"Tests all type mappings\",\"parameters\":[{\"name\":\"a_string\",\"kind\":\"string\"},{\"name\":\"an_integer\",\"kind\":\"integer\"},{\"name\":\"a_float\",\"kind\":\"float\"},{\"name\":\"a_boolean\",\"kind\":\"boolean\"},{\"name\":\"an_array\",\"kind\":\"array\",\"items\":{\"kind\":\"string\"}},{\"name\":\"an_object\",\"kind\":\"object\"}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Test\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"test_types\",\"description\":\"Tests all type mappings\",\"parameters\":{\"type\":\"object\",\"properties\":{\"a_string\":{\"type\":\"string\"},\"an_integer\":{\"type\":\"integer\"},\"a_float\":{\"type\":\"number\"},\"a_boolean\":{\"type\":\"boolean\"},\"an_array\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"an_object\":{\"type\":\"object\"}}}}}]}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1874,7 +1894,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector184WireConformanceToRequestModelIdExplicitEmbedding() async throws {
+  func testVector186WireConformanceToRequestModelIdExplicitEmbedding() async throws {
     guard let vectorData = "{\"name\":\"model_id_explicit_embedding\",\"description\":\"\u{a7}7.0 \u{2014} explicit model.id for embedding is sent verbatim.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"model_id\":\"my-embedding-deployment\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-embedding-deployment\",\"input\":\"Hello world\"}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1884,7 +1904,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector185WireConformanceToRequestModelIdExplicitPassthrough() async throws {
+  func testVector187WireConformanceToRequestModelIdExplicitPassthrough() async throws {
     guard let vectorData = "{\"name\":\"model_id_explicit_passthrough\",\"description\":\"\u{a7}7.0 \u{2014} an explicit model.id (any deployment name) is sent verbatim.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":\"Be helpful\"},{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1894,7 +1914,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector186WireConformanceToRequestModelIdRequiredAgent() async throws {
+  func testVector188WireConformanceToRequestModelIdRequiredAgent() async throws {
     guard let vectorData = "{\"name\":\"model_id_required_agent\",\"description\":\"\u{a7}7.0 \u{2014} model.id omitted for apiType agent: MUST fail with model_id_required reporting apiType 'agent' (agent uses the chat wire format).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"agent\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"agent\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"agent\",\"message\":\"model.id is required for provider 'openai' apiType 'agent'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1904,7 +1924,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector187WireConformanceToRequestModelIdRequiredAnthropic() async throws {
+  func testVector189WireConformanceToRequestModelIdRequiredAnthropic() async throws {
     guard let vectorData = "{\"name\":\"model_id_required_anthropic\",\"description\":\"\u{a7}7.0 \u{2014} Anthropic provider, model.id omitted: MUST fail with model_id_required; no default Claude model.\",\"stage\":\"wire\",\"provider\":\"anthropic\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"anthropic\"}},\"apiType\":\"chat\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"anthropic\",\"apiType\":\"chat\",\"message\":\"model.id is required for provider 'anthropic' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1914,7 +1934,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector188WireConformanceToRequestModelIdRequiredChat() async throws {
+  func testVector190WireConformanceToRequestModelIdRequiredChat() async throws {
     guard let vectorData = "{\"name\":\"model_id_required_chat\",\"description\":\"\u{a7}7.0 \u{2014} model.id omitted for chat: request building MUST fail with model_id_required naming the provider and apiType; no default model is substituted.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"chat\",\"message\":\"model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1924,7 +1944,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector189WireConformanceToRequestModelIdRequiredEmbedding() async throws {
+  func testVector191WireConformanceToRequestModelIdRequiredEmbedding() async throws {
     guard let vectorData = "{\"name\":\"model_id_required_embedding\",\"description\":\"\u{a7}7.0 \u{2014} OpenAI provider, model.id omitted for embedding: MUST fail with model_id_required like every other apiType; no default embedding model.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"embedding\",\"message\":\"model.id is required for provider 'openai' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1934,7 +1954,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector190WireConformanceToRequestModelIdRequiredFoundry() async throws {
+  func testVector192WireConformanceToRequestModelIdRequiredFoundry() async throws {
     guard let vectorData = "{\"name\":\"model_id_required_foundry\",\"description\":\"\u{a7}7.0 \u{2014} Foundry / Azure OpenAI provider, model.id (deployment name) omitted: MUST fail with model_id_required, including for embeddings; no environment-variable fallback.\",\"stage\":\"wire\",\"provider\":\"foundry\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"foundry\"}},\"apiType\":\"embedding\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"foundry\",\"apiType\":\"embedding\",\"message\":\"model.id is required for provider 'foundry' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1944,7 +1964,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector191WireConformanceToRequestModelIdRequiredImage() async throws {
+  func testVector193WireConformanceToRequestModelIdRequiredImage() async throws {
     guard let vectorData = "{\"name\":\"model_id_required_image\",\"description\":\"\u{a7}7.0 \u{2014} model.id omitted for image: MUST fail with model_id_required; no default image model.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"image\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"image\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"A cat\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"image\",\"message\":\"model.id is required for provider 'openai' apiType 'image'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1954,7 +1974,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector192WireConformanceToRequestModelIdRequiredResponses() async throws {
+  func testVector194WireConformanceToRequestModelIdRequiredResponses() async throws {
     guard let vectorData = "{\"name\":\"model_id_required_responses\",\"description\":\"\u{a7}7.0 \u{2014} model.id omitted for responses: MUST fail with model_id_required.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"responses\",\"message\":\"model.id is required for provider 'openai' apiType 'responses'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1964,7 +1984,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector193WireConformanceToRequestModelIdRequiredWhitespace() async throws {
+  func testVector195WireConformanceToRequestModelIdRequiredWhitespace() async throws {
     guard let vectorData = "{\"name\":\"model_id_required_whitespace\",\"description\":\"\u{a7}7.0 \u{2014} a whitespace-only model.id is treated as missing and MUST fail with model_id_required.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"   \",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"chat\",\"message\":\"model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1974,7 +1994,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector194WireConformanceToRequestOptionsAdditionalProperties() async throws {
+  func testVector196WireConformanceToRequestOptionsAdditionalProperties() async throws {
     guard let vectorData = "{\"name\":\"options_additional_properties\",\"description\":\"\u{a7}7.1.5 \u{2014} additionalProperties from ModelOptions MUST be merged into the request as top-level keys.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"additionalProperties\":{\"logprobs\":true}},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"logprobs\":true}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1984,7 +2004,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector195WireConformanceToRequestOptionsMaxCompletionTokens() async throws {
+  func testVector197WireConformanceToRequestOptionsMaxCompletionTokens() async throws {
     guard let vectorData = "{\"name\":\"options_max_completion_tokens\",\"description\":\"\u{a7}7.1.5 \u{2014} maxOutputTokens MUST map to max_completion_tokens, NOT the deprecated max_tokens.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"maxOutputTokens\":500},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"max_completion_tokens\":500}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1994,7 +2014,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector196WireConformanceToRequestOptionsStopSequences() async throws {
+  func testVector198WireConformanceToRequestOptionsStopSequences() async throws {
     guard let vectorData = "{\"name\":\"options_stop_sequences\",\"description\":\"\u{a7}7.1.5 \u{2014} stopSequences MUST map to 'stop' in the OpenAI wire format.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"stopSequences\":[\".\",\"!\"]},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"stop\":[\".\",\"!\"]}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2004,7 +2024,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector197WireConformanceToRequestReasoningPassthroughChatDeployment() async throws {
+  func testVector199WireConformanceToRequestReasoningPassthroughChatDeployment() async throws {
     guard let vectorData = "{\"name\":\"reasoning_passthrough_chat_deployment\",\"description\":\"\u{a7}7.1.5 \u{2014} reasoningEffort and sampling options are sent as written for an arbitrary deployment name; runtimes MUST NOT strip options using model-name heuristics.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"temperature\":0.2,\"reasoningEffort\":\"high\"},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"temperature\":0.2,\"reasoning_effort\":\"high\"}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2014,7 +2034,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector198WireConformanceToRequestReasoningPassthroughChatReasoningModel() async throws {
+  func testVector200WireConformanceToRequestReasoningPassthroughChatReasoningModel() async throws {
     guard let vectorData = "{\"name\":\"reasoning_passthrough_chat_reasoning_model\",\"description\":\"\u{a7}7.1.5 \u{2014} on a recognized reasoning-model name, user-set sampling options (temperature) are still sent as written alongside reasoning_effort; the provider is authoritative.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-6.2-sol\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"temperature\":0.2,\"reasoningEffort\":\"low\"},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-6.2-sol\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"temperature\":0.2,\"reasoning_effort\":\"low\"}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2024,7 +2044,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector199WireConformanceToRequestReasoningPassthroughResponsesDeployment() async throws {
+  func testVector201WireConformanceToRequestReasoningPassthroughResponsesDeployment() async throws {
     guard let vectorData = "{\"name\":\"reasoning_passthrough_responses_deployment\",\"description\":\"\u{a7}7.4.2 \u{2014} Responses: reasoningEffort on an arbitrary deployment name nests as reasoning.effort and is never stripped; temperature is sent as written.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"temperature\":0.2,\"reasoningEffort\":\"medium\"},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"input\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"temperature\":0.2,\"reasoning\":{\"effort\":\"medium\"}}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2034,7 +2054,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector200WireConformanceToRequestResponsesReasoningEffort() async throws {
+  func testVector202WireConformanceToRequestResponsesReasoningEffort() async throws {
     guard let vectorData = "{\"name\":\"responses_reasoning_effort\",\"description\":\"\u{a7}7.4.2 \u{2014} Responses API: reasoningEffort MUST nest as reasoning.effort; the flat Chat Completions key reasoning_effort MUST be absent (the API rejects it with 400).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Think briefly\"}]}],\"tools\":[],\"options\":{\"maxOutputTokens\":256,\"reasoningEffort\":\"low\"},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-5\",\"input\":[{\"role\":\"user\",\"content\":\"Think briefly\"}],\"max_output_tokens\":256,\"reasoning\":{\"effort\":\"low\"}}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2044,7 +2064,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector201WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties() async throws {
+  func testVector203WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties() async throws {
     guard let vectorData = "{\"name\":\"responses_reasoning_effort_merges_additional_properties\",\"description\":\"\u{a7}7.4.2 \u{2014} Responses API: additionalProperties deep-merge into the reasoning container; typed reasoningEffort wins over a conflicting passthrough effort, and sibling keys such as summary survive.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Think briefly\"}]}],\"tools\":[],\"options\":{\"reasoningEffort\":\"low\",\"additionalProperties\":{\"reasoning\":{\"effort\":\"high\",\"summary\":\"auto\"}}},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-5\",\"input\":[{\"role\":\"user\",\"content\":\"Think briefly\"}],\"reasoning\":{\"effort\":\"low\",\"summary\":\"auto\"}}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2054,7 +2074,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector202WireConformanceToRequestResponsesSimple() async throws {
+  func testVector204WireConformanceToRequestResponsesSimple() async throws {
     guard let vectorData = "{\"name\":\"responses_simple\",\"description\":\"Responses API: system becomes instructions, messages become input items\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"instructions\":\"Be helpful\",\"input\":[{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2064,7 +2084,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector203WireConformanceToRequestResponsesStructuredOutput() async throws {
+  func testVector205WireConformanceToRequestResponsesStructuredOutput() async throws {
     guard let vectorData = "{\"name\":\"responses_structured_output\",\"description\":\"Responses API: structured output uses text.format.json_schema\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Give me data\"}]}],\"tools\":[],\"options\":{},\"outputs\":[{\"name\":\"city\",\"kind\":\"string\"},{\"name\":\"temp\",\"kind\":\"integer\"}]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"input\":[{\"role\":\"user\",\"content\":\"Give me data\"}],\"text\":{\"format\":{\"type\":\"json_schema\",\"name\":\"structured_output\",\"schema\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":[\"string\",\"null\"]},\"temp\":{\"type\":[\"integer\",\"null\"]}},\"required\":[\"city\",\"temp\"],\"additionalProperties\":false},\"strict\":true}}}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2074,7 +2094,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector204WireConformanceToRequestResponsesWithTools() async throws {
+  func testVector206WireConformanceToRequestResponsesWithTools() async throws {
     guard let vectorData = "{\"name\":\"responses_with_tools\",\"description\":\"Responses API: tools use flat format (no nested function key)\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Weather?\"}]}],\"tools\":[{\"name\":\"get_weather\",\"kind\":\"function\",\"description\":\"Get weather\",\"parameters\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"input\":[{\"role\":\"user\",\"content\":\"Weather?\"}],\"tools\":[{\"type\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}}]}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2084,7 +2104,17 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector205WireConformanceToRequestStructuredOutput() async throws {
+  func testVector207WireConformanceToRequestStreamFromAdditionalProperties() async throws {
+    guard let vectorData = "{\"name\":\"stream_from_additional_properties\",\"description\":\"\u{a7}7.1.5 \u{2014} options.additionalProperties.stream = true requests a streaming response: the request body carries stream: true.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"additionalProperties\":{\"stream\":true}},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"stream\":true}},\"operation\":\"toRequest\"}".data(using: .utf8),
+      let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
+    else {
+      XCTFail("failed to parse embedded vector")
+      return
+    }
+    _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
+  }
+
+  func testVector208WireConformanceToRequestStructuredOutput() async throws {
     guard let vectorData = "{\"name\":\"structured_output\",\"description\":\"\u{a7}7.1.6 \u{2014} outputs converted to response_format with json_schema, strict=true, additionalProperties=false.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"What is the weather in Paris?\"}]}],\"tools\":[],\"options\":{},\"outputs\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true},{\"name\":\"temp\",\"kind\":\"integer\",\"required\":true}]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the weather in Paris?\"}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"structured_output\",\"strict\":true,\"schema\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"},\"temp\":{\"type\":\"integer\"}},\"required\":[\"city\",\"temp\"],\"additionalProperties\":false}}}}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2094,7 +2124,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector206WireConformanceToRequestStructuredOutputNestedOptional() async throws {
+  func testVector209WireConformanceToRequestStructuredOutputNestedOptional() async throws {
     guard let vectorData = "{\"name\":\"structured_output_nested_optional\",\"description\":\"\u{a7}7.1.4/\u{a7}7.1.6 \u{2014} OpenAI strict mode recursively requires every object property and represents optional fields as nullable.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Choose a visual style.\"}]}],\"tools\":[],\"options\":{},\"outputs\":[{\"name\":\"style\",\"kind\":\"object\",\"required\":true,\"properties\":[{\"name\":\"color\",\"kind\":\"string\",\"required\":true},{\"name\":\"border\",\"kind\":\"string\",\"required\":false}]}]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"Choose a visual style.\"}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"structured_output\",\"strict\":true,\"schema\":{\"type\":\"object\",\"properties\":{\"style\":{\"type\":\"object\",\"properties\":{\"color\":{\"type\":\"string\"},\"border\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"color\",\"border\"],\"additionalProperties\":false}},\"required\":[\"style\"],\"additionalProperties\":false}}}}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2104,7 +2134,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector207WireConformanceToRequestToolsBindingsStripped() async throws {
+  func testVector210WireConformanceToRequestToolsBindingsStripped() async throws {
     guard let vectorData = "{\"name\":\"tools_bindings_stripped\",\"description\":\"\u{a7}7.1.3 \u{2014} Parameters listed in bindings MUST be stripped from wire tools (properties AND required).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Get the weather\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":[{\"name\":\"location\",\"kind\":\"string\",\"required\":true},{\"name\":\"unit\",\"kind\":\"string\",\"required\":true}],\"bindings\":{\"unit\":{\"input\":\"preferred_unit\"}}}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Get the weather\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"location\":{\"type\":\"string\"}},\"required\":[\"location\"]}}}]}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2114,7 +2144,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector208WireConformanceToRequestToolsFunctionWire() async throws {
+  func testVector211WireConformanceToRequestToolsFunctionWire() async throws {
     guard let vectorData = "{\"name\":\"tools_function_wire\",\"description\":\"\u{a7}7.1.3 \u{2014} FunctionTool projected as OpenAI function definition with JSON Schema parameters.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"What is the weather?\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the weather?\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}}}]}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2124,7 +2154,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector209WireConformanceToRequestToolsNullWhenEmpty() async throws {
+  func testVector212WireConformanceToRequestToolsNullWhenEmpty() async throws {
     guard let vectorData = "{\"name\":\"tools_null_when_empty\",\"description\":\"\u{a7}7.1.3 \u{2014} When no tools are defined, the tools key MUST be absent from the request entirely.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -2134,7 +2164,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector210WireConformanceToRequestToolsStrictMode() async throws {
+  func testVector213WireConformanceToRequestToolsStrictMode() async throws {
     guard let vectorData = "{\"name\":\"tools_strict_mode\",\"description\":\"\u{a7}7.1.3 \u{2014} FunctionTool with strict=true: strict lives on function def, additionalProperties=false in parameters schema.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Get the weather\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"strict\":true,\"parameters\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Get the weather\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\"Get weather\",\"strict\":true,\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"],\"additionalProperties\":false}}}]}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {

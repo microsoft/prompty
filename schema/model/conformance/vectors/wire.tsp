@@ -2244,6 +2244,132 @@ const WireVectors = """
           }
         }
       }
+    },
+    {
+      "name": "embedding_wire_multiple_messages",
+      "description": "§7.2 — Embedding request from prepared messages: each message contributes its text content as one input, in order; non-text parts are ignored and messages without text are skipped. Multiple inputs are sent as an array of strings.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "embedding",
+      "input": {
+        "agent": { "model": { "provider": "openai" } },
+        "apiType": "embedding",
+        "model_id": "text-embedding-3-small",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              { "kind": "text", "value": "first" }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              { "kind": "text", "value": "second" },
+              { "kind": "image", "value": "https://example.com/cat.png" }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              { "kind": "image", "value": "https://example.com/dog.png" }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              { "kind": "text", "value": "third" }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "text-embedding-3-small",
+          "input": ["first", "second", "third"]
+        }
+      }
+    },
+    {
+      "name": "foundry_responses_simple",
+      "description": "§7.4 — Foundry with apiType responses builds the same Responses request body as OpenAI; the deployment name is sent as model.",
+      "stage": "wire",
+      "provider": "foundry",
+      "targetApi": "responses",
+      "input": {
+        "agent": { "model": { "provider": "foundry" } },
+        "apiType": "responses",
+        "model_id": "my-deployment",
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              { "kind": "text", "value": "Be helpful" }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              { "kind": "text", "value": "Hello" }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "my-deployment",
+          "instructions": "Be helpful",
+          "input": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "stream_from_additional_properties",
+      "description": "§7.1.5 — options.additionalProperties.stream = true requests a streaming response: the request body carries stream: true.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "chat",
+      "input": {
+        "agent": { "model": { "provider": "openai" } },
+        "apiType": "chat",
+        "model_id": "gpt-4o-mini",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              { "kind": "text", "value": "Hello" }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {
+          "additionalProperties": { "stream": true }
+        },
+        "outputs": []
+      },
+      "expected": {
+        "request_body": {
+          "model": "gpt-4o-mini",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Hello"
+            }
+          ],
+          "stream": true
+        }
+      }
     }
   ]
   """;

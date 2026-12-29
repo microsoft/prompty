@@ -1705,6 +1705,15 @@ function build_options(model_options) → dict:
 > `max_completion_tokens`, not `max_tokens`. The `max_tokens` parameter is
 > deprecated by OpenAI and is incompatible with o-series reasoning models.
 
+**Streaming.** `model.options.additionalProperties.stream` is the switch that
+requests a streaming response, for every provider and every runtime. When it is
+`true`, the request MUST carry `stream: true` (it reaches the wire through the
+pass-through above) and the executor MUST return a `PromptyStream` (§10).
+Runtimes whose SDK selects streaming by method rather than by a body field
+MUST still honor this option. A runtime-specific setting (for example, a host
+metadata flag) MAY also enable streaming, but MUST NOT override an explicit
+`additionalProperties.stream` value.
+
 #### §7.1.6 Structured Output
 
 When `agent.outputs` is non-empty, the executor MUST convert it to an
@@ -1776,12 +1785,13 @@ embeddings request:
 
 ```
 function build_embedding_args(agent, messages) → dict:
-  // Extract text content from all messages
+  // One input per message, in order: the concatenation of its text parts.
+  // Non-text parts are ignored; messages without text are skipped.
   texts = []
   for msg in messages:
-    for part in msg.content:
-      if part.kind == "text":
-        texts.append(part.value)
+    text = join(part.value for part in msg.content if part.kind == "text")
+    if text != "":
+      texts.append(text)
 
   input = texts[0] if len(texts) == 1 else texts
 
