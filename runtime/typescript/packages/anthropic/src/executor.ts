@@ -9,7 +9,7 @@
  * @module
  */
 
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import type { Agent } from "@prompty/core";
 import {
   ApiKeyConnection,
@@ -155,10 +155,7 @@ export class AnthropicExecutor implements Executor {
 
     const kwargs = this.clientKwargs(agent);
 
-    // Lazy import — only needed when actually called
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const AnthropicSDK = require("@anthropic-ai/sdk").default;
-    return new AnthropicSDK(kwargs);
+    return new Anthropic(kwargs);
   }
 
   protected clientKwargs(agent: Agent): Record<string, unknown> {
