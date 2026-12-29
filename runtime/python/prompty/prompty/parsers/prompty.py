@@ -203,10 +203,10 @@ class PromptyChatParser:
 
         result: dict[str, Any] = {}
         # Match key=value pairs
-        pattern = r'(\w+)\s*=\s*"?([^",]*)"?'
+        pattern = r'(\w+)\s*=\s*(?:"([^"]*)"|([^",]*))'
         for m in re.finditer(pattern, inner):
             key = m.group(1)
-            val_str = m.group(2).strip()
+            val_str = (m.group(2) if m.group(2) is not None else m.group(3)).strip()
             # The nonce is a random hex token that must round-trip byte-for-byte;
             # numeric coercion would drop a leading zero (e.g. "0123..." -> 123...)
             # and make strict mode reject its own untampered output. Keep it a string.
