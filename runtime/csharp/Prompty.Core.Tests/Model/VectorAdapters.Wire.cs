@@ -62,7 +62,7 @@ public static partial class VectorAdapters
     // =======================================================================
 
     private static JsonNode? AlignNormalize(JsonNode? observed, VectorContext ctx) =>
-        AlignValue(observed, ctx.Vector["expected"]);
+        AlignValue(observed, (ctx.Vector as JsonObject)?["expectedError"] ?? ctx.Vector["expected"]);
 
     private static JsonNode? AlignValue(JsonNode? observed, JsonNode? expected)
     {
@@ -216,23 +216,45 @@ public static partial class VectorAdapters
         var input = JsonSerializer.Deserialize<JsonElement>((inputNode ?? new JsonObject()).ToJsonString());
         var provider = SeamDiscriminator(input, "model", "provider");
         var apiType = input.TryGetProperty("apiType", out var at) ? at.GetString() ?? "chat" : "chat";
-        var modelId = input.GetProperty("model_id").GetString() ?? string.Empty;
-
         var agent = BuildWireAgent(input);
         var messages = BuildWireMessages(input);
+        var warnings = new JsonArray();
 
-        JsonObject body = provider == "anthropic"
-            ? BuildAnthropicBody(agent, messages)
-            : apiType switch
+        JsonObject body;
+        try
+        {
+            if (provider == "anthropic")
             {
-                "chat" => BuildOpenAIChatBody(modelId, agent, messages),
-                "responses" => BuildOpenAIResponsesBody(modelId, agent, messages),
-                "embedding" => BuildOpenAIEmbeddingBody(modelId, messages),
-                "image" => BuildOpenAIImageBody(modelId, messages),
-                _ => throw new InvalidOperationException($"Unsupported apiType '{apiType}' for wire vector."),
-            };
+                body = BuildAnthropicBody(agent, messages);
+            }
+            else
+            {
+                // OpenAI and Foundry/Azure share the production selector + OpenAI wire format.
+                var (modelId, warning) = ModelSelection.SelectModelId(agent, apiType);
+                if (warning is not null)
+                    warnings.Add(warning);
+                body = apiType switch
+                {
+                    "chat" or "agent" => BuildOpenAIChatBody(modelId, agent, messages),
+                    "responses" => BuildOpenAIResponsesBody(modelId, agent, messages),
+                    "embedding" => BuildOpenAIEmbeddingBody(modelId, messages),
+                    "image" => BuildOpenAIImageBody(modelId, messages),
+                    _ => throw new InvalidOperationException($"Unsupported apiType '{apiType}' for wire vector."),
+                };
+            }
+        }
+        catch (ModelIdRequiredException exc)
+        {
+            throw new VectorException(exc.Message, new JsonObject
+            {
+                ["kind"] = exc.Kind,
+                ["provider"] = exc.Provider,
+                ["apiType"] = exc.ApiType,
+                ["message"] = exc.Message,
+            });
+        }
 
-        return new JsonObject { ["request_body"] = body };
+        return new JsonObject { ["request_body"] = body, ["warnings"] = warnings };
     }
 
     private static JsonObject BuildOpenAIChatBody(string modelId, Core.Agent agent, List<Message> messages)
@@ -291,7 +313,7 @@ public static partial class VectorAdapters
 
     private static Core.Agent BuildWireAgent(JsonElement input)
     {
-        var modelId = input.GetProperty("model_id").GetString()!;
+        var modelId = input.TryGetProperty("model_id", out var mid) ? mid.GetString() : null;
         var provider = SeamDiscriminator(input, "model", "provider");
         var apiType = input.GetProperty("apiType").GetString()!;
 

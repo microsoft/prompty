@@ -57,14 +57,18 @@ public class AnthropicExecutorTests
     }
 
     [Fact]
-    public void DefaultModel_IsClaude()
+    public async Task ExecuteAsync_MissingModelId_ThrowsModelIdRequired()
     {
+        var executor = new Anthropic.AnthropicExecutor();
         var agent = new Core.Agent
         {
-            Model = new Model { Id = null! },
+            Model = new Model { Provider = "anthropic", Connection = new ApiKeyConnection { ApiKey = "k" } },
         };
 
-        Assert.Equal("claude-sonnet-4-20250514", agent.Model?.Id ?? "claude-sonnet-4-20250514");
+        var ex = await Assert.ThrowsAsync<ModelIdRequiredException>(
+            () => executor.ExecuteAsync(agent, [new Message { Role = Role.User, Parts = [new TextPart { Value = "hi" }] }]));
+        Assert.Equal("anthropic", ex.Provider);
+        Assert.Equal("chat", ex.ApiType);
     }
 
     [Fact]

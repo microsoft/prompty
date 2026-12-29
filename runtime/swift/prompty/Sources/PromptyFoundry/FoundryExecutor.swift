@@ -23,12 +23,14 @@ public struct FoundryExecutor: Executor {
   }
 
   public func execute(agent: Agent, messages: [Message]) async throws -> Any {
+    ModelSelectionWarnings.emit(try agent.selectModel())
     let config = try FoundryConfig.resolve(agent)
     let body = try OpenAIWire.chatArgs(agent, messages: messages)
     return try await send(config.request(body: body))
   }
 
   public func executeStream(agent: Agent, messages: [Message]) async throws -> Any {
+    ModelSelectionWarnings.emit(try agent.selectModel())
     var body = try OpenAIWire.chatArgs(agent, messages: messages)
     OpenAIWire.enableStreaming(&body, apiType: agent.apiTypeName)
     let config = try FoundryConfig.resolve(agent)
@@ -84,10 +86,7 @@ struct FoundryConfig {
   var bearerToken: String?
 
   static func resolve(_ agent: Agent) throws -> FoundryConfig {
-    let model = agent.modelId
-    guard !model.isEmpty else {
-      throw InvokerError.execution("no deployment id — set model.id in the prompt frontmatter")
-    }
+    let model = try agent.selectModel().id
 
     guard let connection = agent.model?.connection else {
       throw InvokerError.execution("Foundry requires model.connection")

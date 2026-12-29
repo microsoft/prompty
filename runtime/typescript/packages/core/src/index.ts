@@ -50,6 +50,13 @@ export {
   clearCache,
   InvokerError,
 
+  // Model selection (§7.0)
+  MODEL_ID_MISSING_EMBEDDING_DEFAULT,
+  ModelIdRequiredError,
+  selectModelId,
+  resolveModelIdForCall,
+  type ModelSelection,
+
   // Connections
   registerConnection,
   getConnection,

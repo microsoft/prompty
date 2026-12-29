@@ -16,7 +16,7 @@ import {
   text,
 } from "@prompty/core";
 import type { Executor } from "@prompty/core";
-import { getConnection } from "@prompty/core";
+import { getConnection, resolveModelIdForCall } from "@prompty/core";
 import { traceSpan, sanitizeValue } from "@prompty/core";
 import {
   buildChatArgs,
@@ -30,6 +30,10 @@ export class OpenAIExecutor implements Executor {
     return traceSpan("OpenAIExecutor", async (emit) => {
       emit("signature", "prompty.openai.executor.OpenAIExecutor.invoke");
       emit("inputs", { data: messages });
+
+      const apiType = agent.model?.apiType ?? "chat";
+      // Select the model before any client/auth setup (spec §7.0).
+      resolveModelIdForCall(agent, apiType);
 
       const client = this.resolveClient(agent);
       const clientName = client.constructor?.name ?? "OpenAI";
@@ -46,7 +50,6 @@ export class OpenAIExecutor implements Executor {
         ctorEmit("result", clientName);
       });
 
-      const apiType = agent.model?.apiType ?? "chat";
       const result = await this.executeApiCall(
         client,
         clientName,

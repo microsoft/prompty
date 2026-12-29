@@ -19,7 +19,7 @@ import {
   text,
 } from "@prompty/core";
 import type { Executor } from "@prompty/core";
-import { getConnection } from "@prompty/core";
+import { getConnection, resolveModelIdForCall } from "@prompty/core";
 import { traceSpan, sanitizeValue } from "@prompty/core";
 import { buildChatArgs } from "./wire.js";
 
@@ -28,6 +28,10 @@ export class AnthropicExecutor implements Executor {
     return traceSpan("AnthropicExecutor", async (emit) => {
       emit("signature", "prompty.anthropic.executor.AnthropicExecutor.invoke");
       emit("inputs", { data: messages });
+
+      const apiType = agent.model?.apiType ?? "chat";
+      // Select the model before any client/auth setup (spec §7.0).
+      resolveModelIdForCall(agent, apiType, "anthropic");
 
       const client = this.resolveClient(agent);
       const clientName = "Anthropic";
@@ -44,7 +48,6 @@ export class AnthropicExecutor implements Executor {
         ctorEmit("result", clientName);
       });
 
-      const apiType = agent.model?.apiType ?? "chat";
       const result = await this.executeApiCall(
         client,
         clientName,

@@ -78,6 +78,7 @@ import {
   runAgentLoop,
   totalMessages,
   runTurnEngine,
+  selectModelId,
   updateMemory,
   SUMMARY_PREFIX,
   type AgentToolCall,
@@ -538,24 +539,35 @@ function wireInvoke(input: any, _context: AdapterContext): unknown {
   const messages = vecMessagesToRuntime(input.messages);
   const agent = makeAgentForWire(input);
 
+  // A missing model.id surfaces as ModelIdRequiredError, whose `typraVector`
+  // the harness classifies; any other error propagates unchanged.
   let body: Record<string, unknown>;
+  let selection: ReturnType<typeof selectModelId>;
   if (provider === "anthropic") {
     if (apiType !== "chat") {
       throw new Error(`Anthropic only supports chat apiType, got ${apiType}`);
     }
-    body = anthropicBuildChatArgs(agent, messages);
+    selection = selectModelId(agent, apiType, "anthropic");
+    body = anthropicBuildChatArgs(agent, messages, apiType);
   } else if (apiType === "embedding") {
+    selection = selectModelId(agent, apiType);
     body = openaiBuildEmbeddingArgs(agent, messages);
   } else if (apiType === "image") {
+    selection = selectModelId(agent, apiType);
     body = openaiBuildImageArgs(agent, messages);
   } else if (apiType === "responses") {
+    selection = selectModelId(agent, apiType);
     body = openaiBuildResponsesArgs(agent, messages);
-  } else if (apiType === "chat") {
-    body = openaiBuildChatArgs(agent, messages);
+  } else if (apiType === "chat" || apiType === "agent") {
+    selection = selectModelId(agent, apiType);
+    body = openaiBuildChatArgs(agent, messages, apiType);
   } else {
     throw new Error(`Unknown apiType for wire: ${apiType}`);
   }
-  return { request_body: body };
+  return {
+    request_body: body,
+    warnings: selection.warning ? [selection.warning] : [],
+  };
 }
 
 // ---------------------------------------------------------------------------

@@ -35,7 +35,17 @@ final class AnthropicWireVectorTests: XCTestCase {
           throw InvokerError.execution("Unsupported apiType: \(apiType)")
         }
 
-        let body = try AnthropicWire.chatArgs(agent, messages: messages)
+        let body: [String: Any]
+        do {
+          body = try AnthropicWire.chatArgs(agent, messages: messages)
+        } catch let error as ModelIdRequiredError {
+          guard let expectedError = vector["expectedError"] as? [String: Any] else { throw error }
+          try expectEqual(error.payload, expectedError, "expectedError")
+          continue
+        }
+        if let expectedError = vector["expectedError"] {
+          throw VectorFailure("expected error \(expectedError), but the request built")
+        }
 
         guard let expectedBody = expected["request_body"] else { continue }
         try expectEqual(body, expectedBody, "request_body")

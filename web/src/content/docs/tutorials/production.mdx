@@ -26,14 +26,14 @@ resolve them from the environment at load time.
 ---
 name: production-chat
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: openai
   connection:
     kind: key
     endpoint: ${env:OPENAI_ENDPOINT:https://api.openai.com/v1}
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0.7
+    reasoningEffort: low
     maxOutputTokens: 1024
 ---
 ```
@@ -389,7 +389,7 @@ Test loading, rendering, and parsing without making API calls:
     def test_prompt_loads():
         agent = load("prompts/chat.prompty")
         assert agent.name == "production-chat"
-        assert agent.model.id == "gpt-4o"
+        assert agent.model.id == "gpt-6.2-sol"
 
     def test_messages_prepared():
         messages = prepare("prompts/chat.prompty", inputs={"question": "Hello"})
@@ -404,7 +404,7 @@ Test loading, rendering, and parsing without making API calls:
     test("prompt loads correctly", async () => {
       const agent = await load("prompts/chat.prompty");
       expect(agent.name).toBe("production-chat");
-      expect(agent.model.id).toBe("gpt-4o");
+      expect(agent.model.id).toBe("gpt-6.2-sol");
     });
 
     test("messages are prepared", async () => {
@@ -446,7 +446,7 @@ Test loading, rendering, and parsing without making API calls:
         prompty::register_defaults();
         let agent = prompty::load("prompts/chat.prompty").unwrap();
         assert_eq!(agent.name(), "production-chat");
-        assert_eq!(agent.model().id(), "gpt-4o");
+        assert_eq!(agent.model().id(), "gpt-6.2-sol");
     }
 
     #[tokio::test]
@@ -645,14 +645,14 @@ Stream tokens to the client as they arrive instead of waiting for the full respo
 
 - **Cache prepared messages** — if the same inputs are used repeatedly, cache the
   output of `prepare()` and call `run()` directly
-- **Cache LLM responses** — for deterministic prompts (`temperature: 0`), cache the
+- **Cache LLM responses** — for deterministic prompts (fixed `seed`, low `reasoningEffort`), cache the
   full response keyed by the rendered messages
 - **Use `seed`** in model options for reproducible outputs when caching
 
 ```yaml title="Deterministic config for caching"
 model:
   options:
-    temperature: 0
+    reasoningEffort: none   # gpt-6-luna; reasoning models reject temperature
     seed: 42
 ```
 

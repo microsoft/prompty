@@ -47,10 +47,7 @@ struct AnthropicConfig {
           + "environment variable")
     }
 
-    let model = agent.modelId
-    guard !model.isEmpty else {
-      throw InvokerError.execution("no model id — set model.id in the prompt frontmatter")
-    }
+    let model = try agent.selectModel().id
 
     let base = endpoint.hasSuffix("/") ? String(endpoint.dropLast()) : endpoint
     let full = base.hasSuffix("/v1") ? "\(base)/\(resource)" : "\(base)/v1/\(resource)"

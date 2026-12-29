@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +64,7 @@ from prompty.core.agent_loop import (
 )
 from prompty.core.errors import PromptyLoadError
 from prompty.core.loader import default_save_context
+from prompty.core.model_selection import ModelIdRequiredError, select_model_id
 from prompty.core.turn_engine import (
     TurnModelTurn as _TurnModelTurn,
 )
@@ -100,17 +102,8 @@ from prompty.model import MemoryStore as _MemoryStore
 from prompty.providers.anthropic.executor import _build_chat_args as _anthropic_build_chat_args
 from prompty.providers.discovery import enrich as _discovery_enrich
 from prompty.providers.discovery import map_model as _discovery_map_model
-from prompty.providers.openai.executor import (
-    OpenAIExecutor,
-    _build_options,
-    _build_responses_options,
-    _message_to_responses_input,
-    _message_to_wire,
-    _output_schema_to_responses_wire,
-    _output_schema_to_wire,
-    _responses_tools_to_wire,
-    _tools_to_wire,
-)
+from prompty.providers.foundry.executor import FoundryExecutor
+from prompty.providers.openai.executor import OpenAIExecutor
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -355,7 +348,7 @@ def _make_agent_for_wire(vec_input: dict) -> Agent:
     data: dict[str, Any] = {
         "name": "wire_test",
         "model": {
-            "id": vec_input.get("model_id", "gpt-4"),
+            "id": vec_input.get("model_id", ""),
             "apiType": vec_input.get("apiType", "chat"),
             "provider": _seam_discriminator(vec_input, "model", "provider"),
         },
@@ -391,52 +384,46 @@ def _wire_invoke(input: dict, context: dict) -> Any:
     messages = _vec_messages_to_runtime(input.get("messages", []))
     agent = _make_agent_for_wire(input)
 
-    if provider == "anthropic":
-        if api_type != "chat":
-            raise ValueError(f"Anthropic only supports chat apiType, got {api_type}")
-        return {"request_body": _anthropic_build_chat_args(agent, messages)}
+    try:
+        # Model selection runs first, exactly as the executors do (spec §7.0).
+        _, warning = select_model_id(agent, api_type)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", FutureWarning)
+            body = _wire_request_body(provider, api_type, agent, messages)
+    except ModelIdRequiredError as exc:
+        exc.typra_vector = {  # type: ignore[attr-defined]
+            "kind": exc.kind,
+            "provider": exc.provider,
+            "apiType": exc.api_type,
+            "message": str(exc),
+        }
+        raise
+    return {"request_body": body, "warnings": [warning] if warning else []}
 
-    if api_type == "chat":
-        wire_messages = [_message_to_wire(m) for m in messages]
-        body: dict[str, Any] = {"model": agent.model.id or "gpt-4", "messages": wire_messages}
-        body.update(_build_options(agent))
-        tools = _tools_to_wire(agent)
-        if tools:
-            body["tools"] = tools
-        response_format = _output_schema_to_wire(agent)
-        if response_format:
-            body["response_format"] = response_format
-        return {"request_body": body}
+
+def _wire_request_body(provider: str, api_type: str, agent: Agent, messages: list[Message]) -> dict[str, Any]:
+    if provider == "anthropic":
+        if api_type not in ("chat", "agent"):
+            raise ValueError(f"Anthropic only supports chat apiType, got {api_type}")
+        return _anthropic_build_chat_args(agent, messages)
+
+    executor = FoundryExecutor() if provider == "foundry" else OpenAIExecutor()
+
+    if api_type in ("chat", "agent"):
+        return executor._build_chat_args(agent, messages)
 
     if api_type == "embedding":
         texts = [m.text for m in messages if m.text]
         embed_input = texts[0] if len(texts) == 1 else texts
-        return {"request_body": OpenAIExecutor()._build_embedding_args(agent, embed_input)}
+        return executor._build_embedding_args(agent, embed_input)
 
     if api_type == "image":
         user_msgs = [m for m in messages if m.role == "user"]
         prompt = user_msgs[-1].text if user_msgs else ""
-        return {"request_body": OpenAIExecutor()._build_image_args(agent, prompt)}
+        return executor._build_image_args(agent, prompt)
 
     if api_type == "responses":
-        system_parts: list[str] = []
-        input_messages: list[dict[str, Any]] = []
-        for msg in messages:
-            if msg.role in ("system", "developer"):
-                system_parts.append(msg.text)
-            else:
-                input_messages.append(_message_to_responses_input(msg))
-        body = {"model": agent.model.id or "gpt-4o", "input": input_messages}
-        if system_parts:
-            body["instructions"] = "\n\n".join(system_parts)
-        body.update(_build_responses_options(agent))
-        tools = _responses_tools_to_wire(agent)
-        if tools:
-            body["tools"] = tools
-        text_config = _output_schema_to_responses_wire(agent)
-        if text_config:
-            body["text"] = text_config
-        return {"request_body": body}
+        return executor._build_responses_args(agent, messages)
 
     raise ValueError(f"Unknown apiType for wire: {api_type}")
 
@@ -983,7 +970,7 @@ def _turn_messages_with_memory(flags: dict[str, Any]) -> list[dict[str, Any]]:
 #
 #     {
 #       "provider": "openai",
-#       "model":    "gpt-4o-mini",              # or {"$env": "OPENAI_MODEL"}
+#       "model":    "gpt-6-luna",               # or {"$env": "OPENAI_MODEL"}
 #       "apiKey":   {"$env": "OPENAI_API_KEY"},
 #       "endpoint": {"$env": "OPENAI_BASE_URL"},  # optional
 #       "messages": [{"role": "user", "content": "Say hello in one word."}],
@@ -1125,7 +1112,7 @@ def _build_live_agent(resolved_input: dict) -> Any:
     data: dict[str, Any] = {
         "name": "live-chat-vector",
         "model": {
-            "id": resolved_input.get("model") or "gpt-4o-mini",
+            "id": resolved_input.get("model") or "gpt-6-luna",
             "provider": provider,
             "apiType": "chat",
             "connection": connection,

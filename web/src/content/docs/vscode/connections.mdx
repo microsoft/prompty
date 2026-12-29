@@ -94,14 +94,14 @@ to use.
     | 1 | **Connection name** | ✅ | — |
     | 2 | **API key** | ✅ | — |
     | 3 | **Endpoint** | ❌ | `https://api.openai.com/v1` |
-    | 4 | **Model** | ❌ | `gpt-4o` |
+    | 4 | **Model** | ❌ | `gpt-6.2-sol` |
   </TabItem>
   <TabItem label="Example">
     ```
     Connection name: my-openai
     API key: sk-...
     Endpoint: (leave default)
-    Model: gpt-4o-mini
+    Model: gpt-6-luna
     ```
   </TabItem>
 </Tabs>
@@ -259,7 +259,7 @@ connection — click it to quickly switch defaults.
 
 <Aside type="tip">
   You can set a different default per provider. For example, keep an OpenAI
-  default for `gpt-4o` prompts and a Foundry default for Azure-deployed models —
+  default for `gpt-6.2-sol` prompts and a Foundry default for Azure-deployed models —
   the extension picks the right one based on `model.provider` in each `.prompty`
   file.
 </Aside>
@@ -281,7 +281,7 @@ Model IDs from this list are what you use in the `model.id` field of your
 
 ```yaml
 model:
-  id: gpt-4o          # ← model ID from the discovery list
+  id: gpt-6.2-sol          # ← model ID from the discovery list
   provider: openai
 ```
 

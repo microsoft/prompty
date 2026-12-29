@@ -23,7 +23,8 @@ public class OpenAIExecutor : IExecutor
     public async Task<object> ExecuteAsync(Core.Agent agent, List<Message> messages)
     {
         var apiType = agent.Model?.ApiType ?? "chat";
-        var model = agent.Model?.Id ?? "gpt-4";
+        // §7.0: select before any client/auth/URL setup so a missing id fails as model_id_required.
+        var model = ModelSelection.ResolveForCall(agent, apiType);
         var client = CreateClient(agent);
         var streaming = agent.Metadata?.TryGetValue("stream", out var streamVal) == true && streamVal is true;
 

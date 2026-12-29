@@ -1,7 +1,7 @@
 ---
 title: Image Generation
 description: >
-  Generate images with DALL-E using Prompty — create a .prompty file
+  Generate images with GPT Image using Prompty — create a .prompty file
   with apiType: image and invoke it.
 sidebar:
   order: 11
@@ -11,7 +11,8 @@ import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 ## Create the `.prompty` File
 
-Set `apiType: image` and pick a DALL-E model. Image options go in
+Set `apiType: image` and set `model.id` to a GPT Image model such as
+`gpt-image-2.6-flare` (`model.id` is required). Image options go in
 `model.options.additionalProperties`:
 
 ```yaml title="image-gen.prompty"
@@ -19,7 +20,7 @@ Set `apiType: image` and pick a DALL-E model. Image options go in
 name: image-gen
 description: Generate images from text descriptions
 model:
-  id: dall-e-3
+  id: gpt-image-2.6-flare
   provider: openai
   apiType: image
   connection:
@@ -28,8 +29,8 @@ model:
   options:
     additionalProperties:
       size: "1024x1024"
-      quality: standard
-      style: vivid
+      quality: medium
+      output_format: png
 inputs:
   - name: prompt
     kind: string
@@ -47,37 +48,41 @@ inputs:
 
 ## Generate an Image
 
-`invoke()` returns the generated image URL:
+`invoke()` returns the generated image as a **base64-encoded** string (GPT Image
+models return `b64_json`, not URLs):
 
 <Tabs>
   <TabItem label="Python">
     ```python
+    import base64
     from prompty import invoke
 
-    url = invoke("image-gen.prompty", inputs={
+    image_b64 = invoke("image-gen.prompty", inputs={
         "prompt": "A cat astronaut floating in space, digital art"
     })
-    print(url)  # https://oaidalleapiprodscus.blob.core.windows.net/...
+    with open("cat.png", "wb") as f:
+        f.write(base64.b64decode(image_b64))
     ```
   </TabItem>
   <TabItem label="TypeScript">
     ```typescript
+    import fs from "node:fs";
     import { invoke } from "@prompty/core";
     import "@prompty/openai";
 
-    const url = await invoke("image-gen.prompty", {
+    const imageB64 = await invoke("image-gen.prompty", {
       prompt: "A cat astronaut floating in space, digital art",
     });
-    console.log(url);
+    fs.writeFileSync("cat.png", Buffer.from(imageB64 as string, "base64"));
     ```
   </TabItem>
   <TabItem label="C#">
     ```csharp
     using Prompty.Core;
 
-    var url = await Pipeline.InvokeAsync("image-gen.prompty",
+    var imageB64 = await Pipeline.InvokeAsync("image-gen.prompty",
         new() { ["prompt"] = "A cat astronaut floating in space, digital art" });
-    Console.WriteLine(url);
+    await File.WriteAllBytesAsync("cat.png", Convert.FromBase64String((string)imageB64!));
     ```
   </TabItem>
   <TabItem label="Rust">
@@ -87,8 +92,10 @@ inputs:
   </TabItem>
 </Tabs>
 
-<Aside type="caution">
-  Image URLs are **temporary**(≈ 1 hour). Download anything you want to keep.
+<Aside type="note">
+  Older `dall-e-2` / `dall-e-3` models returned temporary URLs; they have been
+  retired by OpenAI. See the
+  [OpenAI deprecations page](https://developers.openai.com/api/docs/deprecations).
 </Aside>
 
 ---
@@ -97,24 +104,22 @@ inputs:
 
 All options live under `model.options.additionalProperties`:
 
-### DALL-E 3
+### GPT Image (`gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`)
 
-| Option    | Values                                    | Default     |
-|-----------|-------------------------------------------|-------------|
-| `size`    | `1024x1024`, `1792x1024`, `1024x1792`    | `1024x1024` |
-| `quality` | `standard`, `hd`                          | `standard`  |
-| `style`   | `vivid`, `natural`                        | `vivid`     |
-
-### DALL-E 2
-
-| Option | Values                                 | Default     |
-|--------|----------------------------------------|-------------|
-| `size` | `256x256`, `512x512`, `1024x1024`      | `1024x1024` |
-| `n`    | `1`–`10`                               | `1`         |
+| Option               | Values                                                        | Default |
+|----------------------|---------------------------------------------------------------|---------|
+| `size`               | `1024x1024`, `1536x1024`, `1024x1536`, `auto`                 | `auto`  |
+| `quality`            | `low`, `medium`, `high`, `xhigh`, `max`, `auto`               | `auto`  |
+| `output_format`      | `png`, `jpeg`, `webp`                                         | `png`   |
+| `output_compression` | `0`–`100` (`jpeg` / `webp` only)                              | —       |
+| `background`         | `transparent`, `opaque`, `auto`                               | `auto`  |
+| `n`                  | number of images                                              | `1`     |
 
 <Aside type="tip">
-  Use `dall-e-2` with `size: "256x256"` during development — much cheaper
-  and faster for iteration.
+  Use `quality: low` during development — much cheaper and faster for
+  iteration. Choose `gpt-image-2.6-flare` for fast everyday generation and
+  `gpt-image-2.6-sunburst` when detail and edit precision matter. See the
+  [OpenAI image generation guide](https://developers.openai.com/api/docs/guides/image-generation).
 </Aside>
 
 ---
@@ -137,7 +142,7 @@ model:
   options:
     additionalProperties:
       size: "1024x1024"
-      quality: standard
+      quality: medium
 inputs:
   - name: prompt
     kind: string

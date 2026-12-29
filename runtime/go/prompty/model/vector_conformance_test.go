@@ -701,7 +701,7 @@ func TestVector19LiveProviderConformanceInvokeOpenaiChatAcceptsWire(t *testing.T
   "input": {
     "provider": "openai",
     "apiType": "chat",
-    "model": "gpt-4o-mini",
+    "model": "gpt-6-luna",
     "messages": [
       {
         "role": "user",
@@ -709,8 +709,8 @@ func TestVector19LiveProviderConformanceInvokeOpenaiChatAcceptsWire(t *testing.T
       }
     ],
     "options": {
-      "temperature": 0,
-      "maxOutputTokens": 16
+      "reasoningEffort": "none",
+      "maxOutputTokens": 64
     }
   },
   "expected": {
@@ -10233,7 +10233,518 @@ func TestVector183WireConformanceToRequestKindToJsonTypeMapping(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector184WireConformanceToRequestOptionsAdditionalProperties(t *testing.T) {
+func TestVector184WireConformanceToRequestModelIdExplicitEmbeddingNoWarning(t *testing.T) {
+	vectorJSON := `{
+  "name": "model_id_explicit_embedding_no_warning",
+  "description": "§7.0 — explicit model.id for embedding is sent verbatim and MUST NOT warn.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "embedding",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "embedding",
+    "model_id": "my-embedding-deployment",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello world"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "my-embedding-deployment",
+      "input": "Hello world"
+    },
+    "warnings": []
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector185WireConformanceToRequestModelIdExplicitPassthrough(t *testing.T) {
+	vectorJSON := `{
+  "name": "model_id_explicit_passthrough",
+  "description": "§7.0 — an explicit model.id (any deployment name) is sent verbatim with no warnings.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "chat",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "chat",
+    "model_id": "my-deployment",
+    "messages": [
+      {
+        "role": "system",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Be helpful"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "my-deployment",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Be helpful"
+        },
+        {
+          "role": "user",
+          "content": "Hello"
+        }
+      ]
+    },
+    "warnings": []
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector186WireConformanceToRequestModelIdMissingEmbeddingDeprecated(t *testing.T) {
+	vectorJSON := `{
+  "name": "model_id_missing_embedding_deprecated",
+  "description": "§7.0 — OpenAI provider, model.id omitted for embedding: falls back to text-embedding-ada-002 and MUST surface the model_id_missing_embedding_default deprecation warning (becomes model_id_required in 2.3.0).",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "embedding",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "embedding",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello world"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "text-embedding-ada-002",
+      "input": "Hello world"
+    },
+    "warnings": [
+      "model_id_missing_embedding_default"
+    ]
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector187WireConformanceToRequestModelIdRequiredAgent(t *testing.T) {
+	vectorJSON := `{
+  "name": "model_id_required_agent",
+  "description": "§7.0 — model.id omitted for apiType agent: MUST fail with model_id_required reporting apiType 'agent' (agent uses the chat wire format).",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "agent",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "agent",
+    "messages": [
+      {
+        "role": "system",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Be helpful"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "openai",
+    "apiType": "agent",
+    "message": "model.id is required for provider 'openai' apiType 'agent'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector188WireConformanceToRequestModelIdRequiredAnthropic(t *testing.T) {
+	vectorJSON := `{
+  "name": "model_id_required_anthropic",
+  "description": "§7.0 — Anthropic provider, model.id omitted: MUST fail with model_id_required; no default Claude model.",
+  "stage": "wire",
+  "provider": "anthropic",
+  "targetApi": "chat",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "anthropic"
+      }
+    },
+    "apiType": "chat",
+    "messages": [
+      {
+        "role": "system",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Be helpful"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "anthropic",
+    "apiType": "chat",
+    "message": "model.id is required for provider 'anthropic' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector189WireConformanceToRequestModelIdRequiredChat(t *testing.T) {
+	vectorJSON := `{
+  "name": "model_id_required_chat",
+  "description": "§7.0 — model.id omitted for chat: request building MUST fail with model_id_required naming the provider and apiType; no default model is substituted.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "chat",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "chat",
+    "messages": [
+      {
+        "role": "system",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Be helpful"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "openai",
+    "apiType": "chat",
+    "message": "model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector190WireConformanceToRequestModelIdRequiredFoundry(t *testing.T) {
+	vectorJSON := `{
+  "name": "model_id_required_foundry",
+  "description": "§7.0 — Foundry / Azure OpenAI provider, model.id (deployment name) omitted: MUST fail with model_id_required, including for embeddings; no environment-variable fallback.",
+  "stage": "wire",
+  "provider": "foundry",
+  "targetApi": "embedding",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "foundry"
+      }
+    },
+    "apiType": "embedding",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello world"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "foundry",
+    "apiType": "embedding",
+    "message": "model.id is required for provider 'foundry' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector191WireConformanceToRequestModelIdRequiredImage(t *testing.T) {
+	vectorJSON := `{
+  "name": "model_id_required_image",
+  "description": "§7.0 — model.id omitted for image: MUST fail with model_id_required; no default image model.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "image",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "image",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "A cat"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "openai",
+    "apiType": "image",
+    "message": "model.id is required for provider 'openai' apiType 'image'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector192WireConformanceToRequestModelIdRequiredResponses(t *testing.T) {
+	vectorJSON := `{
+  "name": "model_id_required_responses",
+  "description": "§7.0 — model.id omitted for responses: MUST fail with model_id_required.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "responses",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "responses",
+    "messages": [
+      {
+        "role": "system",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Be helpful"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "openai",
+    "apiType": "responses",
+    "message": "model.id is required for provider 'openai' apiType 'responses'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector193WireConformanceToRequestModelIdRequiredWhitespace(t *testing.T) {
+	vectorJSON := `{
+  "name": "model_id_required_whitespace",
+  "description": "§7.0 — a whitespace-only model.id is treated as missing and MUST fail with model_id_required.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "chat",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "chat",
+    "model_id": "   ",
+    "messages": [
+      {
+        "role": "system",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Be helpful"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "openai",
+    "apiType": "chat",
+    "message": "model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector194WireConformanceToRequestOptionsAdditionalProperties(t *testing.T) {
 	vectorJSON := `{
   "name": "options_additional_properties",
   "description": "§7.1.5 — additionalProperties from ModelOptions MUST be merged into the request as top-level keys.",
@@ -10288,7 +10799,7 @@ func TestVector184WireConformanceToRequestOptionsAdditionalProperties(t *testing
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector185WireConformanceToRequestOptionsMaxCompletionTokens(t *testing.T) {
+func TestVector195WireConformanceToRequestOptionsMaxCompletionTokens(t *testing.T) {
 	vectorJSON := `{
   "name": "options_max_completion_tokens",
   "description": "§7.1.5 — maxOutputTokens MUST map to max_completion_tokens, NOT the deprecated max_tokens.",
@@ -10341,7 +10852,7 @@ func TestVector185WireConformanceToRequestOptionsMaxCompletionTokens(t *testing.
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector186WireConformanceToRequestOptionsStopSequences(t *testing.T) {
+func TestVector196WireConformanceToRequestOptionsStopSequences(t *testing.T) {
 	vectorJSON := `{
   "name": "options_stop_sequences",
   "description": "§7.1.5 — stopSequences MUST map to 'stop' in the OpenAI wire format.",
@@ -10400,7 +10911,174 @@ func TestVector186WireConformanceToRequestOptionsStopSequences(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector187WireConformanceToRequestResponsesReasoningEffort(t *testing.T) {
+func TestVector197WireConformanceToRequestReasoningPassthroughChatDeployment(t *testing.T) {
+	vectorJSON := `{
+  "name": "reasoning_passthrough_chat_deployment",
+  "description": "§7.1.5 — reasoningEffort and sampling options are sent as written for an arbitrary deployment name; runtimes MUST NOT strip options using model-name heuristics.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "chat",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "chat",
+    "model_id": "my-deployment",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {
+      "temperature": 0.2,
+      "reasoningEffort": "high"
+    },
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "my-deployment",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hello"
+        }
+      ],
+      "temperature": 0.2,
+      "reasoning_effort": "high"
+    }
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector198WireConformanceToRequestReasoningPassthroughChatReasoningModel(t *testing.T) {
+	vectorJSON := `{
+  "name": "reasoning_passthrough_chat_reasoning_model",
+  "description": "§7.1.5 — on a recognized reasoning-model name, user-set sampling options (temperature) are still sent as written alongside reasoning_effort; the provider is authoritative.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "chat",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "chat",
+    "model_id": "gpt-6.2-sol",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {
+      "temperature": 0.2,
+      "reasoningEffort": "low"
+    },
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "gpt-6.2-sol",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hello"
+        }
+      ],
+      "temperature": 0.2,
+      "reasoning_effort": "low"
+    }
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector199WireConformanceToRequestReasoningPassthroughResponsesDeployment(t *testing.T) {
+	vectorJSON := `{
+  "name": "reasoning_passthrough_responses_deployment",
+  "description": "§7.4.2 — Responses: reasoningEffort on an arbitrary deployment name nests as reasoning.effort and is never stripped; temperature is sent as written.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "responses",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "responses",
+    "model_id": "my-deployment",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {
+      "temperature": 0.2,
+      "reasoningEffort": "medium"
+    },
+    "outputs": []
+  },
+  "expected": {
+    "request_body": {
+      "model": "my-deployment",
+      "input": [
+        {
+          "role": "user",
+          "content": "Hello"
+        }
+      ],
+      "temperature": 0.2,
+      "reasoning": {
+        "effort": "medium"
+      }
+    }
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector200WireConformanceToRequestResponsesReasoningEffort(t *testing.T) {
 	vectorJSON := `{
   "name": "responses_reasoning_effort",
   "description": "§7.4.2 — Responses API: reasoningEffort MUST nest as reasoning.effort; the flat Chat Completions key reasoning_effort MUST be absent (the API rejects it with 400).",
@@ -10457,7 +11135,7 @@ func TestVector187WireConformanceToRequestResponsesReasoningEffort(t *testing.T)
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector188WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties(t *testing.T) {
+func TestVector201WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties(t *testing.T) {
 	vectorJSON := `{
   "name": "responses_reasoning_effort_merges_additional_properties",
   "description": "§7.4.2 — Responses API: additionalProperties deep-merge into the reasoning container; typed reasoningEffort wins over a conflicting passthrough effort, and sibling keys such as summary survive.",
@@ -10519,7 +11197,7 @@ func TestVector188WireConformanceToRequestResponsesReasoningEffortMergesAddition
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector189WireConformanceToRequestResponsesSimple(t *testing.T) {
+func TestVector202WireConformanceToRequestResponsesSimple(t *testing.T) {
 	vectorJSON := `{
   "name": "responses_simple",
   "description": "Responses API: system becomes instructions, messages become input items",
@@ -10579,7 +11257,7 @@ func TestVector189WireConformanceToRequestResponsesSimple(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector190WireConformanceToRequestResponsesStructuredOutput(t *testing.T) {
+func TestVector203WireConformanceToRequestResponsesStructuredOutput(t *testing.T) {
 	vectorJSON := `{
   "name": "responses_structured_output",
   "description": "Responses API: structured output uses text.format.json_schema",
@@ -10667,7 +11345,7 @@ func TestVector190WireConformanceToRequestResponsesStructuredOutput(t *testing.T
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector191WireConformanceToRequestResponsesWithTools(t *testing.T) {
+func TestVector204WireConformanceToRequestResponsesWithTools(t *testing.T) {
 	vectorJSON := `{
   "name": "responses_with_tools",
   "description": "Responses API: tools use flat format (no nested function key)",
@@ -10748,7 +11426,7 @@ func TestVector191WireConformanceToRequestResponsesWithTools(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector192WireConformanceToRequestStructuredOutput(t *testing.T) {
+func TestVector205WireConformanceToRequestStructuredOutput(t *testing.T) {
 	vectorJSON := `{
   "name": "structured_output",
   "description": "§7.1.6 — outputs converted to response_format with json_schema, strict=true, additionalProperties=false.",
@@ -10832,7 +11510,7 @@ func TestVector192WireConformanceToRequestStructuredOutput(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector193WireConformanceToRequestStructuredOutputNestedOptional(t *testing.T) {
+func TestVector206WireConformanceToRequestStructuredOutputNestedOptional(t *testing.T) {
 	vectorJSON := `{
   "name": "structured_output_nested_optional",
   "description": "§7.1.4/§7.1.6 — OpenAI strict mode recursively requires every object property and represents optional fields as nullable.",
@@ -10935,7 +11613,7 @@ func TestVector193WireConformanceToRequestStructuredOutputNestedOptional(t *test
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector194WireConformanceToRequestToolsBindingsStripped(t *testing.T) {
+func TestVector207WireConformanceToRequestToolsBindingsStripped(t *testing.T) {
 	vectorJSON := `{
   "name": "tools_bindings_stripped",
   "description": "§7.1.3 — Parameters listed in bindings MUST be stripped from wire tools (properties AND required).",
@@ -11028,7 +11706,7 @@ func TestVector194WireConformanceToRequestToolsBindingsStripped(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector195WireConformanceToRequestToolsFunctionWire(t *testing.T) {
+func TestVector208WireConformanceToRequestToolsFunctionWire(t *testing.T) {
 	vectorJSON := `{
   "name": "tools_function_wire",
   "description": "§7.1.3 — FunctionTool projected as OpenAI function definition with JSON Schema parameters.",
@@ -11111,7 +11789,7 @@ func TestVector195WireConformanceToRequestToolsFunctionWire(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector196WireConformanceToRequestToolsNullWhenEmpty(t *testing.T) {
+func TestVector209WireConformanceToRequestToolsNullWhenEmpty(t *testing.T) {
 	vectorJSON := `{
   "name": "tools_null_when_empty",
   "description": "§7.1.3 — When no tools are defined, the tools key MUST be absent from the request entirely.",
@@ -11161,7 +11839,7 @@ func TestVector196WireConformanceToRequestToolsNullWhenEmpty(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector197WireConformanceToRequestToolsStrictMode(t *testing.T) {
+func TestVector210WireConformanceToRequestToolsStrictMode(t *testing.T) {
 	vectorJSON := `{
   "name": "tools_strict_mode",
   "description": "§7.1.3 — FunctionTool with strict=true: strict lives on function def, additionalProperties=false in parameters schema.",

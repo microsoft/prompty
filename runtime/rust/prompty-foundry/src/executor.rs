@@ -35,12 +35,12 @@ pub struct FoundryExecutor;
 impl Executor for FoundryExecutor {
     async fn execute(&self, agent: &Agent, messages: &[Message]) -> Result<Value, InvokerError> {
         let api_type = prompty::model_access::model_api_type(&agent.model);
+        prompty::model_selection::resolve_model_id(agent, &api_type)?;
 
         let body = match api_type.as_str() {
-            "chat" | "agent" => wire::build_chat_args(agent, messages)
-                .map_err(|error| InvokerError::Validation(error.to_string()))?,
-            "embedding" => wire::build_embedding_args(agent, messages),
-            "image" => wire::build_image_args(agent, messages),
+            "chat" | "agent" => wire::build_chat_args(agent, messages)?,
+            "embedding" => wire::build_embedding_args(agent, messages)?,
+            "image" => wire::build_image_args(agent, messages)?,
             other => {
                 return Err(InvokerError::Execute(
                     format!("Unsupported apiType: {other}").into(),
@@ -96,14 +96,14 @@ impl Executor for FoundryExecutor {
         messages: &[Message],
     ) -> Result<std::pin::Pin<Box<dyn futures::Stream<Item = Value> + Send>>, InvokerError> {
         let api_type = prompty::model_access::model_api_type(&agent.model);
+        prompty::model_selection::resolve_model_id(agent, &api_type)?;
         if api_type != "chat" && api_type != "agent" {
             return Err(InvokerError::Execute(
                 format!("Foundry streaming only supports apiType 'chat', got: {api_type}").into(),
             ));
         }
 
-        let mut body = wire::build_chat_args(agent, messages)
-            .map_err(|error| InvokerError::Validation(error.to_string()))?;
+        let mut body = wire::build_chat_args(agent, messages)?;
         // Force stream: true and request terminal usage so the done event
         // reports token counts (Azure omits usage from the stream otherwise).
         wire::enable_streaming(&mut body, &api_type);
@@ -178,7 +178,7 @@ async fn build_azure_request(
     api_type: &str,
 ) -> Result<(String, (&'static str, String)), InvokerError> {
     let endpoint = get_endpoint(agent)?;
-    let deployment = get_deployment(agent)?;
+    let deployment = get_deployment(agent, api_type)?;
 
     let path = match api_type {
         "chat" | "agent" => "chat/completions",
@@ -270,26 +270,10 @@ fn strip_project_path(endpoint: &str) -> String {
     format!("{scheme}://{host}{port}/openai/v1")
 }
 
-/// Extract the deployment name from the agent's model configuration.
-fn get_deployment(agent: &Agent) -> Result<String, InvokerError> {
-    // model.id is the deployment name for Azure
-    let model_id = prompty::model_access::model_id(&agent.model);
-    if !model_id.is_empty() {
-        return Ok(model_id);
-    }
-
-    // Fall back to environment variable
-    if let Ok(deployment) = std::env::var("AZURE_OPENAI_DEPLOYMENT") {
-        if !deployment.is_empty() {
-            return Ok(deployment);
-        }
-    }
-
-    Err(InvokerError::Execute(
-        "No deployment name found. Set model.id or AZURE_OPENAI_DEPLOYMENT"
-            .to_string()
-            .into(),
-    ))
+/// Extract the deployment name (`model.id`) via the shared selector (spec §7.0).
+/// There is no environment-variable or connection fallback.
+fn get_deployment(agent: &Agent, api_type: &str) -> Result<String, InvokerError> {
+    Ok(prompty::model_selection::select_model_id(agent, api_type)?.id)
 }
 
 /// Get the API version, defaulting to the latest preview.
@@ -648,8 +632,31 @@ mod tests {
                 "apiKey": "key"
             }
         }));
-        let deployment = get_deployment(&agent).unwrap();
+        let deployment = get_deployment(&agent, "chat").unwrap();
         assert_eq!(deployment, "my-deployment-name");
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn test_missing_deployment_is_model_id_required_without_env_fallback() {
+        let agent = make_agent(json!({
+            "provider": "foundry",
+            "apiType": "embedding",
+            "connection": {
+                "kind": "key",
+                "endpoint": "https://myresource.openai.azure.com",
+                "apiKey": "key"
+            }
+        }));
+        let error = FoundryExecutor
+            .execute(&agent, &[])
+            .await
+            .expect_err("missing model.id must fail");
+        let InvokerError::ModelIdRequired(error) = error else {
+            panic!("expected ModelIdRequired, got {error:?}");
+        };
+        assert_eq!(error.provider, "foundry");
+        assert_eq!(error.api_type, "embedding");
     }
 
     #[test]

@@ -689,7 +689,7 @@ function getPromptySnippets(): CompletionItem[] {
 			insertTextFormat: InsertTextFormat.Snippet,
 			insertText: [
 				'model:',
-				'  id: ${1:gpt-4o}',
+				'  id: ${1:gpt-6.2-sol}',
 				'  provider: ${2|openai,azure,anthropic|}',
 				'  apiType: ${3|chat,responses|}',
 				'  connection:',
@@ -708,7 +708,7 @@ function getPromptySnippets(): CompletionItem[] {
 			label: 'model (shorthand)',
 			kind: CompletionItemKind.Snippet,
 			insertTextFormat: InsertTextFormat.Snippet,
-			insertText: 'model: ${1:gpt-4o}',
+			insertText: 'model: ${1:gpt-6.2-sol}',
 			detail: 'Shorthand: model: <model-id>',
 			documentation: 'Shorthand model definition. Equivalent to model: { id: "<model-id>" }.',
 			sortText: '0_model_short',

@@ -44,10 +44,9 @@ export class OpenAIConnectionProvider implements IConnectionProvider {
 			},
 			{
 				key: "model",
-				label: "Default Model",
-				placeholder: "gpt-4o",
+				label: "Model (optional)",
+				placeholder: "e.g. gpt-6.2-sol",
 				required: false,
-				defaultValue: "gpt-4o",
 			},
 		];
 	}

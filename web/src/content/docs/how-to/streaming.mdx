@@ -33,14 +33,14 @@ Set `stream: true` in the model's `additionalProperties` — either in the
 name: streaming-chat
 description: A chat prompt with streaming enabled
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
   connection:
     kind: key
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0.7
+    reasoningEffort: low
     additionalProperties:
       stream: true
 inputs:
@@ -251,14 +251,14 @@ Here's a self-contained example you can copy and run:
 ---
 name: stream-demo
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
   connection:
     kind: key
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0.9
+    reasoningEffort: low
     additionalProperties:
       stream: true
 inputs:

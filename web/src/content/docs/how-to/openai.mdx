@@ -53,14 +53,14 @@ Create **`chat.prompty`**:
 name: openai-chat
 description: Simple chat completion with OpenAI
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
   connection:
     kind: key
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0.7
+    reasoningEffort: none
     maxOutputTokens: 1024
 inputs:
   - name: question
@@ -79,7 +79,7 @@ and add `endpoint` under `connection`.
 
 ```yaml
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
   connection:
@@ -239,15 +239,24 @@ Change `model.id` in the frontmatter — no code changes needed:
 
 ```yaml
 model:
-  id: gpt-4o          # GPT-4o (default, fast + capable)
-  # id: gpt-4o-mini   # Cheaper, good for simple tasks
-  # id: o1            # Reasoning model (higher latency)
-  # id: gpt-4-turbo   # 128K context window
+  id: gpt-6.2-sol     # Good everyday choice
+  # id: gpt-6-luna    # Cheaper and faster, good for simple tasks
 ```
 
+`model.id` is required: Prompty never picks a model for you. If it's missing, the call fails with
+`model.id is required for provider '<provider>' apiType '<apiType>'`. The one
+temporary exception is OpenAI embeddings, which still fall back to
+`text-embedding-ada-002` with a deprecation warning; that fallback becomes an
+error in 2.3.0. Older models (`gpt-4`, `gpt-4o`, `dall-e-3`)
+are retired or retiring — see the
+[OpenAI deprecations page](https://developers.openai.com/api/docs/deprecations).
+
 <Aside type="caution">
-  Reasoning models like `o1` don't support `temperature` or `system` role
-  messages. Remove those from your `.prompty` file if you switch to `o1`.
+  GPT-6 models are reasoning models: they don't support sampling options such
+  as `temperature`, `topP`, `frequencyPenalty` or `presencePenalty`. Use
+  `reasoningEffort` instead (`gpt-6-luna` supports `none`; `gpt-6.2-sol` does
+  not). Prompty sends options exactly as written and never strips them based on
+  the model name, so an unsupported option fails fast with an error from the API.
 </Aside>
 
 ---
@@ -276,23 +285,21 @@ All options go under `model.options:` in the frontmatter:
 
 ```yaml
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   connection:
     kind: key
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0.3        # Lower = more deterministic
-    maxOutputTokens: 2048   # Max tokens in the response
-    topP: 0.9               # Nucleus sampling
-    frequencyPenalty: 0.2    # Reduce repetition
-    presencePenalty: 0.1     # Encourage new topics
+    reasoningEffort: low     # none | low | medium | high
+    maxOutputTokens: 2048    # Max tokens in the response
     seed: 42                 # Reproducible outputs
     stopSequences:           # Stop generation at these strings
       - "END"
 ```
 
 <Aside type="tip">
-  Start with `temperature: 0.7` for creative tasks and `temperature: 0` for
-  factual extraction or classification.
+  Sampling options (`temperature`, `topP`, `frequencyPenalty`,
+  `presencePenalty`) only apply to non-reasoning models; GPT-6 models reject
+  them. Start with a low `reasoningEffort` and raise it for harder tasks.
 </Aside>

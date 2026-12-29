@@ -5,6 +5,7 @@ All tests mock the OpenAI API — no real API calls are made.
 
 from __future__ import annotations
 
+import warnings
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -143,7 +144,7 @@ class TestBuildOptions:
         assert opts == {}
 
 
-class TestResponsesReasoningGuard:
+class TestResponsesReasoningPassthrough:
     def _args(self, model_id: str, options: dict) -> dict:
         agent = Agent.load(
             {
@@ -153,21 +154,41 @@ class TestResponsesReasoningGuard:
         )
         return OpenAIExecutor()._build_responses_args(agent, _make_messages())
 
-    def test_reasoning_model_keeps_nested_effort(self):
-        args = self._args("gpt-5", {"reasoningEffort": "low"})
-        assert args["reasoning"] == {"effort": "low"}
-        assert "reasoning_effort" not in args
-
-    def test_non_reasoning_model_drops_nested_effort_keeps_siblings(self):
+    def test_effort_is_never_stripped_for_any_model_name(self):
         args = self._args(
-            "gpt-4o",
+            "my-gpt4o-deployment",
             {"reasoningEffort": "low", "additionalProperties": {"reasoning": {"summary": "auto"}}},
         )
-        assert args["reasoning"] == {"summary": "auto"}
+        assert args["reasoning"] == {"effort": "low", "summary": "auto"}
+        assert "reasoning_effort" not in args
 
-    def test_non_reasoning_model_drops_empty_reasoning(self):
-        args = self._args("gpt-4o", {"reasoningEffort": "low"})
-        assert "reasoning" not in args
+
+class TestModelSelection:
+    def _agent(self, api_type: str, model_id: str | None = None, provider: str = "openai") -> Agent:
+        model: dict = {"provider": provider, "apiType": api_type}
+        if model_id is not None:
+            model["id"] = model_id
+        return Agent.load({"name": "t", "model": model})
+
+    def test_missing_id_raises_before_client_setup(self):
+        from prompty.core.model_selection import ModelIdRequiredError
+
+        executor = OpenAIExecutor()
+        with patch.object(executor, "_resolve_client") as resolve_client:
+            with pytest.raises(ModelIdRequiredError, match="provider 'openai' apiType 'chat'"):
+                executor.execute(self._agent("chat"), _make_messages())
+        resolve_client.assert_not_called()
+
+    def test_embedding_fallback_warns(self):
+        with pytest.warns(FutureWarning, match="model_id_missing_embedding_default"):
+            args = OpenAIExecutor()._build_embedding_args(self._agent("embedding"), "hi")
+        assert args["model"] == "text-embedding-ada-002"
+
+    def test_explicit_embedding_id_does_not_warn(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            args = OpenAIExecutor()._build_embedding_args(self._agent("embedding", "my-embed"), "hi")
+        assert args["model"] == "my-embed"
 
 
 class TestToolsToWire:

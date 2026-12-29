@@ -126,14 +126,14 @@ Create **`agent.prompty`**:
 name: weather-agent
 description: An agent that can check weather and time
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
   connection:
     kind: key
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0
+    reasoningEffort: low
 tools:
   - name: get_weather
     kind: function
@@ -441,14 +441,14 @@ database and search capabilities:
 ---
 name: research-agent
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: openai
   apiType: chat
   connection:
     kind: key
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0
+    reasoningEffort: low
 tools:
   - name: search_docs
     kind: function

@@ -46,7 +46,7 @@ block. You can do this in the `.prompty` file or override it at runtime.
 ---
 name: streaming-chat
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
   connection:
@@ -54,7 +54,7 @@ model:
     endpoint: ${env:OPENAI_API_BASE:https://api.openai.com/v1}
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0.7
+    reasoningEffort: low
     additionalProperties:
       stream: true
 ---

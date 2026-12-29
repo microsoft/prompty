@@ -98,7 +98,7 @@ export function activate(context: ExtensionContext): PromptyExtensionAPI {
 			const scaffold = [
 				"---",
 				`name: ${name.replace(/\.prompty$/, "")}`,
-				"model: gpt-4o-mini",
+				"model: gpt-6-luna",
 				"---",
 				"system:",
 				"You are a helpful assistant.",

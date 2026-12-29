@@ -66,14 +66,14 @@ Create **`weather-agent.prompty`** with a tool definition in the frontmatter:
 name: weather-agent
 description: An agent that checks the weather
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
   connection:
     kind: key
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0
+    reasoningEffort: low
 tools:
   - name: get_weather
     kind: function

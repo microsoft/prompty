@@ -3,6 +3,7 @@ package com.microsoft.prompty.foundry;
 import com.microsoft.prompty.Connections;
 import com.microsoft.prompty.Environment;
 import com.microsoft.prompty.InvokerException;
+import com.microsoft.prompty.ModelSelection;
 import com.microsoft.prompty.model.Connection;
 import com.microsoft.prompty.model.ModelOptions;
 import com.microsoft.prompty.model.Agent;
@@ -171,18 +172,12 @@ public class FoundryExecutor extends OpenAIExecutor {
     return true;
   }
 
-  /** The deployment to address: the prompt's model id, then the environment. */
-  private static String deploymentOf(Agent agent) {
-    String id = agent == null || agent.model == null ? null : agent.model.id;
-    if (id != null && !id.isEmpty()) {
-      return id;
-    }
-    return Environment.lookup("AZURE_OPENAI_DEPLOYMENT")
-        .filter(value -> !value.isEmpty())
-        .orElseThrow(
-            () ->
-                InvokerException.execute(
-                    "No deployment name found. Set model.id or AZURE_OPENAI_DEPLOYMENT"));
+  /** The deployment to address: the prompt's model id, with no environment fallback (spec §7.0). */
+  private String deploymentOf(Agent agent) {
+    String apiType = agent == null || agent.model == null ? null : agent.model.apiType;
+    return ModelSelection.select(
+            agent, apiType == null || apiType.isEmpty() ? "chat" : apiType, providerName())
+        .id();
   }
 
   /** The API version the prompt asked for, or the default. */

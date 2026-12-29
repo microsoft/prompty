@@ -25,7 +25,7 @@ The simplest chat completion — a system message and a user question.
 ---
 name: basic-chat
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
 inputs:
@@ -82,7 +82,7 @@ Embed examples directly in the instructions to guide the model's output format.
 ---
 name: few-shot
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   apiType: chat
 inputs:
   - name: text
@@ -138,7 +138,7 @@ Configurable summary length via an input parameter.
 ---
 name: summarize
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   apiType: chat
   options:
     maxOutputTokens: 300
@@ -194,10 +194,10 @@ Analyze code and provide structured feedback.
 ---
 name: code-review
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   apiType: chat
   options:
-    temperature: 0.3
+    reasoningEffort: low
 inputs:
   - name: code
     kind: string
@@ -253,7 +253,7 @@ Uses `outputs` to constrain the LLM to return JSON matching a schema.
 ---
 name: extract-entities
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   apiType: chat
 inputs:
   - name: text
@@ -325,7 +325,7 @@ Use `kind: thread` to inject conversation history between system and user messag
 ---
 name: multi-turn
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   apiType: chat
 inputs:
   - name: question
@@ -457,7 +457,7 @@ An agent with `kind: function` tools. The runtime loops until the model produces
 ---
 name: weather-agent
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   apiType: chat
 tools:
   - name: get_weather
@@ -538,17 +538,18 @@ The agent loop calls`get_weather`, appends the result, and re-queries the model 
 
 ## 9. Creative Writing
 
-Higher `temperature` and `topP` for more creative, varied output.
+A higher `reasoningEffort` gives the model room to plan more varied, creative
+output. (GPT-6 models are reasoning models and reject sampling options such as
+`temperature` and `topP`.)
 
 ```yaml
 ---
 name: creative-writer
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   apiType: chat
   options:
-    temperature: 1.2
-    topP: 0.95
+    reasoningEffort: medium
     maxOutputTokens: 500
 inputs:
   - name: topic
@@ -606,10 +607,10 @@ Language pair controlled via inputs — one prompt handles any translation direc
 ---
 name: translator
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   apiType: chat
   options:
-    temperature: 0.3
+    reasoningEffort: low
 inputs:
   - name: text
     kind: string

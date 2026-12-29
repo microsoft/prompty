@@ -11,25 +11,60 @@
 //! - `max_tokens` required, defaults to 4096
 //! - Options: `top_k`, `stop_sequences` (not `stop`)
 
+use prompty::interfaces::InvokerError;
 use prompty::model::{Agent, Property, PropertyKind, Tool, ToolKind};
+use prompty::model_selection::{ModelIdRequiredError, select_model_id};
 use prompty::types::{ContentPart, ContentPartKind, Message, Role, ToolCall};
 use serde_json::{Map, Value, json};
 
-/// Error raised when a portable Property schema violates its union contract.
+/// Error raised while building an Anthropic request: either a portable Property
+/// schema violates its union contract, or `model.id` is missing (spec §7.0).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SchemaError(String);
+pub struct SchemaError(SchemaErrorKind);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SchemaErrorKind {
+    Schema(String),
+    ModelIdRequired(ModelIdRequiredError),
+}
 
 impl SchemaError {
     fn invalid_union() -> Self {
-        Self(
+        Self(SchemaErrorKind::Schema(
             "UnionProperty must contain exactly one non-empty `oneOf` or `anyOf` array".to_string(),
-        )
+        ))
+    }
+
+    /// The model selection failure, when this error is a missing `model.id`.
+    pub fn model_id_required(&self) -> Option<&ModelIdRequiredError> {
+        match &self.0 {
+            SchemaErrorKind::ModelIdRequired(error) => Some(error),
+            SchemaErrorKind::Schema(_) => None,
+        }
+    }
+}
+
+impl From<ModelIdRequiredError> for SchemaError {
+    fn from(error: ModelIdRequiredError) -> Self {
+        Self(SchemaErrorKind::ModelIdRequired(error))
+    }
+}
+
+impl From<SchemaError> for InvokerError {
+    fn from(error: SchemaError) -> Self {
+        match error.0 {
+            SchemaErrorKind::ModelIdRequired(error) => InvokerError::ModelIdRequired(error),
+            SchemaErrorKind::Schema(message) => InvokerError::Validation(message),
+        }
     }
 }
 
 impl std::fmt::Display for SchemaError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.0)
+        match &self.0 {
+            SchemaErrorKind::Schema(message) => formatter.write_str(message),
+            SchemaErrorKind::ModelIdRequired(error) => error.fmt(formatter),
+        }
     }
 }
 
@@ -49,11 +84,9 @@ pub const ANTHROPIC_VERSION: &str = "2023-06-01";
 pub fn build_chat_args(agent: &Agent, messages: &[Message]) -> Result<Value, SchemaError> {
     let mut body = Map::new();
 
-    // Model ID
-    body.insert(
-        "model".into(),
-        json!(prompty::model_access::model_id(&agent.model)),
-    );
+    // Model ID (spec §7.0 — explicit, no default Claude model)
+    let api_type = prompty::model_access::model_api_type(&agent.model);
+    body.insert("model".into(), json!(select_model_id(agent, &api_type)?.id));
 
     // Extract system messages → top-level `system` field
     let system_text = extract_system(messages);

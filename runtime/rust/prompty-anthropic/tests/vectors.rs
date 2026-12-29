@@ -100,7 +100,6 @@ fn build_messages(input: &Value) -> Vec<Message> {
 
 /// Build a Prompty agent from vector input fields.
 fn build_agent(input: &Value) -> Agent {
-    let model_id = input["model_id"].as_str().unwrap_or("claude-3");
     let api_type = input
         .get("apiType")
         .and_then(|v| v.as_str())
@@ -116,12 +115,16 @@ fn build_agent(input: &Value) -> Agent {
         "name": "test",
         "kind": "prompt",
         "model": {
-            "id": model_id,
             "apiType": api_type,
             "provider": provider,
         },
         "instructions": "test",
     });
+
+    // Spec §7.0: never inject a default model id; an absent `model_id` stays absent.
+    if let Some(model_id) = input.get("model_id").and_then(Value::as_str) {
+        data["model"]["id"] = json!(model_id);
+    }
 
     if let Some(options) = input.get("options") {
         if options.is_object() && !options.as_object().unwrap().is_empty() {
@@ -219,8 +222,28 @@ macro_rules! wire_test {
 
             let agent = build_agent(input);
             let messages = build_messages(input);
-            let actual = wire::build_chat_args(&agent, &messages)
-                .unwrap_or_else(|error| panic!("Vector '{test_name}' schema error: {error}"));
+            let result = wire::build_chat_args(&agent, &messages);
+
+            if let Some(expected_error) = vector.get("expectedError") {
+                let error = result.expect_err(&format!("Vector '{test_name}' expected an error"));
+                let error = error
+                    .model_id_required()
+                    .unwrap_or_else(|| panic!("Vector '{test_name}' unexpected error: {error}"));
+                let observed = json!({
+                    "kind": error.kind(),
+                    "provider": error.provider,
+                    "apiType": error.api_type,
+                    "message": error.to_string(),
+                });
+                assert!(
+                    json_eq(&observed, expected_error),
+                    "Vector '{test_name}' error mismatch:\n  actual:   {observed}\n  expected: {expected_error}",
+                );
+                return;
+            }
+
+            let actual =
+                result.unwrap_or_else(|error| panic!("Vector '{test_name}' schema error: {error}"));
             let expected = &vector["expected"]["request_body"];
 
             assert!(
@@ -238,6 +261,7 @@ wire_test!(anthropic_max_tokens_required);
 wire_test!(anthropic_image_format);
 wire_test!(anthropic_tool_wire);
 wire_test!(anthropic_options);
+wire_test!(model_id_required_anthropic);
 
 // ---------------------------------------------------------------------------
 // Process vector tests

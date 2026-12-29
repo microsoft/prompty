@@ -61,14 +61,14 @@ Set `apiType: responses` in the `model` section of your `.prompty` frontmatter:
 ---
 name: responses-example
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: openai
   apiType: responses
   connection:
     kind: key
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0.7
+    reasoningEffort: low
     maxOutputTokens: 1000
 inputs:
   question:
@@ -88,7 +88,7 @@ For Microsoft Foundry:
 ---
 name: foundry-responses
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: foundry
   apiType: responses
   connection:
@@ -182,7 +182,7 @@ Here's what the runtime sends for a simple prompt with `apiType: responses`:
 
 ```json title="Responses API request"
 {
-  "model": "gpt-4o",
+  "model": "gpt-6.2-sol",
   "instructions": "You are a helpful assistant.",
   "input": [
     { "role": "user", "content": "What is Prompty?" }
@@ -196,7 +196,7 @@ Compare with the equivalent Chat Completions request:
 
 ```json title="Chat Completions request"
 {
-  "model": "gpt-4o",
+  "model": "gpt-6.2-sol",
   "messages": [
     { "role": "system", "content": "You are a helpful assistant." },
     { "role": "user", "content": "What is Prompty?" }
@@ -221,14 +221,14 @@ correctly.
 ---
 name: weather-agent
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: openai
   apiType: responses
   connection:
     kind: key
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0
+    reasoningEffort: low
 inputs:
   question:
     kind: string
@@ -378,7 +378,7 @@ processor automatically parses the JSON response.
 ---
 name: weather-report
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: openai
   apiType: responses
   connection:
@@ -451,7 +451,7 @@ The runtime sends structured output as `text.format`instead of `response_format`
 
 ```json title="Responses API structured output"
 {
-  "model": "gpt-4o",
+  "model": "gpt-6.2-sol",
   "instructions": "Return the current weather for the requested city.",
   "input": [{ "role": "user", "content": "Weather in Seattle?" }],
   "text": {

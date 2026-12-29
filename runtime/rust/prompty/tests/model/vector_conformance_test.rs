@@ -216,7 +216,7 @@ async fn test_vector_18_liveproviderconformance_invoke_foundry_entra_chat_accept
 
 #[tokio::test]
 async fn test_vector_19_liveproviderconformance_invoke_openai_chat_accepts_wire() {
-    let vector: Value = serde_json::from_str("{\"name\":\"openai_chat_accepts_wire\",\"description\":\"OpenAI accepts the runtime's canonical chat wire shape and returns non-empty assistant content.\",\"stage\":\"live-provider\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"requires\":[\"provider:openai\"],\"input\":{\"provider\":\"openai\",\"apiType\":\"chat\",\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with exactly one word: pong.\"}],\"options\":{\"temperature\":0,\"maxOutputTokens\":16}},\"expected\":{\"accepted\":true,\"contentNonEmpty\":true},\"operation\":\"invoke\"}")
+    let vector: Value = serde_json::from_str("{\"name\":\"openai_chat_accepts_wire\",\"description\":\"OpenAI accepts the runtime's canonical chat wire shape and returns non-empty assistant content.\",\"stage\":\"live-provider\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"requires\":[\"provider:openai\"],\"input\":{\"provider\":\"openai\",\"apiType\":\"chat\",\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with exactly one word: pong.\"}],\"options\":{\"reasoningEffort\":\"none\",\"maxOutputTokens\":64}},\"expected\":{\"accepted\":true,\"contentNonEmpty\":true},\"operation\":\"invoke\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector(
         "LiveProviderConformance",
@@ -1445,35 +1445,126 @@ async fn test_vector_183_wireconformance_torequest_kind_to_json_type_mapping() {
 }
 
 #[tokio::test]
-async fn test_vector_184_wireconformance_torequest_options_additional_properties() {
+async fn test_vector_184_wireconformance_torequest_model_id_explicit_embedding_no_warning() {
+    let vector: Value = serde_json::from_str("{\"name\":\"model_id_explicit_embedding_no_warning\",\"description\":\"\u{a7}7.0 \u{2014} explicit model.id for embedding is sent verbatim and MUST NOT warn.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"model_id\":\"my-embedding-deployment\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-embedding-deployment\",\"input\":\"Hello world\"},\"warnings\":[]},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_185_wireconformance_torequest_model_id_explicit_passthrough() {
+    let vector: Value = serde_json::from_str("{\"name\":\"model_id_explicit_passthrough\",\"description\":\"\u{a7}7.0 \u{2014} an explicit model.id (any deployment name) is sent verbatim with no warnings.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":\"Be helpful\"},{\"role\":\"user\",\"content\":\"Hello\"}]},\"warnings\":[]},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_186_wireconformance_torequest_model_id_missing_embedding_deprecated() {
+    let vector: Value = serde_json::from_str("{\"name\":\"model_id_missing_embedding_deprecated\",\"description\":\"\u{a7}7.0 \u{2014} OpenAI provider, model.id omitted for embedding: falls back to text-embedding-ada-002 and MUST surface the model_id_missing_embedding_default deprecation warning (becomes model_id_required in 2.3.0).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"text-embedding-ada-002\",\"input\":\"Hello world\"},\"warnings\":[\"model_id_missing_embedding_default\"]},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_187_wireconformance_torequest_model_id_required_agent() {
+    let vector: Value = serde_json::from_str("{\"name\":\"model_id_required_agent\",\"description\":\"\u{a7}7.0 \u{2014} model.id omitted for apiType agent: MUST fail with model_id_required reporting apiType 'agent' (agent uses the chat wire format).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"agent\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"agent\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"agent\",\"message\":\"model.id is required for provider 'openai' apiType 'agent'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_188_wireconformance_torequest_model_id_required_anthropic() {
+    let vector: Value = serde_json::from_str("{\"name\":\"model_id_required_anthropic\",\"description\":\"\u{a7}7.0 \u{2014} Anthropic provider, model.id omitted: MUST fail with model_id_required; no default Claude model.\",\"stage\":\"wire\",\"provider\":\"anthropic\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"anthropic\"}},\"apiType\":\"chat\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"anthropic\",\"apiType\":\"chat\",\"message\":\"model.id is required for provider 'anthropic' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_189_wireconformance_torequest_model_id_required_chat() {
+    let vector: Value = serde_json::from_str("{\"name\":\"model_id_required_chat\",\"description\":\"\u{a7}7.0 \u{2014} model.id omitted for chat: request building MUST fail with model_id_required naming the provider and apiType; no default model is substituted.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"chat\",\"message\":\"model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_190_wireconformance_torequest_model_id_required_foundry() {
+    let vector: Value = serde_json::from_str("{\"name\":\"model_id_required_foundry\",\"description\":\"\u{a7}7.0 \u{2014} Foundry / Azure OpenAI provider, model.id (deployment name) omitted: MUST fail with model_id_required, including for embeddings; no environment-variable fallback.\",\"stage\":\"wire\",\"provider\":\"foundry\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"foundry\"}},\"apiType\":\"embedding\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"foundry\",\"apiType\":\"embedding\",\"message\":\"model.id is required for provider 'foundry' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_191_wireconformance_torequest_model_id_required_image() {
+    let vector: Value = serde_json::from_str("{\"name\":\"model_id_required_image\",\"description\":\"\u{a7}7.0 \u{2014} model.id omitted for image: MUST fail with model_id_required; no default image model.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"image\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"image\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"A cat\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"image\",\"message\":\"model.id is required for provider 'openai' apiType 'image'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_192_wireconformance_torequest_model_id_required_responses() {
+    let vector: Value = serde_json::from_str("{\"name\":\"model_id_required_responses\",\"description\":\"\u{a7}7.0 \u{2014} model.id omitted for responses: MUST fail with model_id_required.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"responses\",\"message\":\"model.id is required for provider 'openai' apiType 'responses'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_193_wireconformance_torequest_model_id_required_whitespace() {
+    let vector: Value = serde_json::from_str("{\"name\":\"model_id_required_whitespace\",\"description\":\"\u{a7}7.0 \u{2014} a whitespace-only model.id is treated as missing and MUST fail with model_id_required.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"   \",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"chat\",\"message\":\"model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_194_wireconformance_torequest_options_additional_properties() {
     let vector: Value = serde_json::from_str("{\"name\":\"options_additional_properties\",\"description\":\"\u{a7}7.1.5 \u{2014} additionalProperties from ModelOptions MUST be merged into the request as top-level keys.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"additionalProperties\":{\"logprobs\":true}},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"logprobs\":true}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_185_wireconformance_torequest_options_max_completion_tokens() {
+async fn test_vector_195_wireconformance_torequest_options_max_completion_tokens() {
     let vector: Value = serde_json::from_str("{\"name\":\"options_max_completion_tokens\",\"description\":\"\u{a7}7.1.5 \u{2014} maxOutputTokens MUST map to max_completion_tokens, NOT the deprecated max_tokens.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"maxOutputTokens\":500},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"max_completion_tokens\":500}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_186_wireconformance_torequest_options_stop_sequences() {
+async fn test_vector_196_wireconformance_torequest_options_stop_sequences() {
     let vector: Value = serde_json::from_str("{\"name\":\"options_stop_sequences\",\"description\":\"\u{a7}7.1.5 \u{2014} stopSequences MUST map to 'stop' in the OpenAI wire format.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"stopSequences\":[\".\",\"!\"]},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"stop\":[\".\",\"!\"]}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_187_wireconformance_torequest_responses_reasoning_effort() {
+async fn test_vector_197_wireconformance_torequest_reasoning_passthrough_chat_deployment() {
+    let vector: Value = serde_json::from_str("{\"name\":\"reasoning_passthrough_chat_deployment\",\"description\":\"\u{a7}7.1.5 \u{2014} reasoningEffort and sampling options are sent as written for an arbitrary deployment name; runtimes MUST NOT strip options using model-name heuristics.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"temperature\":0.2,\"reasoningEffort\":\"high\"},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"temperature\":0.2,\"reasoning_effort\":\"high\"}},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_198_wireconformance_torequest_reasoning_passthrough_chat_reasoning_model() {
+    let vector: Value = serde_json::from_str("{\"name\":\"reasoning_passthrough_chat_reasoning_model\",\"description\":\"\u{a7}7.1.5 \u{2014} on a recognized reasoning-model name, user-set sampling options (temperature) are still sent as written alongside reasoning_effort; the provider is authoritative.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-6.2-sol\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"temperature\":0.2,\"reasoningEffort\":\"low\"},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-6.2-sol\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"temperature\":0.2,\"reasoning_effort\":\"low\"}},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_199_wireconformance_torequest_reasoning_passthrough_responses_deployment() {
+    let vector: Value = serde_json::from_str("{\"name\":\"reasoning_passthrough_responses_deployment\",\"description\":\"\u{a7}7.4.2 \u{2014} Responses: reasoningEffort on an arbitrary deployment name nests as reasoning.effort and is never stripped; temperature is sent as written.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"temperature\":0.2,\"reasoningEffort\":\"medium\"},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"input\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"temperature\":0.2,\"reasoning\":{\"effort\":\"medium\"}}},\"operation\":\"toRequest\"}")
+        .expect("failed to decode vector");
+    vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
+}
+
+#[tokio::test]
+async fn test_vector_200_wireconformance_torequest_responses_reasoning_effort() {
     let vector: Value = serde_json::from_str("{\"name\":\"responses_reasoning_effort\",\"description\":\"\u{a7}7.4.2 \u{2014} Responses API: reasoningEffort MUST nest as reasoning.effort; the flat Chat Completions key reasoning_effort MUST be absent (the API rejects it with 400).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Think briefly\"}]}],\"tools\":[],\"options\":{\"maxOutputTokens\":256,\"reasoningEffort\":\"low\"},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-5\",\"input\":[{\"role\":\"user\",\"content\":\"Think briefly\"}],\"max_output_tokens\":256,\"reasoning\":{\"effort\":\"low\"}}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_188_wireconformance_torequest_responses_reasoning_effort_merges_additional_properties()
+async fn test_vector_201_wireconformance_torequest_responses_reasoning_effort_merges_additional_properties()
  {
     let vector: Value = serde_json::from_str("{\"name\":\"responses_reasoning_effort_merges_additional_properties\",\"description\":\"\u{a7}7.4.2 \u{2014} Responses API: additionalProperties deep-merge into the reasoning container; typed reasoningEffort wins over a conflicting passthrough effort, and sibling keys such as summary survive.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Think briefly\"}]}],\"tools\":[],\"options\":{\"reasoningEffort\":\"low\",\"additionalProperties\":{\"reasoning\":{\"effort\":\"high\",\"summary\":\"auto\"}}},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-5\",\"input\":[{\"role\":\"user\",\"content\":\"Think briefly\"}],\"reasoning\":{\"effort\":\"low\",\"summary\":\"auto\"}}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
@@ -1481,63 +1572,63 @@ async fn test_vector_188_wireconformance_torequest_responses_reasoning_effort_me
 }
 
 #[tokio::test]
-async fn test_vector_189_wireconformance_torequest_responses_simple() {
+async fn test_vector_202_wireconformance_torequest_responses_simple() {
     let vector: Value = serde_json::from_str("{\"name\":\"responses_simple\",\"description\":\"Responses API: system becomes instructions, messages become input items\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"instructions\":\"Be helpful\",\"input\":[{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_190_wireconformance_torequest_responses_structured_output() {
+async fn test_vector_203_wireconformance_torequest_responses_structured_output() {
     let vector: Value = serde_json::from_str("{\"name\":\"responses_structured_output\",\"description\":\"Responses API: structured output uses text.format.json_schema\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Give me data\"}]}],\"tools\":[],\"options\":{},\"outputs\":[{\"name\":\"city\",\"kind\":\"string\"},{\"name\":\"temp\",\"kind\":\"integer\"}]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"input\":[{\"role\":\"user\",\"content\":\"Give me data\"}],\"text\":{\"format\":{\"type\":\"json_schema\",\"name\":\"structured_output\",\"schema\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":[\"string\",\"null\"]},\"temp\":{\"type\":[\"integer\",\"null\"]}},\"required\":[\"city\",\"temp\"],\"additionalProperties\":false},\"strict\":true}}}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_191_wireconformance_torequest_responses_with_tools() {
+async fn test_vector_204_wireconformance_torequest_responses_with_tools() {
     let vector: Value = serde_json::from_str("{\"name\":\"responses_with_tools\",\"description\":\"Responses API: tools use flat format (no nested function key)\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Weather?\"}]}],\"tools\":[{\"name\":\"get_weather\",\"kind\":\"function\",\"description\":\"Get weather\",\"parameters\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"input\":[{\"role\":\"user\",\"content\":\"Weather?\"}],\"tools\":[{\"type\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}}]}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_192_wireconformance_torequest_structured_output() {
+async fn test_vector_205_wireconformance_torequest_structured_output() {
     let vector: Value = serde_json::from_str("{\"name\":\"structured_output\",\"description\":\"\u{a7}7.1.6 \u{2014} outputs converted to response_format with json_schema, strict=true, additionalProperties=false.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"What is the weather in Paris?\"}]}],\"tools\":[],\"options\":{},\"outputs\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true},{\"name\":\"temp\",\"kind\":\"integer\",\"required\":true}]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the weather in Paris?\"}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"structured_output\",\"strict\":true,\"schema\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"},\"temp\":{\"type\":\"integer\"}},\"required\":[\"city\",\"temp\"],\"additionalProperties\":false}}}}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_193_wireconformance_torequest_structured_output_nested_optional() {
+async fn test_vector_206_wireconformance_torequest_structured_output_nested_optional() {
     let vector: Value = serde_json::from_str("{\"name\":\"structured_output_nested_optional\",\"description\":\"\u{a7}7.1.4/\u{a7}7.1.6 \u{2014} OpenAI strict mode recursively requires every object property and represents optional fields as nullable.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Choose a visual style.\"}]}],\"tools\":[],\"options\":{},\"outputs\":[{\"name\":\"style\",\"kind\":\"object\",\"required\":true,\"properties\":[{\"name\":\"color\",\"kind\":\"string\",\"required\":true},{\"name\":\"border\",\"kind\":\"string\",\"required\":false}]}]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"Choose a visual style.\"}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"structured_output\",\"strict\":true,\"schema\":{\"type\":\"object\",\"properties\":{\"style\":{\"type\":\"object\",\"properties\":{\"color\":{\"type\":\"string\"},\"border\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"color\",\"border\"],\"additionalProperties\":false}},\"required\":[\"style\"],\"additionalProperties\":false}}}}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_194_wireconformance_torequest_tools_bindings_stripped() {
+async fn test_vector_207_wireconformance_torequest_tools_bindings_stripped() {
     let vector: Value = serde_json::from_str("{\"name\":\"tools_bindings_stripped\",\"description\":\"\u{a7}7.1.3 \u{2014} Parameters listed in bindings MUST be stripped from wire tools (properties AND required).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Get the weather\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":[{\"name\":\"location\",\"kind\":\"string\",\"required\":true},{\"name\":\"unit\",\"kind\":\"string\",\"required\":true}],\"bindings\":{\"unit\":{\"input\":\"preferred_unit\"}}}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Get the weather\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"location\":{\"type\":\"string\"}},\"required\":[\"location\"]}}}]}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_195_wireconformance_torequest_tools_function_wire() {
+async fn test_vector_208_wireconformance_torequest_tools_function_wire() {
     let vector: Value = serde_json::from_str("{\"name\":\"tools_function_wire\",\"description\":\"\u{a7}7.1.3 \u{2014} FunctionTool projected as OpenAI function definition with JSON Schema parameters.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"What is the weather?\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the weather?\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}}}]}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_196_wireconformance_torequest_tools_null_when_empty() {
+async fn test_vector_209_wireconformance_torequest_tools_null_when_empty() {
     let vector: Value = serde_json::from_str("{\"name\":\"tools_null_when_empty\",\"description\":\"\u{a7}7.1.3 \u{2014} When no tools are defined, the tools key MUST be absent from the request entirely.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;
 }
 
 #[tokio::test]
-async fn test_vector_197_wireconformance_torequest_tools_strict_mode() {
+async fn test_vector_210_wireconformance_torequest_tools_strict_mode() {
     let vector: Value = serde_json::from_str("{\"name\":\"tools_strict_mode\",\"description\":\"\u{a7}7.1.3 \u{2014} FunctionTool with strict=true: strict lives on function def, additionalProperties=false in parameters schema.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Get the weather\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"strict\":true,\"parameters\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Get the weather\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\"Get weather\",\"strict\":true,\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"],\"additionalProperties\":false}}}]}},\"operation\":\"toRequest\"}")
         .expect("failed to decode vector");
     vector_runner::vc_run_vector("WireConformance", "toRequest", vector, false, vc_seam()).await;

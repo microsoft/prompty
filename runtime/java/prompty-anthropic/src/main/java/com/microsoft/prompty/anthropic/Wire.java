@@ -1,5 +1,6 @@
 package com.microsoft.prompty.anthropic;
 
+import com.microsoft.prompty.ModelSelection;
 import com.microsoft.prompty.model.ArrayProperty;
 import com.microsoft.prompty.model.Binding;
 import com.microsoft.prompty.model.ContentPart;
@@ -91,10 +92,8 @@ public final class Wire {
   }
 
   private static String modelId(Agent agent) {
-    if (agent != null && agent.model != null && agent.model.id != null && !agent.model.id.isEmpty()) {
-      return agent.model.id;
-    }
-    return "";
+    String apiType = agent == null || agent.model == null ? null : agent.model.apiType;
+    return ModelSelection.select(agent, "agent".equals(apiType) ? "agent" : "chat", "anthropic").id();
   }
 
   // -------------------------------------------------------- messages

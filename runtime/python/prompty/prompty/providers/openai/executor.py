@@ -11,12 +11,11 @@ Also provides shared wire-format helpers used by the Azure executor.
 from __future__ import annotations
 
 import copy
-import re
-import warnings
 from typing import Any
 
 from ..._version import VERSION
 from ...core.connections import get_connection
+from ...core.model_selection import resolve_model_id, select_model_id
 from ...core.types import (
     AsyncPromptyStream,
     AudioPart,
@@ -278,60 +277,9 @@ def _build_options(agent: Agent) -> dict[str, Any]:
     return opts
 
 
-# Sampling params that OpenAI reasoning models (o-series, GPT-5 family) reject.
-_OPENAI_REASONING_UNSUPPORTED = (
-    "temperature",
-    "top_p",
-    "top_k",
-    "frequency_penalty",
-    "presence_penalty",
-)
-
-
-def _is_reasoning_model(model_id: str) -> bool:
-    """Best-effort detection of OpenAI reasoning models.
-
-    Reasoning models (o1/o3/o4/o5..., GPT-5 family) reject scalar sampling params
-    and use ``reasoning_effort`` instead. Detection is name-based, so custom Azure
-    deployment names that don't follow OpenAI's convention won't be recognized.
-    """
-    name = (model_id or "").lower().lstrip("./")
-    if re.match(r"^o[1-9]", name):
-        return True
-    if name.startswith("gpt-5"):
-        return True
-    return False
-
-
-def _apply_openai_reasoning_guard(model_id: str, opts: dict[str, Any]) -> None:
-    """Drop params incompatible with the target model class, in place.
-
-    - Reasoning models: drop scalar sampling params (with a ``DeprecationWarning``).
-    - Non-reasoning models: drop ``reasoning_effort`` (only valid on reasoning models).
-
-    This is a live-call capability guard, applied in the executor arg builders
-    just before the SDK call -- not in the pure ``to_wire`` option mappers. The
-    generated wire mapping stays deterministic (rename-only) so wire-conformance
-    vectors reflect the contract, while the guard shapes the actual request.
-    """
-    if _is_reasoning_model(model_id):
-        for key in _OPENAI_REASONING_UNSUPPORTED:
-            if key in opts:
-                warnings.warn(
-                    f"OpenAI reasoning model '{model_id}' does not support '{key}'; "
-                    f"dropping it. Use reasoningEffort instead.",
-                    DeprecationWarning,
-                    stacklevel=3,
-                )
-                opts.pop(key, None)
-    else:
-        opts.pop("reasoning_effort", None)
-        # Responses API nests effort as reasoning.effort (§7.4.2)
-        reasoning = opts.get("reasoning")
-        if isinstance(reasoning, dict):
-            reasoning.pop("effort", None)
-            if not reasoning:
-                opts.pop("reasoning", None)
+def _chat_api_type(agent: Agent) -> str:
+    """Report ``agent`` for agent-mode calls, which use the chat wire format (spec §7.0)."""
+    return "agent" if agent.model.api_type == "agent" else "chat"
 
 
 # ---------------------------------------------------------------------------
@@ -545,14 +493,13 @@ class _BaseExecutor:
 
     def _build_chat_args(self, agent: Agent, messages: list[Message]) -> dict[str, Any]:
         """Build the full arguments dict for chat.completions.create."""
-        model = agent.model.id or "gpt-4"
+        model = resolve_model_id(agent, _chat_api_type(agent))
         wire_messages = [_message_to_wire(m) for m in messages]
         args: dict[str, Any] = {
             "model": model,
             "messages": wire_messages,
             **_build_options(agent),
         }
-        _apply_openai_reasoning_guard(agent.model.id, args)
 
         tools = _tools_to_wire(agent)
         if tools:
@@ -566,7 +513,7 @@ class _BaseExecutor:
 
     def _build_embedding_args(self, agent: Agent, data: Any) -> dict[str, Any]:
         """Build arguments dict for embeddings.create."""
-        model = agent.model.id or "text-embedding-ada-002"
+        model = resolve_model_id(agent, "embedding")
         args: dict[str, Any] = {
             "input": data,
             "model": model,
@@ -580,7 +527,7 @@ class _BaseExecutor:
 
     def _build_image_args(self, agent: Agent, data: Any) -> dict[str, Any]:
         """Build arguments dict for images.generate."""
-        model = agent.model.id or "dall-e-3"
+        model = resolve_model_id(agent, "image")
         args: dict[str, Any] = {
             "prompt": data,
             "model": model,
@@ -628,7 +575,7 @@ class _BaseExecutor:
         - Tools use flat format (not nested ``function:``)
         - Structured output → ``text.format`` (not ``response_format``)
         """
-        model = agent.model.id or "gpt-4o"
+        model = resolve_model_id(agent, "responses")
 
         system_parts: list[str] = []
         input_messages: list[dict[str, Any]] = []
@@ -649,7 +596,6 @@ class _BaseExecutor:
 
         # Model options (Responses-specific mapping)
         args.update(_build_responses_options(agent))
-        _apply_openai_reasoning_guard(agent.model.id, args)
 
         # Tools (flat format)
         tools = _responses_tools_to_wire(agent)
@@ -758,8 +704,9 @@ class OpenAIExecutor(_BaseExecutor):
 
     @trace
     def execute(self, agent: Agent, data: Any) -> Any:
-        client = self._resolve_client(agent)
         api_type = agent.model.api_type or "chat"
+        select_model_id(agent, api_type)
+        client = self._resolve_client(agent)
 
         if api_type == "chat":
             return self._execute_chat(client, agent, data)
@@ -774,8 +721,9 @@ class OpenAIExecutor(_BaseExecutor):
 
     @trace
     async def execute_async(self, agent: Agent, data: Any) -> Any:
-        client = self._resolve_client_async(agent)
         api_type = agent.model.api_type or "chat"
+        select_model_id(agent, api_type)
+        client = self._resolve_client_async(agent)
 
         if api_type == "chat":
             return await self._execute_chat_async(client, agent, data)

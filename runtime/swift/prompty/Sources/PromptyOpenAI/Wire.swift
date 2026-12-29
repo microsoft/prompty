@@ -69,7 +69,7 @@ public enum OpenAIWire {
   /// Build the request body for a chat completions call.
   public static func chatArgs(_ agent: Agent, messages: [Message]) throws -> [String: Any] {
     var args: [String: Any] = [
-      "model": agent.modelId,
+      "model": try agent.selectModel(apiType: agent.apiTypeName == "agent" ? "agent" : "chat").id,
       "messages": messages.map(message),
     ]
 
@@ -102,7 +102,7 @@ public enum OpenAIWire {
     }
 
     var args: [String: Any] = [
-      "model": agent.modelId.isEmpty ? "gpt-4o" : agent.modelId,
+      "model": try agent.selectModel(apiType: "responses").id,
       "input": input,
     ]
     if !systemParts.isEmpty {
@@ -121,9 +121,9 @@ public enum OpenAIWire {
   }
 
   /// Build the request body for an embedding call.
-  public static func embeddingArgs(_ agent: Agent, messages: [Message]) -> [String: Any] {
+  public static func embeddingArgs(_ agent: Agent, messages: [Message]) throws -> [String: Any] {
     var args: [String: Any] = [
-      "model": agent.modelId.isEmpty ? "text-embedding-ada-002" : agent.modelId,
+      "model": try agent.selectModel(apiType: "embedding").id,
       "input": textInput(messages),
     ]
     mergeAdditionalProperties(&args, agent.modelOptions, overwrite: true)
@@ -131,7 +131,7 @@ public enum OpenAIWire {
   }
 
   /// Build the request body for an image generation call.
-  public static func imageArgs(_ agent: Agent, messages: [Message]) -> [String: Any] {
+  public static func imageArgs(_ agent: Agent, messages: [Message]) throws -> [String: Any] {
     let prompt: String
     switch textInput(messages) {
     case let single as String: prompt = single
@@ -140,7 +140,7 @@ public enum OpenAIWire {
     }
 
     var args: [String: Any] = [
-      "model": agent.modelId.isEmpty ? "dall-e-3" : agent.modelId,
+      "model": try agent.selectModel(apiType: "image").id,
       "prompt": prompt,
     ]
     mergeAdditionalProperties(&args, agent.modelOptions, overwrite: true)

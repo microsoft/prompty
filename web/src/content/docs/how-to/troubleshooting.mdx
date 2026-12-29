@@ -374,7 +374,7 @@ Rephrase the system prompt or user input.
 **Symptom:** You defined `outputs` but the response isn't valid JSON.
 
 **Checklist:**
-1. Ensure you're using a model that supports structured output (e.g., `gpt-4o-mini`)
+1. Ensure you're using a model that supports structured output (e.g., `gpt-6-luna`)
 2. Verify your `outputs` is well-formed with valid `kind` values
 3. Use `strict: true` in the output schema for deterministic JSON
 
@@ -497,7 +497,7 @@ When debugging, strip your `.prompty` file down to the bare minimum:
 ---
 name: debug
 model:
-  id: gpt-4o-mini
+  id: gpt-6-luna
   provider: openai
   apiType: chat
   connection:

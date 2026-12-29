@@ -1093,15 +1093,6 @@ fn build_wire_messages(input: &Value) -> Vec<Message> {
 /// afterwards); Anthropic does not.
 fn build_wire_agent(input: &Value) -> Agent {
     let provider = seam_discriminator(input, &["model", "provider"]);
-    let model_id =
-        input
-            .get("model_id")
-            .and_then(|v| v.as_str())
-            .unwrap_or(if provider == "anthropic" {
-                "claude-3"
-            } else {
-                "gpt-4"
-            });
     let api_type = input
         .get("apiType")
         .and_then(|v| v.as_str())
@@ -1110,9 +1101,15 @@ fn build_wire_agent(input: &Value) -> Agent {
     let mut data = json!({
         "name": "test",
         "kind": "prompt",
-        "model": { "id": model_id, "apiType": api_type, "provider": provider.clone() },
+        "model": { "apiType": api_type, "provider": provider.clone() },
         "instructions": "test",
     });
+
+    // Spec §7.0: never inject a default model id; an absent `model_id` stays
+    // absent and a present one (even whitespace) is passed through verbatim.
+    if let Some(model_id) = input.get("model_id").and_then(Value::as_str) {
+        data["model"]["id"] = json!(model_id);
+    }
 
     if let Some(options) = input.get("options") {
         if options.as_object().is_some_and(|o| !o.is_empty()) {
@@ -1120,7 +1117,7 @@ fn build_wire_agent(input: &Value) -> Agent {
         }
     }
 
-    let is_openai = provider == "openai";
+    let is_openai = provider == "openai" || provider == "foundry";
 
     if let Some(tools) = input.get("tools") {
         if tools.as_array().is_some_and(|t| !t.is_empty()) {
@@ -1251,25 +1248,54 @@ fn wire_to_request_adapter(input: &Value, _ctx: &Context) -> Result<Value, Vecto
     let messages = build_wire_messages(input);
 
     let request_body = match provider.as_str() {
-        "anthropic" => prompty_anthropic::wire::build_chat_args(&agent, &messages)
-            .map_err(|e| VectorError::new(e.to_string()))?,
-        "openai" => match api_type {
-            "chat" | "agent" => prompty_openai::wire::build_chat_args(&agent, &messages)
-                .map_err(|e| VectorError::new(e.to_string()))?,
-            "responses" => prompty_openai::wire::build_responses_args(&agent, &messages)
-                .map_err(|e| VectorError::new(e.to_string()))?,
-            "embedding" => prompty_openai::wire::build_embedding_args(&agent, &messages),
-            "image" => prompty_openai::wire::build_image_args(&agent, &messages),
-            other => {
-                return Err(VectorError::new(format!(
-                    "unsupported openai apiType: {other}"
-                )));
-            }
-        },
+        "anthropic" => {
+            prompty_anthropic::wire::build_chat_args(&agent, &messages).map_err(|e| {
+                e.model_id_required()
+                    .map_or_else(|| VectorError::new(e.to_string()), model_id_required_error)
+            })?
+        }
+        // Foundry / Azure OpenAI share the OpenAI wire builders.
+        "openai" | "foundry" => {
+            let result = match api_type {
+                "chat" | "agent" => prompty_openai::wire::build_chat_args(&agent, &messages),
+                "responses" => prompty_openai::wire::build_responses_args(&agent, &messages),
+                "embedding" => prompty_openai::wire::build_embedding_args(&agent, &messages),
+                "image" => prompty_openai::wire::build_image_args(&agent, &messages),
+                other => {
+                    return Err(VectorError::new(format!(
+                        "unsupported {provider} apiType: {other}"
+                    )));
+                }
+            };
+            result.map_err(|e| {
+                e.model_id_required()
+                    .map_or_else(|| VectorError::new(e.to_string()), model_id_required_error)
+            })?
+        }
         other => return Err(VectorError::new(format!("unsupported provider: {other}"))),
     };
 
-    Ok(json!({ "request_body": request_body }))
+    // The request built, so selection succeeded; surface its warning codes.
+    let warnings: Vec<&str> = prompty::model_selection::select_model_id(&agent, api_type)
+        .map_err(|e| model_id_required_error(&e))?
+        .warning
+        .into_iter()
+        .collect();
+
+    Ok(json!({ "request_body": request_body, "warnings": warnings }))
+}
+
+fn model_id_required_error(error: &prompty::model_selection::ModelIdRequiredError) -> VectorError {
+    let message = error.to_string();
+    VectorError {
+        payload: Some(json!({
+            "kind": error.kind(),
+            "provider": error.provider,
+            "apiType": error.api_type,
+            "message": message,
+        })),
+        message,
+    }
 }
 
 // ---------------------------------------------------------------------------

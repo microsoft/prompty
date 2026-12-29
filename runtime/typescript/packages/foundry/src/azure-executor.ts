@@ -11,7 +11,12 @@ import {
   ReferenceConnection,
   PromptyStream,
 } from "@prompty/core";
-import { getConnection, traceSpan, sanitizeValue } from "@prompty/core";
+import {
+  getConnection,
+  resolveModelIdForCall,
+  traceSpan,
+  sanitizeValue,
+} from "@prompty/core";
 import { OpenAIExecutor } from "@prompty/openai";
 import {
   buildChatArgs,
@@ -25,6 +30,10 @@ export class AzureExecutor extends OpenAIExecutor {
     return traceSpan("AzureExecutor", async (emit) => {
       emit("signature", "prompty.azure.executor.AzureExecutor.invoke");
       emit("inputs", { data: messages });
+
+      const apiType = agent.model?.apiType ?? "chat";
+      // Select the model before any client/auth setup (spec §7.0).
+      resolveModelIdForCall(agent, apiType, "azure");
 
       const client = this.resolveClient(agent);
       const clientName = client.constructor?.name ?? "AzureOpenAI";
@@ -41,7 +50,6 @@ export class AzureExecutor extends OpenAIExecutor {
         ctorEmit("result", clientName);
       });
 
-      const apiType = agent.model?.apiType ?? "chat";
       const result = await this.dispatchApiCall(
         client,
         clientName,

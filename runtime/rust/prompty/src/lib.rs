@@ -47,6 +47,7 @@ pub mod loader;
 pub mod memory;
 pub mod model;
 pub mod model_access;
+pub mod model_selection;
 pub use model::contracts::pipeline::{
     RunTurnRequest, RunTurnResult, TurnModelRequest, TurnModelResponse,
 };
@@ -107,6 +108,7 @@ pub use memory::{
     MemoryCategory, MemoryEntry, MemoryPort, MemoryStore, ScoredMemory, format_recall_results,
 };
 pub use model::Agent;
+pub use model_selection::{ModelIdRequiredError, ModelSelection, select_model_id};
 pub use pipeline::{
     AgentEvent, AsyncToolFn, Compaction, CompactionFn, EventCallback, ToolFn, ToolHandler,
     TurnOptions, TurnOptionsBuilder, invoke as invoke_agent, invoke_from_path, prepare, process,

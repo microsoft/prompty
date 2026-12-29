@@ -46,10 +46,7 @@ struct OpenAIConfig {
       )
     }
 
-    let model = agent.modelId
-    guard !model.isEmpty else {
-      throw InvokerError.execution("no model id — set model.id in the prompt frontmatter")
-    }
+    let model = try agent.selectModel().id
 
     guard let url = URL(string: endpoint.hasSuffix("/") ? String(endpoint.dropLast()) : endpoint)
     else {

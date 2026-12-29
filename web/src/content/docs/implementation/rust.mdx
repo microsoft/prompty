@@ -92,7 +92,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 let agent = prompty::load("chat.prompty")?;
 
 println!("{}", agent.name);                    // "chat"
-println!("{}", agent.model.id);                // "gpt-4o"
+println!("{}", agent.model.id);                // "gpt-6.2-sol"
 println!("{:?}", agent.instructions);          // Some("the markdown body")
 
 // Async loading (non-blocking file I/O)

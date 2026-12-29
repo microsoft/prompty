@@ -16,7 +16,7 @@ provider has an **executor** (sends requests to the API) and a **processor**
 
 ```yaml
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: openai        # ← provider key
   apiType: chat
   connection:
@@ -39,7 +39,7 @@ Direct access to the [OpenAI API](https://platform.openai.com/docs/api-reference
 <TabItem label="Connection">
 ```yaml
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: openai
   apiType: chat
   connection:
@@ -47,7 +47,7 @@ model:
     endpoint: https://api.openai.com/v1
     apiKey: ${env:OPENAI_API_KEY}
   options:
-    temperature: 0.7
+    reasoningEffort: low
     maxOutputTokens: 1000
 ```
 </TabItem>
@@ -65,7 +65,7 @@ model:
 <TabItem label="Image">
 ```yaml
 model:
-  id: dall-e-3
+  id: gpt-image-2.6-flare
   provider: openai
   apiType: image
   connection:
@@ -74,7 +74,7 @@ model:
   options:
     additionalProperties:
       size: "1024x1024"
-      quality: standard
+      quality: medium
 ```
 </TabItem>
 </Tabs>
@@ -110,7 +110,7 @@ covers both **Foundry project endpoints** (the recommended approach) and
 <TabItem label="Project Endpoint (API Key)">
 ```yaml
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: foundry
   apiType: chat
   connection:
@@ -118,13 +118,13 @@ model:
     endpoint: ${env:AZURE_AI_PROJECT_ENDPOINT}
     apiKey: ${env:AZURE_AI_PROJECT_KEY}
   options:
-    temperature: 0.7
+    reasoningEffort: low
 ```
 </TabItem>
 <TabItem label="Project Endpoint (Entra ID)">
 ```yaml
 model:
-  id: gpt-4o
+  id: gpt-6.2-sol
   provider: foundry
   apiType: chat
   connection:
@@ -135,7 +135,7 @@ model:
 <TabItem label="Classic Endpoint (API Key)">
 ```yaml
 model:
-  id: gpt-4o                # your deployment name
+  id: gpt-6.2-sol           # your deployment name
   provider: foundry
   apiType: chat
   connection:
@@ -143,7 +143,7 @@ model:
     endpoint: ${env:AZURE_OPENAI_ENDPOINT}
     apiKey: ${env:AZURE_OPENAI_API_KEY}
   options:
-    temperature: 0.7
+    reasoningEffort: low
 ```
 </TabItem>
 <TabItem label="Embedding">
@@ -167,8 +167,8 @@ model:
 
 <Aside type="note">
   The `model.id` field maps to your **deployment name**, not the underlying
-  model name. For example, if you deployed `gpt-4o` as `my-gpt4o-deployment`,
-  use `id: my-gpt4o-deployment`.
+  model name. For example, if you deployed `gpt-6.2-sol` as `my-sol-deployment`,
+  use `id: my-sol-deployment`.
 </Aside>
 
 ### Endpoint Patterns

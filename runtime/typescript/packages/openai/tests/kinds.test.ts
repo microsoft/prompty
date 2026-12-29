@@ -9,6 +9,7 @@ import {
   Property,
   FunctionTool,
   Message,
+  ModelIdRequiredError,
   text,
 } from "@prompty/core";
 
@@ -109,10 +110,17 @@ describe("buildChatArgs", () => {
     expect(args.response_format).toEqual({ type: "json_object" });
   });
 
-  it("falls back to gpt-4 when model id is empty", () => {
-    const agent = new Agent({ name: "test", model: new Model({}) });
-    const args = buildChatArgs(agent, []);
-    expect(args.model).toBe("gpt-4");
+  it("requires a model id instead of substituting a default", () => {
+    const agent = new Agent({ name: "test", model: new Model({ provider: "openai" }) });
+    expect(() => buildChatArgs(agent, [])).toThrow(ModelIdRequiredError);
+    expect(() => buildChatArgs(agent, [], "agent")).toThrow(
+      "model.id is required for provider 'openai' apiType 'agent'.",
+    );
+  });
+
+  it("sends an explicit model id verbatim", () => {
+    const agent = makeAgent({ modelId: " my-deployment " });
+    expect(buildChatArgs(agent, []).model).toBe(" my-deployment ");
   });
 });
 
@@ -333,7 +341,7 @@ describe("buildEmbeddingArgs", () => {
     expect(args.input).toEqual(["one", "two", "three"]);
   });
 
-  it("defaults model when id is empty", () => {
+  it("falls back to the deprecated embedding model when id is empty", () => {
     const agent = new Agent({ name: "test", model: new Model({}) });
     const args = buildEmbeddingArgs(agent, "test");
     expect(args.model).toBe("text-embedding-ada-002");

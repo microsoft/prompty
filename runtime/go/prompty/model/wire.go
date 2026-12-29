@@ -8,39 +8,119 @@
 package prompty
 
 import (
+	"errors"
 	"fmt"
+	"log"
 	"strings"
 )
 
-// BuildWireRequest maps canonical inputs into a provider-specific request body.
-// The input map carries: provider, apiType, model_id, messages, tools, options,
-// outputs.
+// ModelIDRequiredKind is the vector-facing kind of a missing model.id error.
+const ModelIDRequiredKind = "model_id_required"
+
+// ModelIDMissingEmbeddingDefault identifies the deprecated OpenAI embedding
+// fallback warning (spec §7.0). The fallback is removed in 2.3.0.
+const ModelIDMissingEmbeddingDefault = "model_id_missing_embedding_default"
+
+const deprecatedOpenAIEmbeddingModel = "text-embedding-ada-002"
+
+// ModelIDRequiredError is the configuration error raised when a model is
+// invoked without a usable model.id (spec §7.0).
+type ModelIDRequiredError struct {
+	Provider string
+	APIType  string
+}
+
+// Kind returns the vector-facing error kind, "model_id_required".
+func (e *ModelIDRequiredError) Kind() string { return ModelIDRequiredKind }
+
+func (e *ModelIDRequiredError) Error() string {
+	return fmt.Sprintf("model.id is required for provider '%s' apiType '%s'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).", e.Provider, e.APIType)
+}
+
+// IsModelIDRequired reports whether err is (or wraps) a ModelIDRequiredError.
+func IsModelIDRequired(err error) bool {
+	var target *ModelIDRequiredError
+	return errors.As(err, &target)
+}
+
+// EmitModelWarning surfaces a model-selection warning to the caller. It writes
+// to the standard logger by default; callers may replace it to route warnings
+// elsewhere.
+var EmitModelWarning = func(code string) {
+	log.Printf("prompty: warning [%s]: model.id is not set; falling back to %s for an OpenAI embedding call. This fallback is deprecated and becomes an error in 2.3.0; set model.id in the .prompty frontmatter.", code, deprecatedOpenAIEmbeddingModel)
+}
+
+// SelectModelID returns the model id to send for provider/apiType (spec §7.0).
+// A non-blank modelID is returned verbatim. An OpenAI embedding call with a
+// missing id falls back to text-embedding-ada-002 and returns the
+// ModelIDMissingEmbeddingDefault warning code. Any other missing id returns a
+// *ModelIDRequiredError. provider is the actual provider (e.g. "foundry"), not
+// the wire family.
+func SelectModelID(provider, apiType, modelID string) (id string, warning string, err error) {
+	if strings.TrimSpace(modelID) != "" {
+		return modelID, "", nil
+	}
+	if apiType == "embedding" && provider == "openai" {
+		return deprecatedOpenAIEmbeddingModel, ModelIDMissingEmbeddingDefault, nil
+	}
+	return "", "", &ModelIDRequiredError{Provider: provider, APIType: apiType}
+}
+
+// BuildWireRequest maps canonical inputs into a provider-specific request body,
+// emitting any model-selection warnings via EmitModelWarning. See
+// BuildWireRequestWithWarnings for the input shape.
 func BuildWireRequest(input map[string]interface{}) (map[string]interface{}, error) {
+	body, warnings, err := BuildWireRequestWithWarnings(input)
+	for _, w := range warnings {
+		EmitModelWarning(w)
+	}
+	return body, err
+}
+
+// BuildWireRequestWithWarnings maps canonical inputs into a provider-specific
+// request body and returns model-selection warning codes without emitting them.
+// The input map carries: provider (the actual provider, used for model
+// selection and errors), wireFamily (optional; "anthropic" or "openai",
+// defaulting from provider), apiType, model_id, messages, tools, options,
+// outputs.
+func BuildWireRequestWithWarnings(input map[string]interface{}) (map[string]interface{}, []string, error) {
 	provider, _ := input["provider"].(string)
+	family, _ := input["wireFamily"].(string)
+	if family == "" {
+		family = provider
+	}
 	apiType, _ := input["apiType"].(string)
 	if apiType == "" {
 		apiType = "chat"
 	}
-	modelID, _ := input["model_id"].(string)
+	rawID, _ := input["model_id"].(string)
+	modelID, warning, err := SelectModelID(provider, apiType, rawID)
+	if err != nil {
+		return nil, nil, err
+	}
+	warnings := []string{}
+	if warning != "" {
+		warnings = append(warnings, warning)
+	}
 	messages := wireMapSlice(input["messages"])
 	tools := wireMapSlice(input["tools"])
 	outputs := wireMapSlice(input["outputs"])
 	options, _ := input["options"].(map[string]interface{})
 
-	if provider == "anthropic" {
-		return buildAnthropicWire(modelID, messages, tools, options), nil
+	if family == "anthropic" {
+		return buildAnthropicWire(modelID, messages, tools, options), warnings, nil
 	}
 	switch apiType {
-	case "chat":
-		return buildOpenAIChatWire(modelID, messages, tools, options, outputs), nil
+	case "chat", "agent":
+		return buildOpenAIChatWire(modelID, messages, tools, options, outputs), warnings, nil
 	case "responses":
-		return buildOpenAIResponsesWire(modelID, messages, tools, options, outputs), nil
+		return buildOpenAIResponsesWire(modelID, messages, tools, options, outputs), warnings, nil
 	case "embedding":
-		return buildOpenAIEmbeddingWire(modelID, messages), nil
+		return buildOpenAIEmbeddingWire(modelID, messages), warnings, nil
 	case "image":
-		return buildOpenAIImageWire(modelID, messages), nil
+		return buildOpenAIImageWire(modelID, messages), warnings, nil
 	}
-	return nil, fmt.Errorf("unsupported apiType %q for wire request", apiType)
+	return nil, nil, fmt.Errorf("unsupported apiType %q for wire request", apiType)
 }
 
 // -----------------------------------------------------------------------------

@@ -5,6 +5,7 @@
  */
 
 import type { Agent } from "@prompty/core";
+import { selectModelId } from "@prompty/core";
 import type { ContentPart, Message } from "@prompty/core";
 
 /**
@@ -74,12 +75,16 @@ function mimeToAudioFormat(mediaType: string): string {
 
 /**
  * Build chat completion arguments from agent config and messages.
+ *
+ * @param apiType - the requested apiType (`chat` or `agent`, which shares the
+ *   chat wire format); used only to report a missing `model.id`.
  */
 export function buildChatArgs(
   agent: Agent,
   messages: Message[],
+  apiType = "chat",
 ): Record<string, unknown> {
-  const model = agent.model?.id || "gpt-4";
+  const model = selectModelId(agent, apiType).id;
   const wireMessages = messages.map(messageToWire);
 
   const args: Record<string, unknown> = {
@@ -111,7 +116,7 @@ export function buildEmbeddingArgs(
   agent: Agent,
   data: unknown,
 ): Record<string, unknown> {
-  const model = agent.model?.id || "text-embedding-ada-002";
+  const model = selectModelId(agent, "embedding").id;
 
   // Extract text content from Message objects if needed
   let input: unknown;
@@ -154,7 +159,7 @@ export function buildImageArgs(
   agent: Agent,
   data: unknown,
 ): Record<string, unknown> {
-  const model = agent.model?.id || "dall-e-3";
+  const model = selectModelId(agent, "image").id;
 
   // Extract prompt text: data may be a string, or a Message[] from the parser
   let prompt: string;
@@ -472,7 +477,7 @@ export function buildResponsesArgs(
   agent: Agent,
   messages: Message[],
 ): Record<string, unknown> {
-  const model = agent.model?.id || "gpt-4o";
+  const model = selectModelId(agent, "responses").id;
 
   // Separate system messages as instructions, rest as input
   const systemParts: string[] = [];

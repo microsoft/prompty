@@ -22,6 +22,7 @@ public struct OpenAIExecutor: Executor {
   // MARK: - Execute
 
   public func execute(agent: Agent, messages: [Message]) async throws -> Any {
+    ModelSelectionWarnings.emit(try agent.selectModel())
     let config = try OpenAIConfig.resolve(agent)
     let (path, body) = try OpenAIExecutor.request(agent, messages: messages)
     return try await send(config.request(path: path, body: body))
@@ -37,9 +38,9 @@ public struct OpenAIExecutor: Executor {
     case "responses":
       return ("responses", try OpenAIWire.responsesArgs(agent, messages: messages))
     case "embedding":
-      return ("embeddings", OpenAIWire.embeddingArgs(agent, messages: messages))
+      return ("embeddings", try OpenAIWire.embeddingArgs(agent, messages: messages))
     case "image":
-      return ("images/generations", OpenAIWire.imageArgs(agent, messages: messages))
+      return ("images/generations", try OpenAIWire.imageArgs(agent, messages: messages))
     case let other:
       throw InvokerError.execution("unsupported apiType '\(other)' for the openai provider")
     }
@@ -52,6 +53,7 @@ public struct OpenAIExecutor: Executor {
   /// Returns a ``RawChunkStream``; decoding into `StreamChunk` values is the
   /// processor's job, matching every other Agent runtime.
   public func executeStream(agent: Agent, messages: [Message]) async throws -> Any {
+    ModelSelectionWarnings.emit(try agent.selectModel())
     let config = try OpenAIConfig.resolve(agent)
     var (path, body) = try OpenAIExecutor.request(agent, messages: messages)
     OpenAIWire.enableStreaming(&body, apiType: agent.apiTypeName)

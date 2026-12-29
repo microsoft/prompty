@@ -23,10 +23,12 @@ final class WireVectorTests: XCTestCase {
       run.started()
       let input = vector["input"] as? [String: Any] ?? [:]
       let expected = vector["expected"] as? [String: Any] ?? [:]
+      let expectedError = vector["expectedError"] as? [String: Any]
 
-      // This harness covers the OpenAI provider; Anthropic vectors belong to
-      // that provider's own package.
-      guard (((input["agent"] as? [String: Any])?["model"] as? [String: Any])?["provider"] as? String ?? "openai") == "openai" else { continue }
+      // This harness covers the OpenAI wire family (OpenAI and Foundry/Azure);
+      // Anthropic vectors belong to that provider's own package.
+      let provider = ((input["agent"] as? [String: Any])?["model"] as? [String: Any])?["provider"] as? String ?? "openai"
+      guard ["openai", "foundry", "azure"].contains(provider) else { continue }
 
       do {
         let agent = try Self.agent(from: input)
@@ -34,23 +36,35 @@ final class WireVectorTests: XCTestCase {
         let apiType = input["apiType"] as? String ?? "chat"
 
         var body: [String: Any]
-        switch apiType {
-        case "chat", "agent":
-          body = try OpenAIWire.chatArgs(agent, messages: messages)
-        case "responses":
-          body = try OpenAIWire.responsesArgs(agent, messages: messages)
-        case "embedding":
-          body = OpenAIWire.embeddingArgs(agent, messages: messages)
-        case "image":
-          body = OpenAIWire.imageArgs(agent, messages: messages)
-        default:
-          throw InvokerError.execution("Unsupported apiType: \(apiType)")
+        do {
+          switch apiType {
+          case "chat", "agent":
+            body = try OpenAIWire.chatArgs(agent, messages: messages)
+          case "responses":
+            body = try OpenAIWire.responsesArgs(agent, messages: messages)
+          case "embedding":
+            body = try OpenAIWire.embeddingArgs(agent, messages: messages)
+          case "image":
+            body = try OpenAIWire.imageArgs(agent, messages: messages)
+          default:
+            throw InvokerError.execution("Unsupported apiType: \(apiType)")
+          }
+        } catch let error as ModelIdRequiredError {
+          guard let expectedError else { throw error }
+          try expectEqual(error.payload, expectedError, "expectedError")
+          continue
+        }
+        if let expectedError {
+          throw VectorFailure("expected error \(expectedError), but the request built")
         }
 
         if input["stream"] as? Bool == true {
           OpenAIWire.enableStreaming(&body, apiType: apiType)
         }
 
+        if let expectedWarnings = expected["warnings"] {
+          try expectEqual(try agent.selectModel().warnings, expectedWarnings, "warnings")
+        }
         guard let expectedBody = expected["request_body"] else { continue }
         try expectEqual(body, expectedBody, "request_body")
       } catch {

@@ -24,7 +24,9 @@ public enum AnthropicWire {
   /// System and developer messages collapse into a top-level `system` string;
   /// every other message becomes a typed content-block array.
   public static func chatArgs(_ agent: Agent, messages: [Message]) throws -> [String: Any] {
-    var body: [String: Any] = ["model": agent.modelId]
+    var body: [String: Any] = [
+      "model": try agent.selectModel(apiType: agent.apiTypeName == "agent" ? "agent" : "chat").id
+    ]
 
     let system = extractSystem(messages)
     if !system.isEmpty { body["system"] = system }
