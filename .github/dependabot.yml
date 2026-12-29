@@ -114,6 +114,10 @@ updates:
   # scheduled *version* updates (which still pull in fixed versions over time).
   # Branch-specific security fixes should be backported from the main-branch
   # security PRs.
+  #
+  # v1 is maintenance-only, so its entries take minor and patch updates only.
+  # The `"*"` semver-major ignore keeps cross-major bumps (e.g. #546/#608,
+  # reverted in #645) out of the v1 line.
   # ---------------------------------------------------------------------------
   - package-ecosystem: "npm"
     directories:
@@ -128,10 +132,8 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
-    # See the 2.x note above: hold typescript on 5.x/6.x until ts-jest/tsup
-    # support the 7.x native port.
     ignore:
-      - dependency-name: "typescript"
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:
       npm-v1-version:
@@ -143,6 +145,9 @@ updates:
     target-branch: "v1"
     schedule:
       interval: "weekly"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       pip-v1-version:
         applies-to: version-updates
