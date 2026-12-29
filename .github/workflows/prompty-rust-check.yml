@@ -8,14 +8,17 @@ on:
   workflow_call:
 
 jobs:
+  # The repo-root rust-toolchain.toml pins the compiler, and rustup honours it
+  # over whatever toolchain the install step selects. So these jobs always run
+  # the pinned channel; read it from the file rather than hard-coding a version
+  # in the job name that may not match what actually runs.
   rust-tests:
-    name: test Rust ${{ matrix.toolchain }} on ${{ matrix.os }}
+    name: test Rust (pinned toolchain) on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        toolchain: [stable, "1.85"]
     permissions:
       contents: read
     defaults:
@@ -24,11 +27,26 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Read pinned toolchain
+        id: toolchain
+        shell: bash
+        working-directory: .
+        run: |
+          channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+          if [ -z "$channel" ]; then
+            echo "::error::Could not read channel from rust-toolchain.toml"
+            exit 1
+          fi
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
-          toolchain: ${{ matrix.toolchain }}
+          toolchain: ${{ steps.toolchain.outputs.channel }}
           components: rustfmt, clippy
+
+      - name: Show toolchain
+        run: rustc --version
 
       - name: Cache cargo registry & build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -37,8 +55,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             runtime/rust/target
-          key: ${{ runner.os }}-${{ matrix.toolchain }}-cargo-${{ hashFiles('runtime/rust/Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-${{ matrix.toolchain }}-cargo-
+          key: ${{ runner.os }}-${{ steps.toolchain.outputs.channel }}-cargo-${{ hashFiles('runtime/rust/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-${{ steps.toolchain.outputs.channel }}-cargo-
 
       - name: Build workspace
         run: cargo build --workspace
@@ -60,8 +78,40 @@ jobs:
         run: cargo test -p prompty --features otel
 
       - name: Check formatting
-        if: matrix.toolchain == '1.85'
         run: cargo fmt --all -- --check
 
       - name: Clippy lints
         run: cargo clippy --workspace -- -D warnings
+
+  # Builds the libraries on the declared MSRV (`rust-version` in Cargo.toml) so
+  # that claim stays true. Dev-dependencies (e.g. serial_test) may need a newer
+  # compiler, so only the libs are checked here; tests run on the pinned toolchain.
+  rust-msrv:
+    name: check Rust MSRV
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: runtime/rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read MSRV
+        id: msrv
+        run: |
+          msrv=$(sed -n 's/^rust-version *= *"\(.*\)"/\1/p' prompty/Cargo.toml)
+          if [ -z "$msrv" ]; then
+            echo "::error::Could not read rust-version from prompty/Cargo.toml"
+            exit 1
+          fi
+          echo "version=$msrv" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+
+      # `+<version>` overrides the repo-root rust-toolchain.toml pin.
+      - name: Check libraries on MSRV
+        run: cargo +${{ steps.msrv.outputs.version }} check --workspace --lib --locked
