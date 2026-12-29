@@ -571,16 +571,30 @@ class TestResponsesErrorCases:
             _process_responses_api(resp)
 
     def test_refusal_in_output(self) -> None:
-        """Model refusal — output_text is None, no function calls."""
-        resp = SimpleNamespace(
-            object="response",
-            output_text=None,
-            output=[],
-            error=None,
+        """A refusal is a message part the SDK omits from output_text."""
+        from openai.types.responses import Response, ResponseOutputMessage, ResponseOutputRefusal
+
+        refusal = ResponseOutputRefusal(type="refusal", refusal="I cannot help with that")
+        message = ResponseOutputMessage(
+            id="msg_1", type="message", role="assistant", status="completed", content=[refusal]
         )
-        result = _process_responses_api(resp)
-        # Returns raw response when nothing extractable
-        assert result is resp
+        resp = Response.model_construct(output=[message], error=None)
+
+        assert _process_response(resp) == refusal.refusal
+
+    def test_refusal_is_not_structured_output(self) -> None:
+        agent = _make_agent(outputs=[{"name": "answer", "kind": "string"}])
+        refusal = SimpleNamespace(type="refusal", refusal='{"answer":"declined"}')
+        resp = _make_response(output_text="", output=[SimpleNamespace(type="message", content=[refusal])])
+
+        assert _process_responses_api(resp, agent) == refusal.refusal
+
+    def test_fallback_text_takes_precedence_over_refusal(self) -> None:
+        refusal = SimpleNamespace(type="refusal", refusal="Unavailable")
+        message = SimpleNamespace(type="message", content=[refusal])
+        resp = _make_response(output_text="", output=[message, _make_message_item("Available")])
+
+        assert _process_responses_api(resp) == "Available"
 
     def test_api_exception_propagates(self) -> None:
         """SDK exception from responses.create propagates up."""
