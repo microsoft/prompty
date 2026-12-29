@@ -209,30 +209,30 @@ pub fn resilient_json_parse(raw: &str) -> Result<serde_json::Value, String> {
     let fence_re = regex::Regex::new(r"(?s)^\s*```(?:json)?\s*\n?(.*?)\n?\s*```\s*$").unwrap();
     if let Some(caps) = fence_re.captures(raw) {
         let stripped = caps.get(1).unwrap().as_str();
-        if stripped != raw {
-            if let Ok(v) = serde_json::from_str(stripped) {
-                eprintln!("[prompty] Parsed tool arguments after stripping markdown fences");
-                return Ok(v);
-            }
+        if stripped != raw
+            && let Ok(v) = serde_json::from_str(stripped)
+        {
+            eprintln!("[prompty] Parsed tool arguments after stripping markdown fences");
+            return Ok(v);
         }
     }
 
     // Strategy 3: Extract first balanced JSON block { ... }
-    if let Some(block) = extract_first_json_block(raw) {
-        if let Ok(v) = serde_json::from_str(&block) {
-            eprintln!("[prompty] Parsed tool arguments after extracting JSON block");
-            return Ok(v);
-        }
+    if let Some(block) = extract_first_json_block(raw)
+        && let Ok(v) = serde_json::from_str(&block)
+    {
+        eprintln!("[prompty] Parsed tool arguments after extracting JSON block");
+        return Ok(v);
     }
 
     // Strategy 4: Strip trailing commas before } or ]
     let comma_re = regex::Regex::new(r",\s*([}\]])").unwrap();
     let cleaned = comma_re.replace_all(raw, "$1");
-    if cleaned != raw {
-        if let Ok(v) = serde_json::from_str(&cleaned) {
-            eprintln!("[prompty] Parsed tool arguments after stripping trailing commas");
-            return Ok(v);
-        }
+    if cleaned != raw
+        && let Ok(v) = serde_json::from_str(&cleaned)
+    {
+        eprintln!("[prompty] Parsed tool arguments after stripping trailing commas");
+        return Ok(v);
     }
 
     Err(format!(
@@ -305,10 +305,10 @@ pub async fn dispatch_tool(
     };
 
     // Resolve bindings: inject parent_inputs into args per tool.bindings
-    if let Some(inputs) = parent_inputs {
-        if args.is_object() {
-            args = resolve_bindings(agent, &tool_call.name, args, inputs);
-        }
+    if let Some(inputs) = parent_inputs
+        && args.is_object()
+    {
+        args = resolve_bindings(agent, &tool_call.name, args, inputs);
     }
 
     // Layer 1: user_tools (from TurnOptions)

@@ -107,24 +107,27 @@ fn build_agent(input: &Value) -> Agent {
         data["model"]["id"] = json!(model_id);
     }
 
-    if let Some(options) = input.get("options") {
-        if options.is_object() && !options.as_object().unwrap().is_empty() {
-            data["model"]["options"] = options.clone();
-        }
+    if let Some(options) = input.get("options")
+        && options.is_object()
+        && !options.as_object().unwrap().is_empty()
+    {
+        data["model"]["options"] = options.clone();
     }
 
-    if let Some(tools) = input.get("tools") {
-        if tools.is_array() && !tools.as_array().unwrap().is_empty() {
-            let mut tools = tools.clone();
-            normalize_array_items(&mut tools);
-            data["tools"] = tools;
-        }
+    if let Some(tools) = input.get("tools")
+        && tools.is_array()
+        && !tools.as_array().unwrap().is_empty()
+    {
+        let mut tools = tools.clone();
+        normalize_array_items(&mut tools);
+        data["tools"] = tools;
     }
 
-    if let Some(outputs) = input.get("outputs") {
-        if outputs.is_array() && !outputs.as_array().unwrap().is_empty() {
-            data["outputs"] = outputs.clone();
-        }
+    if let Some(outputs) = input.get("outputs")
+        && outputs.is_array()
+        && !outputs.as_array().unwrap().is_empty()
+    {
+        data["outputs"] = outputs.clone();
     }
 
     let mut agent = Agent::load_from_value(&data, &LoadContext::default());

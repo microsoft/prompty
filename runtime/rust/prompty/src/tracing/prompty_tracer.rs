@@ -83,18 +83,18 @@ impl Frame {
 
         // 1. From result.usage (single object response)
         if let Some(result) = obj.get("result") {
-            if let Some(result_obj) = result.as_object() {
-                if let Some(u) = result_obj.get("usage") {
-                    hoist_usage(u, &mut usage);
-                }
+            if let Some(result_obj) = result.as_object()
+                && let Some(u) = result_obj.get("usage")
+            {
+                hoist_usage(u, &mut usage);
             }
             // 2. From array results (streaming chunks)
             if let Some(result_arr) = result.as_array() {
                 for item in result_arr {
-                    if let Some(item_obj) = item.as_object() {
-                        if let Some(u) = item_obj.get("usage") {
-                            hoist_usage(u, &mut usage);
-                        }
+                    if let Some(item_obj) = item.as_object()
+                        && let Some(u) = item_obj.get("usage")
+                    {
+                        hoist_usage(u, &mut usage);
                     }
                 }
             }

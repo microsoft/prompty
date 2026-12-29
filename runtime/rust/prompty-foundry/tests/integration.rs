@@ -322,12 +322,12 @@ fn cli_ai_token() -> Option<String> {
         &["az"]
     };
     for program in programs {
-        if let Ok(output) = std::process::Command::new(program).args(args).output() {
-            if output.status.success() {
-                let token = String::from_utf8_lossy(&output.stdout).trim().to_string();
-                if !token.is_empty() {
-                    return Some(token);
-                }
+        if let Ok(output) = std::process::Command::new(program).args(args).output()
+            && output.status.success()
+        {
+            let token = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if !token.is_empty() {
+                return Some(token);
             }
         }
     }

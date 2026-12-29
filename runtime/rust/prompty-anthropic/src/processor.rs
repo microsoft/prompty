@@ -324,12 +324,11 @@ impl futures::Stream for AnthropicStreamProcessor {
                                         "text_delta" => {
                                             if let Some(text) =
                                                 delta.get("text").and_then(Value::as_str)
+                                                && !text.is_empty()
                                             {
-                                                if !text.is_empty() {
-                                                    return Poll::Ready(Some(StreamChunk::Text(
-                                                        text.to_string(),
-                                                    )));
-                                                }
+                                                return Poll::Ready(Some(StreamChunk::Text(
+                                                    text.to_string(),
+                                                )));
                                             }
                                         }
                                         "input_json_delta" => {
@@ -341,23 +340,20 @@ impl futures::Stream for AnthropicStreamProcessor {
                                                 as usize;
                                             if let Some(partial) =
                                                 delta.get("partial_json").and_then(Value::as_str)
+                                                && let Some(acc) = this.tool_call_acc.get_mut(&idx)
                                             {
-                                                if let Some(acc) = this.tool_call_acc.get_mut(&idx)
-                                                {
-                                                    acc.2.push_str(partial);
-                                                }
+                                                acc.2.push_str(partial);
                                             }
                                         }
                                         "thinking_delta" => {
                                             // Per spec §13.1: emit Thinking events for reasoning/chain-of-thought
                                             if let Some(thinking) =
                                                 delta.get("thinking").and_then(Value::as_str)
+                                                && !thinking.is_empty()
                                             {
-                                                if !thinking.is_empty() {
-                                                    return Poll::Ready(Some(
-                                                        StreamChunk::Thinking(thinking.to_string()),
-                                                    ));
-                                                }
+                                                return Poll::Ready(Some(StreamChunk::Thinking(
+                                                    thinking.to_string(),
+                                                )));
                                             }
                                         }
                                         _ => {}
@@ -369,24 +365,23 @@ impl futures::Stream for AnthropicStreamProcessor {
                             }
                             "content_block_start" => {
                                 // Accumulate tool use blocks
-                                if let Some(block) = event.get("content_block") {
-                                    if block.get("type").and_then(Value::as_str) == Some("tool_use")
-                                    {
-                                        let idx =
-                                            event.get("index").and_then(Value::as_u64).unwrap_or(0)
-                                                as usize;
-                                        let id = block
-                                            .get("id")
-                                            .and_then(Value::as_str)
-                                            .unwrap_or("")
-                                            .to_string();
-                                        let name = block
-                                            .get("name")
-                                            .and_then(Value::as_str)
-                                            .unwrap_or("")
-                                            .to_string();
-                                        this.tool_call_acc.insert(idx, (id, name, String::new()));
-                                    }
+                                if let Some(block) = event.get("content_block")
+                                    && block.get("type").and_then(Value::as_str) == Some("tool_use")
+                                {
+                                    let idx =
+                                        event.get("index").and_then(Value::as_u64).unwrap_or(0)
+                                            as usize;
+                                    let id = block
+                                        .get("id")
+                                        .and_then(Value::as_str)
+                                        .unwrap_or("")
+                                        .to_string();
+                                    let name = block
+                                        .get("name")
+                                        .and_then(Value::as_str)
+                                        .unwrap_or("")
+                                        .to_string();
+                                    this.tool_call_acc.insert(idx, (id, name, String::new()));
                                 }
                                 cx.waker().wake_by_ref();
                                 Poll::Pending

@@ -203,20 +203,20 @@ fn enrich_model_info(mut base: ModelInfo, provider: &str) -> ModelInfo {
         return base;
     };
 
-    if base.context_window.is_none() {
-        if let Some(window) = caps.context_window {
-            base.context_window = Some(window);
-        }
+    if base.context_window.is_none()
+        && let Some(window) = caps.context_window
+    {
+        base.context_window = Some(window);
     }
-    if base.input_modalities.is_none() {
-        if let Some(ref modalities) = caps.input_modalities {
-            base.input_modalities = Some(modalities.clone());
-        }
+    if base.input_modalities.is_none()
+        && let Some(ref modalities) = caps.input_modalities
+    {
+        base.input_modalities = Some(modalities.clone());
     }
-    if base.output_modalities.is_none() {
-        if let Some(ref modalities) = caps.output_modalities {
-            base.output_modalities = Some(modalities.clone());
-        }
+    if base.output_modalities.is_none()
+        && let Some(ref modalities) = caps.output_modalities
+    {
+        base.output_modalities = Some(modalities.clone());
     }
 
     base

@@ -1155,12 +1155,12 @@ pub fn expand_threads(
                         }
 
                         // Insert thread messages from inputs
-                        if let Some(thread_msgs) = inputs.get(*name) {
-                            if let Some(arr) = thread_msgs.as_array() {
-                                for tm in arr {
-                                    if let Some(m) = dict_to_message(tm) {
-                                        result.push(m);
-                                    }
+                        if let Some(thread_msgs) = inputs.get(*name)
+                            && let Some(arr) = thread_msgs.as_array()
+                        {
+                            for tm in arr {
+                                if let Some(m) = dict_to_message(tm) {
+                                    result.push(m);
                                 }
                             }
                         }
@@ -1737,13 +1737,15 @@ mod tests {
             response: serde_json::Value,
         ) -> Result<serde_json::Value, InvokerError> {
             // Inline minimal OpenAI processing logic
-            if let Some(choices) = response.get("choices").and_then(|c| c.as_array()) {
-                if let Some(first) = choices.first() {
-                    if let Some(message) = first.get("message") {
-                        // Tool calls
-                        if let Some(tcs) = message.get("tool_calls").and_then(|t| t.as_array()) {
-                            if !tcs.is_empty() {
-                                let calls: Vec<serde_json::Value> = tcs.iter().map(|tc| {
+            if let Some(choices) = response.get("choices").and_then(|c| c.as_array())
+                && let Some(first) = choices.first()
+                && let Some(message) = first.get("message")
+            {
+                // Tool calls
+                if let Some(tcs) = message.get("tool_calls").and_then(|t| t.as_array())
+                    && !tcs.is_empty()
+                {
+                    let calls: Vec<serde_json::Value> = tcs.iter().map(|tc| {
                                     let func = tc.get("function").unwrap_or(tc);
                                     serde_json::json!({
                                         "id": tc.get("id").and_then(|v| v.as_str()).unwrap_or(""),
@@ -1751,22 +1753,19 @@ mod tests {
                                         "arguments": func.get("arguments").and_then(|v| v.as_str()).unwrap_or("{}"),
                                     })
                                 }).collect();
-                                return Ok(serde_json::Value::Array(calls));
-                            }
-                        }
-                        // Text content
-                        if let Some(content) = message.get("content").and_then(|c| c.as_str()) {
-                            // Structured output
-                            if let Some(outputs) = agent.as_outputs() {
-                                if !outputs.is_empty() {
-                                    let parsed: serde_json::Value = serde_json::from_str(content)
-                                        .unwrap_or(serde_json::Value::String(content.to_string()));
-                                    return Ok(parsed);
-                                }
-                            }
-                            return Ok(serde_json::Value::String(content.to_string()));
-                        }
+                    return Ok(serde_json::Value::Array(calls));
+                }
+                // Text content
+                if let Some(content) = message.get("content").and_then(|c| c.as_str()) {
+                    // Structured output
+                    if let Some(outputs) = agent.as_outputs()
+                        && !outputs.is_empty()
+                    {
+                        let parsed: serde_json::Value = serde_json::from_str(content)
+                            .unwrap_or(serde_json::Value::String(content.to_string()));
+                        return Ok(parsed);
                     }
+                    return Ok(serde_json::Value::String(content.to_string()));
                 }
             }
             Ok(response)

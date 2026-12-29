@@ -32,10 +32,10 @@ pub fn estimate_chars(messages: &[Message]) -> usize {
         }
 
         // Tool calls in metadata
-        if let Some(tc) = msg.metadata.get("tool_calls") {
-            if let Ok(s) = serde_json::to_string(tc) {
-                total += s.len();
-            }
+        if let Some(tc) = msg.metadata.get("tool_calls")
+            && let Ok(s) = serde_json::to_string(tc)
+        {
+            total += s.len();
         }
     }
 
@@ -166,13 +166,13 @@ pub fn format_dropped_messages(messages: &[Message]) -> String {
         let text = msg.text_content();
 
         // Check for tool calls in metadata
-        if let Some(tc_val) = msg.metadata.get("tool_calls") {
-            if let Some(arr) = tc_val.as_array() {
-                for tc in arr {
-                    let name = tc.get("name").and_then(|v| v.as_str()).unwrap_or("unknown");
-                    let args = tc.get("arguments").and_then(|v| v.as_str()).unwrap_or("{}");
-                    lines.push(format!("[{role}]: Called: {name}({args})"));
-                }
+        if let Some(tc_val) = msg.metadata.get("tool_calls")
+            && let Some(arr) = tc_val.as_array()
+        {
+            for tc in arr {
+                let name = tc.get("name").and_then(|v| v.as_str()).unwrap_or("unknown");
+                let args = tc.get("arguments").and_then(|v| v.as_str()).unwrap_or("{}");
+                lines.push(format!("[{role}]: Called: {name}({args})"));
             }
         }
 

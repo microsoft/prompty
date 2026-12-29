@@ -203,12 +203,13 @@ fn build_agent(raw: &str, file_path: &Path, options: &LoadOptions) -> Result<Age
     //    A bare-string (or otherwise non-object) `template` is reported as a
     //    distinct `InvalidTemplate` so conformance can classify it separately
     //    from generic frontmatter shape errors.
-    if let Some(template) = value.get("template") {
-        if !template.is_object() && !template.is_null() {
-            return Err(LoadError::InvalidTemplate(format!(
-                "template must be an object, got {template}"
-            )));
-        }
+    if let Some(template) = value.get("template")
+        && !template.is_object()
+        && !template.is_null()
+    {
+        return Err(LoadError::InvalidTemplate(format!(
+            "template must be an object, got {template}"
+        )));
     }
     if let Err(message) = Agent::validate_input_at(&value, "") {
         return Err(LoadError::InvalidFrontmatter(message));
@@ -253,12 +254,11 @@ fn make_load_context(agent_dir: PathBuf, allowed_file_roots: Vec<PathBuf>) -> Lo
             // Walk all string values in this dict and resolve ${protocol:value} refs
             if let Some(obj) = value.as_object_mut() {
                 for val in obj.values_mut() {
-                    if let Some(s) = val.as_str() {
-                        if let Some(resolved) =
+                    if let Some(s) = val.as_str()
+                        && let Some(resolved) =
                             resolve::resolve_single_ref(s, &agent_dir, &allowed_file_roots)
-                        {
-                            *val = resolved;
-                        }
+                    {
+                        *val = resolved;
                     }
                 }
             }

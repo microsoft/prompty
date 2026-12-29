@@ -235,20 +235,20 @@ pub fn process_response(agent: &Agent, response: &Value) -> Result<Value, Invoke
     }
 
     // Embedding — has "data" and "object" == "list"
-    if response.get("object").and_then(Value::as_str) == Some("list") {
-        if let Some(data) = response.get("data").and_then(Value::as_array) {
-            return process_embedding(data);
-        }
+    if response.get("object").and_then(Value::as_str) == Some("list")
+        && let Some(data) = response.get("data").and_then(Value::as_array)
+    {
+        return process_embedding(data);
     }
 
     // Image — has "data" array with url/b64_json
-    if let Some(data) = response.get("data").and_then(Value::as_array) {
-        if data.iter().any(|d| {
+    if let Some(data) = response.get("data").and_then(Value::as_array)
+        && data.iter().any(|d| {
             d.get("url").is_some_and(|v| !v.is_null())
                 || d.get("b64_json").is_some_and(|v| !v.is_null())
-        }) {
-            return process_image(data);
-        }
+        })
+    {
+        return process_image(data);
     }
 
     // Unknown response shape — return as-is
@@ -269,45 +269,44 @@ fn process_chat_completion(agent: &Agent, choices: &[Value]) -> Result<Value, In
         .ok_or_else(|| InvokerError::Process("Missing message in choice".to_string().into()))?;
 
     // Tool calls take priority
-    if let Some(tool_calls) = message.get("tool_calls").and_then(Value::as_array) {
-        if !tool_calls.is_empty() {
-            let calls: Vec<Value> = tool_calls
-                .iter()
-                .map(|tc| {
-                    let func = tc.get("function").unwrap_or(tc);
-                    serde_json::json!({
-                        "id": tc.get("id").and_then(Value::as_str).unwrap_or(""),
-                        "name": func.get("name").and_then(Value::as_str).unwrap_or(""),
-                        "arguments": func.get("arguments").and_then(Value::as_str).unwrap_or("{}"),
-                    })
+    if let Some(tool_calls) = message.get("tool_calls").and_then(Value::as_array)
+        && !tool_calls.is_empty()
+    {
+        let calls: Vec<Value> = tool_calls
+            .iter()
+            .map(|tc| {
+                let func = tc.get("function").unwrap_or(tc);
+                serde_json::json!({
+                    "id": tc.get("id").and_then(Value::as_str).unwrap_or(""),
+                    "name": func.get("name").and_then(Value::as_str).unwrap_or(""),
+                    "arguments": func.get("arguments").and_then(Value::as_str).unwrap_or("{}"),
                 })
-                .collect();
-            return Ok(Value::Array(calls));
-        }
+            })
+            .collect();
+        return Ok(Value::Array(calls));
     }
 
     // Content
     let content = message.get("content");
 
     // Refusal
-    if content.is_none() || content == Some(&Value::Null) {
-        if let Some(refusal) = message.get("refusal").and_then(Value::as_str) {
-            return Ok(Value::String(refusal.to_string()));
-        }
+    if (content.is_none() || content == Some(&Value::Null))
+        && let Some(refusal) = message.get("refusal").and_then(Value::as_str)
+    {
+        return Ok(Value::String(refusal.to_string()));
     }
 
     let content_str = content.and_then(Value::as_str).unwrap_or("");
 
     // Structured output: if agent has outputs, try to parse as JSON.
     // Falls back to raw string gracefully if parsing fails.
-    if let Some(outputs) = agent.as_outputs() {
-        if !outputs.is_empty() {
-            if let Ok(parsed) = serde_json::from_str::<Value>(content_str) {
-                return Ok(parsed);
-            }
-            // Fall through to return raw string
-        }
+    if let Some(outputs) = agent.as_outputs()
+        && !outputs.is_empty()
+        && let Ok(parsed) = serde_json::from_str::<Value>(content_str)
+    {
+        return Ok(parsed);
     }
+    // Fall through to return raw string
 
     Ok(Value::String(content_str.to_string()))
 }
@@ -339,22 +338,21 @@ fn process_responses_api(agent: &Agent, response: &Value) -> Result<Value, Invok
     let output_text = extract_responses_output_text(response);
 
     // Structured output
-    if let Some(outputs) = agent.as_outputs() {
-        if !outputs.is_empty() {
-            if let Ok(parsed) = serde_json::from_str::<Value>(&output_text) {
-                return Ok(parsed);
-            }
-        }
+    if let Some(outputs) = agent.as_outputs()
+        && !outputs.is_empty()
+        && let Ok(parsed) = serde_json::from_str::<Value>(&output_text)
+    {
+        return Ok(parsed);
     }
 
     Ok(Value::String(output_text))
 }
 
 fn extract_responses_output_text(response: &Value) -> String {
-    if let Some(output_text) = response.get("output_text").and_then(Value::as_str) {
-        if !output_text.is_empty() {
-            return output_text.to_string();
-        }
+    if let Some(output_text) = response.get("output_text").and_then(Value::as_str)
+        && !output_text.is_empty()
+    {
+        return output_text.to_string();
     }
 
     response
@@ -527,74 +525,65 @@ impl futures::Stream for OpenAIStreamProcessor {
                         let event_type = chunk.get("type").and_then(Value::as_str);
                         match event_type {
                             Some("response.output_text.delta") => {
-                                if let Some(text) = chunk.get("delta").and_then(Value::as_str) {
-                                    if !text.is_empty() {
-                                        return std::task::Poll::Ready(Some(StreamChunk::Text(
-                                            text.to_string(),
-                                        )));
-                                    }
+                                if let Some(text) = chunk.get("delta").and_then(Value::as_str)
+                                    && !text.is_empty()
+                                {
+                                    return std::task::Poll::Ready(Some(StreamChunk::Text(
+                                        text.to_string(),
+                                    )));
                                 }
                             }
                             Some("response.output_item.added" | "response.output_item.done") => {
-                                if let Some(item) = chunk.get("item") {
-                                    if item.get("type").and_then(Value::as_str)
+                                if let Some(item) = chunk.get("item")
+                                    && item.get("type").and_then(Value::as_str)
                                         == Some("function_call")
-                                    {
-                                        let index = chunk
-                                            .get("output_index")
-                                            .and_then(Value::as_u64)
-                                            .unwrap_or(this.tool_call_acc.len() as u64)
-                                            as usize;
-                                        this.tool_call_acc.insert(
-                                            index,
-                                            (
-                                                item.get("call_id")
-                                                    .and_then(Value::as_str)
-                                                    .unwrap_or("")
-                                                    .to_string(),
-                                                item.get("name")
-                                                    .and_then(Value::as_str)
-                                                    .unwrap_or("")
-                                                    .to_string(),
-                                                item.get("arguments")
-                                                    .and_then(Value::as_str)
-                                                    .unwrap_or("")
-                                                    .to_string(),
-                                            ),
-                                        );
-                                    }
+                                {
+                                    let index = chunk
+                                        .get("output_index")
+                                        .and_then(Value::as_u64)
+                                        .unwrap_or(this.tool_call_acc.len() as u64)
+                                        as usize;
+                                    this.tool_call_acc.insert(
+                                        index,
+                                        (
+                                            item.get("call_id")
+                                                .and_then(Value::as_str)
+                                                .unwrap_or("")
+                                                .to_string(),
+                                            item.get("name")
+                                                .and_then(Value::as_str)
+                                                .unwrap_or("")
+                                                .to_string(),
+                                            item.get("arguments")
+                                                .and_then(Value::as_str)
+                                                .unwrap_or("")
+                                                .to_string(),
+                                        ),
+                                    );
                                 }
                             }
                             Some("response.function_call_arguments.delta") => {
                                 if let Some(call_id) = chunk.get("call_id").and_then(Value::as_str)
-                                {
-                                    if let Some(arguments) =
+                                    && let Some(arguments) =
                                         chunk.get("delta").and_then(Value::as_str)
-                                    {
-                                        if let Some(entry) = this
-                                            .tool_call_acc
-                                            .values_mut()
-                                            .find(|entry| entry.0 == call_id)
-                                        {
-                                            entry.2.push_str(arguments);
-                                        }
-                                    }
+                                    && let Some(entry) = this
+                                        .tool_call_acc
+                                        .values_mut()
+                                        .find(|entry| entry.0 == call_id)
+                                {
+                                    entry.2.push_str(arguments);
                                 }
                             }
                             Some("response.function_call_arguments.done") => {
                                 if let Some(call_id) = chunk.get("call_id").and_then(Value::as_str)
-                                {
-                                    if let Some(arguments) =
+                                    && let Some(arguments) =
                                         chunk.get("arguments").and_then(Value::as_str)
-                                    {
-                                        if let Some(entry) = this
-                                            .tool_call_acc
-                                            .values_mut()
-                                            .find(|entry| entry.0 == call_id)
-                                        {
-                                            entry.2 = arguments.to_string();
-                                        }
-                                    }
+                                    && let Some(entry) = this
+                                        .tool_call_acc
+                                        .values_mut()
+                                        .find(|entry| entry.0 == call_id)
+                                {
+                                    entry.2 = arguments.to_string();
                                 }
                             }
                             Some("response.completed") => {
@@ -632,15 +621,15 @@ impl futures::Stream for OpenAIStreamProcessor {
                                 }
                             }
                             Some("response.refusal.delta") => {
-                                if let Some(refusal) = chunk.get("delta").and_then(Value::as_str) {
-                                    if !refusal.is_empty() {
-                                        this.phase = StreamPhase::Done;
-                                        return std::task::Poll::Ready(Some(StreamChunk::Failure(
-                                            StreamFailure::Determinate(format!(
-                                                "Model refused: {refusal}"
-                                            )),
-                                        )));
-                                    }
+                                if let Some(refusal) = chunk.get("delta").and_then(Value::as_str)
+                                    && !refusal.is_empty()
+                                {
+                                    this.phase = StreamPhase::Done;
+                                    return std::task::Poll::Ready(Some(StreamChunk::Failure(
+                                        StreamFailure::Determinate(format!(
+                                            "Model refused: {refusal}"
+                                        )),
+                                    )));
                                 }
                             }
                             _ => {}
@@ -658,12 +647,12 @@ impl futures::Stream for OpenAIStreamProcessor {
 
                         if let Some(delta) = delta {
                             // Content text
-                            if let Some(content) = delta.get("content").and_then(Value::as_str) {
-                                if !content.is_empty() {
-                                    return std::task::Poll::Ready(Some(StreamChunk::Text(
-                                        content.to_string(),
-                                    )));
-                                }
+                            if let Some(content) = delta.get("content").and_then(Value::as_str)
+                                && !content.is_empty()
+                            {
+                                return std::task::Poll::Ready(Some(StreamChunk::Text(
+                                    content.to_string(),
+                                )));
                             }
 
                             // Tool call deltas
@@ -696,15 +685,13 @@ impl futures::Stream for OpenAIStreamProcessor {
                             }
 
                             // Refusal — per spec §10.3: MUST raise error, stream MUST NOT continue
-                            if let Some(refusal) = delta.get("refusal").and_then(Value::as_str) {
-                                if !refusal.is_empty() {
-                                    this.phase = StreamPhase::Done;
-                                    return std::task::Poll::Ready(Some(StreamChunk::Failure(
-                                        StreamFailure::Determinate(format!(
-                                            "Model refused: {refusal}"
-                                        )),
-                                    )));
-                                }
+                            if let Some(refusal) = delta.get("refusal").and_then(Value::as_str)
+                                && !refusal.is_empty()
+                            {
+                                this.phase = StreamPhase::Done;
+                                return std::task::Poll::Ready(Some(StreamChunk::Failure(
+                                    StreamFailure::Determinate(format!("Model refused: {refusal}")),
+                                )));
                             }
                         }
 
