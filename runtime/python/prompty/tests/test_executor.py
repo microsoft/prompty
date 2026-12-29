@@ -5,6 +5,7 @@ All tests mock the OpenAI API — no real API calls are made.
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -868,6 +869,96 @@ class TestEmbeddingDispatch:
             executor.execute(agent, "test")
 
         mock_client.embeddings.create.assert_called_once()
+
+
+_EMBEDDING_PROMPTY = str(Path(__file__).parent / "prompts" / "embedding.prompty")
+
+
+def _embedding_response():
+    from openai.types import CreateEmbeddingResponse
+
+    return CreateEmbeddingResponse.model_validate(
+        {
+            "object": "list",
+            "model": "text-embedding-3-small",
+            "data": [{"object": "embedding", "index": 0, "embedding": [0.1, 0.2]}],
+            "usage": {"prompt_tokens": 1, "total_tokens": 1},
+        }
+    )
+
+
+def _multi_part_history() -> list[Message]:
+    return [
+        Message(role="user", parts=[TextPart(value="first"), ImagePart(source="https://example.com/cat.png")]),
+        Message(role="user", parts=[ImagePart(source="https://example.com/dog.png")]),
+        Message(role="assistant", parts=[TextPart(value="second")]),
+    ]
+
+
+class TestEmbeddingInvoke:
+    """Regression: invoke() on an embedding .prompty must send text, not Message objects (§7.2)."""
+
+    def test_invoke_single_text(self):
+        import prompty
+
+        with patch("openai.OpenAI") as MockClient:
+            mock_client = MockClient.return_value
+            mock_client.embeddings.create.return_value = _embedding_response()
+
+            result = prompty.invoke(_EMBEDDING_PROMPTY, {"text": "hello world"})
+
+        assert mock_client.embeddings.create.call_args.kwargs["input"] == "hello world"
+        assert result == [0.1, 0.2]
+
+    def test_invoke_multiple_text_parts(self):
+        import prompty
+
+        with patch("openai.OpenAI") as MockClient:
+            mock_client = MockClient.return_value
+            mock_client.embeddings.create.return_value = _embedding_response()
+
+            prompty.invoke(_EMBEDDING_PROMPTY, {"text": "hello", "history": _multi_part_history()})
+
+        assert mock_client.embeddings.create.call_args.kwargs["input"] == ["hello", "first", "second"]
+
+    @pytest.mark.asyncio
+    async def test_invoke_async_multiple_text_parts(self):
+        from unittest.mock import AsyncMock
+
+        import prompty
+
+        with patch("openai.AsyncOpenAI") as MockClient:
+            mock_client = MockClient.return_value
+            mock_client.embeddings.create = AsyncMock(return_value=_embedding_response())
+
+            result = await prompty.invoke_async(_EMBEDDING_PROMPTY, {"text": "hello", "history": _multi_part_history()})
+
+        assert mock_client.embeddings.create.call_args.kwargs["input"] == ["hello", "first", "second"]
+        assert result == [0.1, 0.2]
+
+    def test_foundry_message_list(self):
+        agent = _make_embedding_agent(
+            model={
+                "id": "text-embedding-ada-002",
+                "provider": "foundry",
+                "apiType": "embedding",
+                "connection": {
+                    "kind": "key",
+                    "endpoint": "https://myendpoint.openai.azure.com",
+                    "apiKey": "test-key",
+                },
+            }
+        )
+        messages = [
+            Message(role="user", parts=[TextPart(value="a")]),
+            Message(role="user", parts=[TextPart(value="b")]),
+        ]
+
+        with patch("openai.AzureOpenAI") as MockClient:
+            mock_client = MockClient.return_value
+            FoundryExecutor().execute(agent, messages)
+
+        assert mock_client.embeddings.create.call_args.kwargs["input"] == ["a", "b"]
 
 
 class TestImageDispatch:

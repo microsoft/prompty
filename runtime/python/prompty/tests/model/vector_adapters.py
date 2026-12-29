@@ -410,9 +410,7 @@ def _wire_request_body(provider: str, api_type: str, agent: Agent, messages: lis
         return executor._build_chat_args(agent, messages)
 
     if api_type == "embedding":
-        texts = [m.text for m in messages if m.text]
-        embed_input = texts[0] if len(texts) == 1 else texts
-        return executor._build_embedding_args(agent, embed_input)
+        return executor._build_embedding_args(agent, messages)
 
     if api_type == "image":
         user_msgs = [m for m in messages if m.role == "user"]
