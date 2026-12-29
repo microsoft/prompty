@@ -1345,44 +1345,44 @@ public final class VectorConformanceTests {
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector184WireConformanceToRequestModelIdExplicitEmbeddingNoWarning() throws Exception {
+  private static void vector184WireConformanceToRequestModelIdExplicitEmbedding() throws Exception {
     StringBuilder sb = new StringBuilder();
-    sb.append("{\"name\":\"model_id_explicit_embedding_no_warning\",\"description\":\"\\u00a77.0 \\u2014 explicit model.id for embedding is sent verbatim and MUST NOT warn.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"model_id\":\"my-embedding-deployment\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-embedding-deployment\",\"input\":\"Hello world\"},\"warnings\":[]},\"operation\":\"toRequest\"}");
+    sb.append("{\"name\":\"model_id_explicit_embedding\",\"description\":\"\\u00a77.0 \\u2014 explicit model.id for embedding is sent verbatim.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"model_id\":\"my-embedding-deployment\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-embedding-deployment\",\"input\":\"Hello world\"}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
   private static void vector185WireConformanceToRequestModelIdExplicitPassthrough() throws Exception {
     StringBuilder sb = new StringBuilder();
-    sb.append("{\"name\":\"model_id_explicit_passthrough\",\"description\":\"\\u00a77.0 \\u2014 an explicit model.id (any deployment name) is sent verbatim with no warnings.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":\"Be helpful\"},{\"role\":\"user\",\"content\":\"Hello\"}]},\"warnings\":[]},\"operation\":\"toRequest\"}");
+    sb.append("{\"name\":\"model_id_explicit_passthrough\",\"description\":\"\\u00a77.0 \\u2014 an explicit model.id (any deployment name) is sent verbatim.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":\"Be helpful\"},{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector186WireConformanceToRequestModelIdMissingEmbeddingDeprecated() throws Exception {
-    StringBuilder sb = new StringBuilder();
-    sb.append("{\"name\":\"model_id_missing_embedding_deprecated\",\"description\":\"\\u00a77.0 \\u2014 OpenAI provider, model.id omitted for embedding: falls back to text-embedding-ada-002 and MUST surface the model_id_missing_embedding_default deprecation warning (becomes model_id_required in 2.3.0).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"text-embedding-ada-002\",\"input\":\"Hello world\"},\"warnings\":[\"model_id_missing_embedding_default\"]},\"operation\":\"toRequest\"}");
-    Object vector = TypraJson.parse(sb.toString());
-    VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
-  }
-
-  private static void vector187WireConformanceToRequestModelIdRequiredAgent() throws Exception {
+  private static void vector186WireConformanceToRequestModelIdRequiredAgent() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"model_id_required_agent\",\"description\":\"\\u00a77.0 \\u2014 model.id omitted for apiType agent: MUST fail with model_id_required reporting apiType 'agent' (agent uses the chat wire format).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"agent\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"agent\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"agent\",\"message\":\"model.id is required for provider 'openai' apiType 'agent'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector188WireConformanceToRequestModelIdRequiredAnthropic() throws Exception {
+  private static void vector187WireConformanceToRequestModelIdRequiredAnthropic() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"model_id_required_anthropic\",\"description\":\"\\u00a77.0 \\u2014 Anthropic provider, model.id omitted: MUST fail with model_id_required; no default Claude model.\",\"stage\":\"wire\",\"provider\":\"anthropic\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"anthropic\"}},\"apiType\":\"chat\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"anthropic\",\"apiType\":\"chat\",\"message\":\"model.id is required for provider 'anthropic' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector189WireConformanceToRequestModelIdRequiredChat() throws Exception {
+  private static void vector188WireConformanceToRequestModelIdRequiredChat() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"model_id_required_chat\",\"description\":\"\\u00a77.0 \\u2014 model.id omitted for chat: request building MUST fail with model_id_required naming the provider and apiType; no default model is substituted.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"chat\",\"message\":\"model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}");
+    Object vector = TypraJson.parse(sb.toString());
+    VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
+  }
+
+  private static void vector189WireConformanceToRequestModelIdRequiredEmbedding() throws Exception {
+    StringBuilder sb = new StringBuilder();
+    sb.append("{\"name\":\"model_id_required_embedding\",\"description\":\"\\u00a77.0 \\u2014 OpenAI provider, model.id omitted for embedding: MUST fail with model_id_required like every other apiType; no default embedding model.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"embedding\",\"message\":\"model.id is required for provider 'openai' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
@@ -1720,12 +1720,12 @@ public final class VectorConformanceTests {
     failed += runCase("WireConformance.toRequest:embedding_wire", VectorConformanceTests::vector181WireConformanceToRequestEmbeddingWire);
     failed += runCase("WireConformance.toRequest:image_wire", VectorConformanceTests::vector182WireConformanceToRequestImageWire);
     failed += runCase("WireConformance.toRequest:kind_to_json_type_mapping", VectorConformanceTests::vector183WireConformanceToRequestKindToJsonTypeMapping);
-    failed += runCase("WireConformance.toRequest:model_id_explicit_embedding_no_warning", VectorConformanceTests::vector184WireConformanceToRequestModelIdExplicitEmbeddingNoWarning);
+    failed += runCase("WireConformance.toRequest:model_id_explicit_embedding", VectorConformanceTests::vector184WireConformanceToRequestModelIdExplicitEmbedding);
     failed += runCase("WireConformance.toRequest:model_id_explicit_passthrough", VectorConformanceTests::vector185WireConformanceToRequestModelIdExplicitPassthrough);
-    failed += runCase("WireConformance.toRequest:model_id_missing_embedding_deprecated", VectorConformanceTests::vector186WireConformanceToRequestModelIdMissingEmbeddingDeprecated);
-    failed += runCase("WireConformance.toRequest:model_id_required_agent", VectorConformanceTests::vector187WireConformanceToRequestModelIdRequiredAgent);
-    failed += runCase("WireConformance.toRequest:model_id_required_anthropic", VectorConformanceTests::vector188WireConformanceToRequestModelIdRequiredAnthropic);
-    failed += runCase("WireConformance.toRequest:model_id_required_chat", VectorConformanceTests::vector189WireConformanceToRequestModelIdRequiredChat);
+    failed += runCase("WireConformance.toRequest:model_id_required_agent", VectorConformanceTests::vector186WireConformanceToRequestModelIdRequiredAgent);
+    failed += runCase("WireConformance.toRequest:model_id_required_anthropic", VectorConformanceTests::vector187WireConformanceToRequestModelIdRequiredAnthropic);
+    failed += runCase("WireConformance.toRequest:model_id_required_chat", VectorConformanceTests::vector188WireConformanceToRequestModelIdRequiredChat);
+    failed += runCase("WireConformance.toRequest:model_id_required_embedding", VectorConformanceTests::vector189WireConformanceToRequestModelIdRequiredEmbedding);
     failed += runCase("WireConformance.toRequest:model_id_required_foundry", VectorConformanceTests::vector190WireConformanceToRequestModelIdRequiredFoundry);
     failed += runCase("WireConformance.toRequest:model_id_required_image", VectorConformanceTests::vector191WireConformanceToRequestModelIdRequiredImage);
     failed += runCase("WireConformance.toRequest:model_id_required_responses", VectorConformanceTests::vector192WireConformanceToRequestModelIdRequiredResponses);

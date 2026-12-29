@@ -24,7 +24,7 @@ public class OpenAIExecutor : IExecutor
     {
         var apiType = agent.Model?.ApiType ?? "chat";
         // §7.0: select before any client/auth/URL setup so a missing id fails as model_id_required.
-        var model = ModelSelection.ResolveForCall(agent, apiType);
+        var model = ModelSelection.SelectModelId(agent, apiType);
         var client = CreateClient(agent);
         var streaming = agent.Metadata?.TryGetValue("stream", out var streamVal) == true && streamVal is true;
 

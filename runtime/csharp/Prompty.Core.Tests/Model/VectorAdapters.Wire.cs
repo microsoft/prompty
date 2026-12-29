@@ -218,7 +218,6 @@ public static partial class VectorAdapters
         var apiType = input.TryGetProperty("apiType", out var at) ? at.GetString() ?? "chat" : "chat";
         var agent = BuildWireAgent(input);
         var messages = BuildWireMessages(input);
-        var warnings = new JsonArray();
 
         JsonObject body;
         try
@@ -230,9 +229,7 @@ public static partial class VectorAdapters
             else
             {
                 // OpenAI and Foundry/Azure share the production selector + OpenAI wire format.
-                var (modelId, warning) = ModelSelection.SelectModelId(agent, apiType);
-                if (warning is not null)
-                    warnings.Add(warning);
+                var modelId = ModelSelection.SelectModelId(agent, apiType);
                 body = apiType switch
                 {
                     "chat" or "agent" => BuildOpenAIChatBody(modelId, agent, messages),
@@ -254,7 +251,7 @@ public static partial class VectorAdapters
             });
         }
 
-        return new JsonObject { ["request_body"] = body, ["warnings"] = warnings };
+        return new JsonObject { ["request_body"] = body };
     }
 
     private static JsonObject BuildOpenAIChatBody(string modelId, Core.Agent agent, List<Message> messages)

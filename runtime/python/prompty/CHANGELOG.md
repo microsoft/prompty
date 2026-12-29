@@ -7,7 +7,7 @@ All notable changes to the Prompty Python runtime will be documented here.
 
 ### ⚠ Behavior change: `model.id` is now required
 
-Prompty no longer picks a default model. A call whose `.prompty` has no `model.id` (or an empty / whitespace one) now raises `ModelIdRequiredError` (a `ValueError`, kind `model_id_required`) **before any request is sent**, for every provider (OpenAI, Azure OpenAI / Foundry, Anthropic) and API type. Loading the file still succeeds; the error is raised when the prompt is called. This ships as a minor release on purpose.
+Prompty no longer picks a default model. A call whose `.prompty` has no `model.id` (or an empty / whitespace one) now raises `ModelIdRequiredError` (a `ValueError`, kind `model_id_required`) **before any request is sent**, for every provider (OpenAI, Azure OpenAI / Foundry, Anthropic) and every API type, **including embeddings** (there is no `text-embedding-ada-002` fallback). Loading the file still succeeds; the error is raised when the prompt is called. This ships as a minor release on purpose.
 
 **How to fix your `.prompty`:** set `model.id` explicitly. For Azure OpenAI and Foundry, use your deployment name.
 
@@ -16,8 +16,6 @@ model:
   id: gpt-4o-mini   # OpenAI model name, or your Azure OpenAI / Foundry deployment name
   provider: openai
 ```
-
-**Embeddings deprecation:** OpenAI embedding calls without `model.id` still fall back to `text-embedding-ada-002` and emit a `FutureWarning` tagged `model_id_missing_embedding_default`. **This fallback becomes an error in 2.3.0.** Azure OpenAI / Foundry embeddings have no fallback.
 
 **Options are sent as written:** the model-name reasoning guard is gone, so `reasoningEffort` and sampling options such as `temperature` are no longer silently dropped for some models. An option the provider doesn't support now fails with the provider's error.
 

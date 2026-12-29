@@ -118,7 +118,7 @@ impl OpenAIExecutor {
         request: Option<&ModelInvocationRequest>,
     ) -> Result<Value, InvokerError> {
         let api_type = prompty::model_access::model_api_type(&agent.model);
-        prompty::model_selection::resolve_model_id(agent, &api_type)?;
+        prompty::model_selection::select_model_id(agent, &api_type)?;
 
         let body = Self::build_request_args(agent, messages, request)?;
         let url = match api_type.as_str() {
@@ -172,7 +172,7 @@ impl OpenAIExecutor {
         request: Option<&ModelInvocationRequest>,
     ) -> Result<std::pin::Pin<Box<dyn futures::Stream<Item = Value> + Send>>, InvokerError> {
         let api_type = prompty::model_access::model_api_type(&agent.model);
-        prompty::model_selection::resolve_model_id(agent, &api_type)?;
+        prompty::model_selection::select_model_id(agent, &api_type)?;
 
         let mut body = Self::build_request_args(agent, messages, request)?;
         let url = match api_type.as_str() {

@@ -161,7 +161,7 @@ public class OpenAIExecutor implements Executor {
       Agent agent, List<Message> messages, ModelInvocationRequest request) {
     String apiType = apiType(agent);
     // Selection runs before any client, auth, or URL work so a missing id surfaces as itself.
-    ModelSelection.selectAndWarn(agent, apiType, providerName());
+    ModelSelection.select(agent, apiType, providerName());
     Map<String, Object> body = buildRequestArgs(agent, messages, request);
     String url = endpointFor(agent, apiType, false);
     return Http.postJson(providerName(), url, authHeaders(agent), body);
@@ -170,7 +170,7 @@ public class OpenAIExecutor implements Executor {
   private Iterator<Object> executeStreamRequest(
       Agent agent, List<Message> messages, ModelInvocationRequest request) {
     String apiType = apiType(agent);
-    ModelSelection.selectAndWarn(agent, apiType, providerName());
+    ModelSelection.select(agent, apiType, providerName());
     Map<String, Object> body = buildRequestArgs(agent, messages, request);
     String url = endpointFor(agent, apiType, true);
     Wire.enableStreaming(body, apiType);

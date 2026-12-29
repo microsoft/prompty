@@ -1431,14 +1431,12 @@ is invoked.
 function select_model_id(agent, apiType) -> string:
   id = agent.model.id
   if id is not null and trim(id) != "": return id        // verbatim, untrimmed
-  provider = agent.model.provider
-  if apiType == "embedding" and provider == "openai":
-    warn("model_id_missing_embedding_default")            // deprecated, see below
-    return "text-embedding-ada-002"
-  raise ModelIdRequired(provider, apiType)
+  raise ModelIdRequired(agent.model.provider, apiType)
 ```
 
 - An id that is omitted, `null`, empty, or whitespace-only is **missing**.
+- The rule is the same for every `apiType`, including `embedding`: there is
+  no default embedding model for any provider.
 - `apiType` is reported as the caller requested it (`chat`, `agent`,
   `responses`, `image`, `embedding`), even when `agent` uses the chat wire
   format.
@@ -1454,18 +1452,8 @@ exactly this message:
 model.id is required for provider '<provider>' apiType '<apiType>'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).
 ```
 
-**Embedding deprecation.** For one release only, an OpenAI-provider
-`embedding` call with a missing id falls back to `text-embedding-ada-002` and
-MUST emit a caller-visible deprecation warning in the runtime's native warning
-channel, identified as `model_id_missing_embedding_default`. Explicit ids MUST
-NOT warn. This fallback is removed in **2.3.0**, after which a missing
-embedding id raises `model_id_required` like every other `apiType`. Azure
-OpenAI / Foundry embeddings get no fallback: they require the deployment name
-now.
-
-The `model_id_required_*`, `model_id_missing_embedding_deprecated`,
-`model_id_explicit_*` and `reasoning_passthrough_*` wire vectors are
-authoritative.
+The `model_id_required_*`, `model_id_explicit_*` and `reasoning_passthrough_*`
+wire vectors are authoritative.
 
 **Option passthrough.** Runtimes MUST NOT add, drop, or rewrite user-set model
 options (for example `reasoningEffort`, `temperature`, `topP`) based on model

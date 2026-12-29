@@ -10131,11 +10131,11 @@ async def test_vector_183_wireconformance_torequest_kind_to_json_type_mapping():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_184_wireconformance_torequest_model_id_explicit_embedding_no_warning():
+async def test_vector_184_wireconformance_torequest_model_id_explicit_embedding():
     vector_json = r"""
     {
-      "name": "model_id_explicit_embedding_no_warning",
-      "description": "§7.0 — explicit model.id for embedding is sent verbatim and MUST NOT warn.",
+      "name": "model_id_explicit_embedding",
+      "description": "§7.0 — explicit model.id for embedding is sent verbatim.",
       "stage": "wire",
       "provider": "openai",
       "targetApi": "embedding",
@@ -10166,8 +10166,7 @@ async def test_vector_184_wireconformance_torequest_model_id_explicit_embedding_
         "request_body": {
           "model": "my-embedding-deployment",
           "input": "Hello world"
-        },
-        "warnings": []
+        }
       },
       "operation": "toRequest"
     }
@@ -10180,7 +10179,7 @@ async def test_vector_185_wireconformance_torequest_model_id_explicit_passthroug
     vector_json = r"""
     {
       "name": "model_id_explicit_passthrough",
-      "description": "§7.0 — an explicit model.id (any deployment name) is sent verbatim with no warnings.",
+      "description": "§7.0 — an explicit model.id (any deployment name) is sent verbatim.",
       "stage": "wire",
       "provider": "openai",
       "targetApi": "chat",
@@ -10229,8 +10228,7 @@ async def test_vector_185_wireconformance_torequest_model_id_explicit_passthroug
               "content": "Hello"
             }
           ]
-        },
-        "warnings": []
+        }
       },
       "operation": "toRequest"
     }
@@ -10239,53 +10237,7 @@ async def test_vector_185_wireconformance_torequest_model_id_explicit_passthroug
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_186_wireconformance_torequest_model_id_missing_embedding_deprecated():
-    vector_json = r"""
-    {
-      "name": "model_id_missing_embedding_deprecated",
-      "description": "§7.0 — OpenAI provider, model.id omitted for embedding: falls back to text-embedding-ada-002 and MUST surface the model_id_missing_embedding_default deprecation warning (becomes model_id_required in 2.3.0).",
-      "stage": "wire",
-      "provider": "openai",
-      "targetApi": "embedding",
-      "input": {
-        "agent": {
-          "model": {
-            "provider": "openai"
-          }
-        },
-        "apiType": "embedding",
-        "messages": [
-          {
-            "role": "user",
-            "content": [
-              {
-                "kind": "text",
-                "value": "Hello world"
-              }
-            ]
-          }
-        ],
-        "tools": [],
-        "options": {},
-        "outputs": []
-      },
-      "expected": {
-        "request_body": {
-          "model": "text-embedding-ada-002",
-          "input": "Hello world"
-        },
-        "warnings": [
-          "model_id_missing_embedding_default"
-        ]
-      },
-      "operation": "toRequest"
-    }
-    """
-    vector = json.loads(vector_json, strict=False)
-    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
-
-
-async def test_vector_187_wireconformance_torequest_model_id_required_agent():
+async def test_vector_186_wireconformance_torequest_model_id_required_agent():
     vector_json = r"""
     {
       "name": "model_id_required_agent",
@@ -10337,7 +10289,7 @@ async def test_vector_187_wireconformance_torequest_model_id_required_agent():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_188_wireconformance_torequest_model_id_required_anthropic():
+async def test_vector_187_wireconformance_torequest_model_id_required_anthropic():
     vector_json = r"""
     {
       "name": "model_id_required_anthropic",
@@ -10389,7 +10341,7 @@ async def test_vector_188_wireconformance_torequest_model_id_required_anthropic(
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_189_wireconformance_torequest_model_id_required_chat():
+async def test_vector_188_wireconformance_torequest_model_id_required_chat():
     vector_json = r"""
     {
       "name": "model_id_required_chat",
@@ -10433,6 +10385,49 @@ async def test_vector_189_wireconformance_torequest_model_id_required_chat():
         "provider": "openai",
         "apiType": "chat",
         "message": "model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+      },
+      "operation": "toRequest"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
+
+
+async def test_vector_189_wireconformance_torequest_model_id_required_embedding():
+    vector_json = r"""
+    {
+      "name": "model_id_required_embedding",
+      "description": "§7.0 — OpenAI provider, model.id omitted for embedding: MUST fail with model_id_required like every other apiType; no default embedding model.",
+      "stage": "wire",
+      "provider": "openai",
+      "targetApi": "embedding",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "openai"
+          }
+        },
+        "apiType": "embedding",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "kind": "text",
+                "value": "Hello world"
+              }
+            ]
+          }
+        ],
+        "tools": [],
+        "options": {},
+        "outputs": []
+      },
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "openai",
+        "apiType": "embedding",
+        "message": "model.id is required for provider 'openai' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
       },
       "operation": "toRequest"
     }

@@ -10233,10 +10233,10 @@ func TestVector183WireConformanceToRequestKindToJsonTypeMapping(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector184WireConformanceToRequestModelIdExplicitEmbeddingNoWarning(t *testing.T) {
+func TestVector184WireConformanceToRequestModelIdExplicitEmbedding(t *testing.T) {
 	vectorJSON := `{
-  "name": "model_id_explicit_embedding_no_warning",
-  "description": "§7.0 — explicit model.id for embedding is sent verbatim and MUST NOT warn.",
+  "name": "model_id_explicit_embedding",
+  "description": "§7.0 — explicit model.id for embedding is sent verbatim.",
   "stage": "wire",
   "provider": "openai",
   "targetApi": "embedding",
@@ -10267,8 +10267,7 @@ func TestVector184WireConformanceToRequestModelIdExplicitEmbeddingNoWarning(t *t
     "request_body": {
       "model": "my-embedding-deployment",
       "input": "Hello world"
-    },
-    "warnings": []
+    }
   },
   "operation": "toRequest"
 }`
@@ -10282,7 +10281,7 @@ func TestVector184WireConformanceToRequestModelIdExplicitEmbeddingNoWarning(t *t
 func TestVector185WireConformanceToRequestModelIdExplicitPassthrough(t *testing.T) {
 	vectorJSON := `{
   "name": "model_id_explicit_passthrough",
-  "description": "§7.0 — an explicit model.id (any deployment name) is sent verbatim with no warnings.",
+  "description": "§7.0 — an explicit model.id (any deployment name) is sent verbatim.",
   "stage": "wire",
   "provider": "openai",
   "targetApi": "chat",
@@ -10331,8 +10330,7 @@ func TestVector185WireConformanceToRequestModelIdExplicitPassthrough(t *testing.
           "content": "Hello"
         }
       ]
-    },
-    "warnings": []
+    }
   },
   "operation": "toRequest"
 }`
@@ -10343,54 +10341,7 @@ func TestVector185WireConformanceToRequestModelIdExplicitPassthrough(t *testing.
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector186WireConformanceToRequestModelIdMissingEmbeddingDeprecated(t *testing.T) {
-	vectorJSON := `{
-  "name": "model_id_missing_embedding_deprecated",
-  "description": "§7.0 — OpenAI provider, model.id omitted for embedding: falls back to text-embedding-ada-002 and MUST surface the model_id_missing_embedding_default deprecation warning (becomes model_id_required in 2.3.0).",
-  "stage": "wire",
-  "provider": "openai",
-  "targetApi": "embedding",
-  "input": {
-    "agent": {
-      "model": {
-        "provider": "openai"
-      }
-    },
-    "apiType": "embedding",
-    "messages": [
-      {
-        "role": "user",
-        "content": [
-          {
-            "kind": "text",
-            "value": "Hello world"
-          }
-        ]
-      }
-    ],
-    "tools": [],
-    "options": {},
-    "outputs": []
-  },
-  "expected": {
-    "request_body": {
-      "model": "text-embedding-ada-002",
-      "input": "Hello world"
-    },
-    "warnings": [
-      "model_id_missing_embedding_default"
-    ]
-  },
-  "operation": "toRequest"
-}`
-	var vector map[string]any
-	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
-		t.Fatalf("failed to decode vector: %v", err)
-	}
-	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
-}
-
-func TestVector187WireConformanceToRequestModelIdRequiredAgent(t *testing.T) {
+func TestVector186WireConformanceToRequestModelIdRequiredAgent(t *testing.T) {
 	vectorJSON := `{
   "name": "model_id_required_agent",
   "description": "§7.0 — model.id omitted for apiType agent: MUST fail with model_id_required reporting apiType 'agent' (agent uses the chat wire format).",
@@ -10443,7 +10394,7 @@ func TestVector187WireConformanceToRequestModelIdRequiredAgent(t *testing.T) {
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector188WireConformanceToRequestModelIdRequiredAnthropic(t *testing.T) {
+func TestVector187WireConformanceToRequestModelIdRequiredAnthropic(t *testing.T) {
 	vectorJSON := `{
   "name": "model_id_required_anthropic",
   "description": "§7.0 — Anthropic provider, model.id omitted: MUST fail with model_id_required; no default Claude model.",
@@ -10496,7 +10447,7 @@ func TestVector188WireConformanceToRequestModelIdRequiredAnthropic(t *testing.T)
 	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
 }
 
-func TestVector189WireConformanceToRequestModelIdRequiredChat(t *testing.T) {
+func TestVector188WireConformanceToRequestModelIdRequiredChat(t *testing.T) {
 	vectorJSON := `{
   "name": "model_id_required_chat",
   "description": "§7.0 — model.id omitted for chat: request building MUST fail with model_id_required naming the provider and apiType; no default model is substituted.",
@@ -10539,6 +10490,50 @@ func TestVector189WireConformanceToRequestModelIdRequiredChat(t *testing.T) {
     "provider": "openai",
     "apiType": "chat",
     "message": "model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}`
+	var vector map[string]any
+	if err := json.Unmarshal([]byte(vectorJSON), &vector); err != nil {
+		t.Fatalf("failed to decode vector: %v", err)
+	}
+	vectorrunner.RunVector(t, "WireConformance", "toRequest", vector, vcSeam())
+}
+
+func TestVector189WireConformanceToRequestModelIdRequiredEmbedding(t *testing.T) {
+	vectorJSON := `{
+  "name": "model_id_required_embedding",
+  "description": "§7.0 — OpenAI provider, model.id omitted for embedding: MUST fail with model_id_required like every other apiType; no default embedding model.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "embedding",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "embedding",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello world"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "openai",
+    "apiType": "embedding",
+    "message": "model.id is required for provider 'openai' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
   },
   "operation": "toRequest"
 }`

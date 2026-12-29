@@ -5,7 +5,7 @@ All notable changes to the Prompty C# runtime will be documented here.
 ## [2.2.0] — 2026-12-29
 
 ### ⚠ Behavior change: `model.id` is now required
-Prompty no longer picks a default model. A call whose `.prompty` has no `model.id` (or an empty / whitespace one) now throws `ModelIdRequiredException` (kind `model_id_required`) **before any request is sent**, for every provider (OpenAI, Azure OpenAI / Foundry, Anthropic) and API type. Loading the file still succeeds; the error is raised when the prompt is called (#643). This ships as a minor release on purpose.
+Prompty no longer picks a default model. A call whose `.prompty` has no `model.id` (or an empty / whitespace one) now throws `ModelIdRequiredException` (kind `model_id_required`) **before any request is sent**, for every provider (OpenAI, Azure OpenAI / Foundry, Anthropic) and every API type, **including embeddings** (there is no `text-embedding-ada-002` fallback). Loading the file still succeeds; the error is raised when the prompt is called (#643). This ships as a minor release on purpose.
 
 **How to fix your `.prompty`:** set `model.id` explicitly. For Azure OpenAI and Foundry, use your deployment name.
 
@@ -15,10 +15,8 @@ model:
   provider: openai
 ```
 
-**Embeddings deprecation:** OpenAI embedding calls without `model.id` still fall back to `text-embedding-ada-002` and emit a `model_id_missing_embedding_default` deprecation warning (written to stderr). **This fallback becomes an error in 2.3.0.** Azure OpenAI / Foundry embeddings have no fallback.
-
 ### Changed
-- Default models for OpenAI chat, agent, Responses and image calls, and the Anthropic default model, are removed (#643)
+- Default models for OpenAI chat, agent, Responses, embedding and image calls, and the Anthropic default model, are removed (#643)
 - Chat Completions now sends `reasoningEffort` as `reasoning_effort`; it was previously never sent (#643)
 
 ### Fixed

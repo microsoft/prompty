@@ -22,7 +22,7 @@ public struct OpenAIExecutor: Executor {
   // MARK: - Execute
 
   public func execute(agent: Agent, messages: [Message]) async throws -> Any {
-    ModelSelectionWarnings.emit(try agent.selectModel())
+    _ = try agent.selectModel()
     let config = try OpenAIConfig.resolve(agent)
     let (path, body) = try OpenAIExecutor.request(agent, messages: messages)
     return try await send(config.request(path: path, body: body))
@@ -53,7 +53,7 @@ public struct OpenAIExecutor: Executor {
   /// Returns a ``RawChunkStream``; decoding into `StreamChunk` values is the
   /// processor's job, matching every other Agent runtime.
   public func executeStream(agent: Agent, messages: [Message]) async throws -> Any {
-    ModelSelectionWarnings.emit(try agent.selectModel())
+    _ = try agent.selectModel()
     let config = try OpenAIConfig.resolve(agent)
     var (path, body) = try OpenAIExecutor.request(agent, messages: messages)
     OpenAIWire.enableStreaming(&body, apiType: agent.apiTypeName)

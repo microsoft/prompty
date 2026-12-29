@@ -423,7 +423,7 @@ func wireInvoke(input any, _ Context) (any, error) {
 		return nil, err
 	}
 	typed["provider"] = provider
-	body, warnings, err := prompty.BuildWireRequestWithWarnings(typed)
+	body, err := prompty.BuildWireRequest(typed)
 	if err != nil {
 		var required *prompty.ModelIDRequiredError
 		if errors.As(err, &required) {
@@ -436,7 +436,7 @@ func wireInvoke(input any, _ Context) (any, error) {
 		}
 		return nil, err
 	}
-	return map[string]any{"request_body": body, "warnings": warnings}, nil
+	return map[string]any{"request_body": body}, nil
 }
 
 // -----------------------------------------------------------------------------

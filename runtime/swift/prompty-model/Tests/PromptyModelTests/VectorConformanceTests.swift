@@ -1874,8 +1874,8 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector184WireConformanceToRequestModelIdExplicitEmbeddingNoWarning() async throws {
-    guard let vectorData = "{\"name\":\"model_id_explicit_embedding_no_warning\",\"description\":\"\u{a7}7.0 \u{2014} explicit model.id for embedding is sent verbatim and MUST NOT warn.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"model_id\":\"my-embedding-deployment\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-embedding-deployment\",\"input\":\"Hello world\"},\"warnings\":[]},\"operation\":\"toRequest\"}".data(using: .utf8),
+  func testVector184WireConformanceToRequestModelIdExplicitEmbedding() async throws {
+    guard let vectorData = "{\"name\":\"model_id_explicit_embedding\",\"description\":\"\u{a7}7.0 \u{2014} explicit model.id for embedding is sent verbatim.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"model_id\":\"my-embedding-deployment\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-embedding-deployment\",\"input\":\"Hello world\"}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
       XCTFail("failed to parse embedded vector")
@@ -1885,7 +1885,7 @@ final class VectorConformanceTests: XCTestCase {
   }
 
   func testVector185WireConformanceToRequestModelIdExplicitPassthrough() async throws {
-    guard let vectorData = "{\"name\":\"model_id_explicit_passthrough\",\"description\":\"\u{a7}7.0 \u{2014} an explicit model.id (any deployment name) is sent verbatim with no warnings.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":\"Be helpful\"},{\"role\":\"user\",\"content\":\"Hello\"}]},\"warnings\":[]},\"operation\":\"toRequest\"}".data(using: .utf8),
+    guard let vectorData = "{\"name\":\"model_id_explicit_passthrough\",\"description\":\"\u{a7}7.0 \u{2014} an explicit model.id (any deployment name) is sent verbatim.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":\"Be helpful\"},{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
       XCTFail("failed to parse embedded vector")
@@ -1894,17 +1894,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector186WireConformanceToRequestModelIdMissingEmbeddingDeprecated() async throws {
-    guard let vectorData = "{\"name\":\"model_id_missing_embedding_deprecated\",\"description\":\"\u{a7}7.0 \u{2014} OpenAI provider, model.id omitted for embedding: falls back to text-embedding-ada-002 and MUST surface the model_id_missing_embedding_default deprecation warning (becomes model_id_required in 2.3.0).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"text-embedding-ada-002\",\"input\":\"Hello world\"},\"warnings\":[\"model_id_missing_embedding_default\"]},\"operation\":\"toRequest\"}".data(using: .utf8),
-      let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
-    else {
-      XCTFail("failed to parse embedded vector")
-      return
-    }
-    _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
-  }
-
-  func testVector187WireConformanceToRequestModelIdRequiredAgent() async throws {
+  func testVector186WireConformanceToRequestModelIdRequiredAgent() async throws {
     guard let vectorData = "{\"name\":\"model_id_required_agent\",\"description\":\"\u{a7}7.0 \u{2014} model.id omitted for apiType agent: MUST fail with model_id_required reporting apiType 'agent' (agent uses the chat wire format).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"agent\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"agent\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"agent\",\"message\":\"model.id is required for provider 'openai' apiType 'agent'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1914,7 +1904,7 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector188WireConformanceToRequestModelIdRequiredAnthropic() async throws {
+  func testVector187WireConformanceToRequestModelIdRequiredAnthropic() async throws {
     guard let vectorData = "{\"name\":\"model_id_required_anthropic\",\"description\":\"\u{a7}7.0 \u{2014} Anthropic provider, model.id omitted: MUST fail with model_id_required; no default Claude model.\",\"stage\":\"wire\",\"provider\":\"anthropic\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"anthropic\"}},\"apiType\":\"chat\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"anthropic\",\"apiType\":\"chat\",\"message\":\"model.id is required for provider 'anthropic' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
@@ -1924,8 +1914,18 @@ final class VectorConformanceTests: XCTestCase {
     _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
   }
 
-  func testVector189WireConformanceToRequestModelIdRequiredChat() async throws {
+  func testVector188WireConformanceToRequestModelIdRequiredChat() async throws {
     guard let vectorData = "{\"name\":\"model_id_required_chat\",\"description\":\"\u{a7}7.0 \u{2014} model.id omitted for chat: request building MUST fail with model_id_required naming the provider and apiType; no default model is substituted.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"chat\",\"message\":\"model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}".data(using: .utf8),
+      let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
+    else {
+      XCTFail("failed to parse embedded vector")
+      return
+    }
+    _ = await VectorRunner.runVector(contract: "WireConformance", operation: "toRequest", vector: vector, sync: false, seam: seam())
+  }
+
+  func testVector189WireConformanceToRequestModelIdRequiredEmbedding() async throws {
+    guard let vectorData = "{\"name\":\"model_id_required_embedding\",\"description\":\"\u{a7}7.0 \u{2014} OpenAI provider, model.id omitted for embedding: MUST fail with model_id_required like every other apiType; no default embedding model.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"embedding\",\"message\":\"model.id is required for provider 'openai' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}".data(using: .utf8),
       let vector = try JSONSerialization.jsonObject(with: vectorData) as? [String: Any]
     else {
       XCTFail("failed to parse embedded vector")

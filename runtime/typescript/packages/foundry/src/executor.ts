@@ -22,7 +22,7 @@ import {
 } from "@prompty/core";
 import {
   getConnection,
-  resolveModelIdForCall,
+  selectModelId,
   traceSpan,
   sanitizeValue,
 } from "@prompty/core";
@@ -61,7 +61,7 @@ export class FoundryExecutor extends OpenAIExecutor {
 
       const apiType = agent.model?.apiType ?? "chat";
       // Select the model before any client/auth setup (spec §7.0).
-      resolveModelIdForCall(agent, apiType, "foundry");
+      selectModelId(agent, apiType, "foundry");
 
       const client = this.resolveClient(agent);
       const clientName = client.constructor?.name ?? "OpenAI";

@@ -25,7 +25,7 @@ public enum AnthropicWire {
   /// every other message becomes a typed content-block array.
   public static func chatArgs(_ agent: Agent, messages: [Message]) throws -> [String: Any] {
     var body: [String: Any] = [
-      "model": try agent.selectModel(apiType: agent.apiTypeName == "agent" ? "agent" : "chat").id
+      "model": try agent.selectModel(apiType: agent.apiTypeName == "agent" ? "agent" : "chat")
     ]
 
     let system = extractSystem(messages)

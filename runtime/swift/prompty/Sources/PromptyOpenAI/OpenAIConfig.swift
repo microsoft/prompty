@@ -46,7 +46,7 @@ struct OpenAIConfig {
       )
     }
 
-    let model = try agent.selectModel().id
+    let model = try agent.selectModel()
 
     guard let url = URL(string: endpoint.hasSuffix("/") ? String(endpoint.dropLast()) : endpoint)
     else {

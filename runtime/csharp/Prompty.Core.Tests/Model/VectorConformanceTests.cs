@@ -10499,12 +10499,12 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector184WireConformanceToRequestModelIdExplicitEmbeddingNoWarning()
+    public async Task Vector184WireConformanceToRequestModelIdExplicitEmbedding()
     {
         string vectorJson = """
 {
-  "name": "model_id_explicit_embedding_no_warning",
-  "description": "\u00a77.0 \u2014 explicit model.id for embedding is sent verbatim and MUST NOT warn.",
+  "name": "model_id_explicit_embedding",
+  "description": "\u00a77.0 \u2014 explicit model.id for embedding is sent verbatim.",
   "stage": "wire",
   "provider": "openai",
   "targetApi": "embedding",
@@ -10535,8 +10535,7 @@ public class VectorConformanceTests
     "request_body": {
       "model": "my-embedding-deployment",
       "input": "Hello world"
-    },
-    "warnings": []
+    }
   },
   "operation": "toRequest"
 }
@@ -10551,7 +10550,7 @@ public class VectorConformanceTests
         string vectorJson = """
 {
   "name": "model_id_explicit_passthrough",
-  "description": "\u00a77.0 \u2014 an explicit model.id (any deployment name) is sent verbatim with no warnings.",
+  "description": "\u00a77.0 \u2014 an explicit model.id (any deployment name) is sent verbatim.",
   "stage": "wire",
   "provider": "openai",
   "targetApi": "chat",
@@ -10600,8 +10599,7 @@ public class VectorConformanceTests
           "content": "Hello"
         }
       ]
-    },
-    "warnings": []
+    }
   },
   "operation": "toRequest"
 }
@@ -10611,55 +10609,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector186WireConformanceToRequestModelIdMissingEmbeddingDeprecated()
-    {
-        string vectorJson = """
-{
-  "name": "model_id_missing_embedding_deprecated",
-  "description": "\u00a77.0 \u2014 OpenAI provider, model.id omitted for embedding: falls back to text-embedding-ada-002 and MUST surface the model_id_missing_embedding_default deprecation warning (becomes model_id_required in 2.3.0).",
-  "stage": "wire",
-  "provider": "openai",
-  "targetApi": "embedding",
-  "input": {
-    "agent": {
-      "model": {
-        "provider": "openai"
-      }
-    },
-    "apiType": "embedding",
-    "messages": [
-      {
-        "role": "user",
-        "content": [
-          {
-            "kind": "text",
-            "value": "Hello world"
-          }
-        ]
-      }
-    ],
-    "tools": [],
-    "options": {},
-    "outputs": []
-  },
-  "expected": {
-    "request_body": {
-      "model": "text-embedding-ada-002",
-      "input": "Hello world"
-    },
-    "warnings": [
-      "model_id_missing_embedding_default"
-    ]
-  },
-  "operation": "toRequest"
-}
-""";
-        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
-        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
-    }
-
-    [Fact]
-    public async Task Vector187WireConformanceToRequestModelIdRequiredAgent()
+    public async Task Vector186WireConformanceToRequestModelIdRequiredAgent()
     {
         string vectorJson = """
 {
@@ -10713,7 +10663,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector188WireConformanceToRequestModelIdRequiredAnthropic()
+    public async Task Vector187WireConformanceToRequestModelIdRequiredAnthropic()
     {
         string vectorJson = """
 {
@@ -10767,7 +10717,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector189WireConformanceToRequestModelIdRequiredChat()
+    public async Task Vector188WireConformanceToRequestModelIdRequiredChat()
     {
         string vectorJson = """
 {
@@ -10812,6 +10762,51 @@ public class VectorConformanceTests
     "provider": "openai",
     "apiType": "chat",
     "message": "model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
+  },
+  "operation": "toRequest"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toRequest", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector189WireConformanceToRequestModelIdRequiredEmbedding()
+    {
+        string vectorJson = """
+{
+  "name": "model_id_required_embedding",
+  "description": "\u00a77.0 \u2014 OpenAI provider, model.id omitted for embedding: MUST fail with model_id_required like every other apiType; no default embedding model.",
+  "stage": "wire",
+  "provider": "openai",
+  "targetApi": "embedding",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "openai"
+      }
+    },
+    "apiType": "embedding",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "kind": "text",
+            "value": "Hello world"
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "outputs": []
+  },
+  "expectedError": {
+    "kind": "model_id_required",
+    "provider": "openai",
+    "apiType": "embedding",
+    "message": "model.id is required for provider 'openai' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
   },
   "operation": "toRequest"
 }

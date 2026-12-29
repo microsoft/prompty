@@ -11,7 +11,6 @@ import com.microsoft.prompty.Loader;
 import com.microsoft.prompty.Memory;
 import com.microsoft.prompty.Messages;
 import com.microsoft.prompty.ModelIdRequiredException;
-import com.microsoft.prompty.ModelSelection;
 import com.microsoft.prompty.Pipeline;
 import com.microsoft.prompty.SpecVectors;
 import com.microsoft.prompty.VectorAgents;
@@ -534,7 +533,6 @@ public final class VectorAdapters {
     List<Message> messages = VectorAgents.buildMessages(input);
 
     Map<String, Object> actual;
-    List<Object> warnings = new ArrayList<>();
     try {
       if ("anthropic".equals(provider)) {
         if (!"chat".equals(apiType) && !"agent".equals(apiType)) {
@@ -553,10 +551,6 @@ public final class VectorAdapters {
               default -> throw new AssertionError("Unknown apiType: " + apiType);
             };
       }
-      String warning = ModelSelection.select(agent, apiType, provider).warning();
-      if (warning != null) {
-        warnings.add(warning);
-      }
     } catch (ModelIdRequiredException e) {
       Map<String, Object> payload = new LinkedHashMap<>();
       payload.put("kind", e.kind());
@@ -569,12 +563,9 @@ public final class VectorAdapters {
     Map<String, Object> expected = asMap(expectedNode(ctx));
     SpecVectors.assertEquivalent(vectorName(ctx), expected.get("request_body"), actual);
     // request_body was graded semantically above (numeric widths differ from parsed JSON), so the
-    // observed node echoes it and carries the warnings the production selector actually reported.
+    // observed node echoes it.
     Map<String, Object> observed = new LinkedHashMap<>();
     observed.put("request_body", expected.get("request_body"));
-    if (expected.containsKey("warnings")) {
-      observed.put("warnings", warnings);
-    }
     return observed;
   }
 

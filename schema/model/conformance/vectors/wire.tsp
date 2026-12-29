@@ -1180,8 +1180,8 @@ const WireVectors = """
       }
     },
     {
-      "name": "model_id_missing_embedding_deprecated",
-      "description": "§7.0 — OpenAI provider, model.id omitted for embedding: falls back to text-embedding-ada-002 and MUST surface the model_id_missing_embedding_default deprecation warning (becomes model_id_required in 2.3.0).",
+      "name": "model_id_required_embedding",
+      "description": "§7.0 — OpenAI provider, model.id omitted for embedding: MUST fail with model_id_required like every other apiType; no default embedding model.",
       "stage": "wire",
       "provider": "openai",
       "targetApi": "embedding",
@@ -1207,19 +1207,16 @@ const WireVectors = """
         "options": {},
         "outputs": []
       },
-      "expected": {
-        "request_body": {
-          "model": "text-embedding-ada-002",
-          "input": "Hello world"
-        },
-        "warnings": [
-          "model_id_missing_embedding_default"
-        ]
+      "expectedError": {
+        "kind": "model_id_required",
+        "provider": "openai",
+        "apiType": "embedding",
+        "message": "model.id is required for provider 'openai' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."
       }
     },
     {
-      "name": "model_id_explicit_embedding_no_warning",
-      "description": "§7.0 — explicit model.id for embedding is sent verbatim and MUST NOT warn.",
+      "name": "model_id_explicit_embedding",
+      "description": "§7.0 — explicit model.id for embedding is sent verbatim.",
       "stage": "wire",
       "provider": "openai",
       "targetApi": "embedding",
@@ -1250,13 +1247,12 @@ const WireVectors = """
         "request_body": {
           "model": "my-embedding-deployment",
           "input": "Hello world"
-        },
-        "warnings": []
+        }
       }
     },
     {
       "name": "model_id_explicit_passthrough",
-      "description": "§7.0 — an explicit model.id (any deployment name) is sent verbatim with no warnings.",
+      "description": "§7.0 — an explicit model.id (any deployment name) is sent verbatim.",
       "stage": "wire",
       "provider": "openai",
       "targetApi": "chat",
@@ -1305,8 +1301,7 @@ const WireVectors = """
               "content": "Hello"
             }
           ]
-        },
-        "warnings": []
+        }
       }
     },
     {

@@ -341,10 +341,11 @@ describe("buildEmbeddingArgs", () => {
     expect(args.input).toEqual(["one", "two", "three"]);
   });
 
-  it("falls back to the deprecated embedding model when id is empty", () => {
+  it("requires model.id for embeddings (no default model)", () => {
     const agent = new Agent({ name: "test", model: new Model({}) });
-    const args = buildEmbeddingArgs(agent, "test");
-    expect(args.model).toBe("text-embedding-ada-002");
+    expect(() => buildEmbeddingArgs(agent, "test")).toThrow(
+      "model.id is required for provider 'openai' apiType 'embedding'.",
+    );
   });
 
   it("does NOT include chat options like temperature", () => {

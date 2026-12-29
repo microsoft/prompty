@@ -4,13 +4,7 @@ export * from "./registry.js";
 export * from "./connections.js";
 export { load, defaultSaveContext, type LoadOptions } from "./loader.js";
 export { PromptyLoadError, type LoadErrorKind } from "./errors.js";
-export {
-  MODEL_ID_MISSING_EMBEDDING_DEFAULT,
-  ModelIdRequiredError,
-  selectModelId,
-  resolveModelIdForCall,
-  type ModelSelection,
-} from "./model-selection.js";
+export { ModelIdRequiredError, selectModelId } from "./model-selection.js";
 export {
   isTrustedEndpoint,
   checkConnectionTrust,

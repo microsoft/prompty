@@ -1197,21 +1197,15 @@ describe("callable vector conformance", () => {
     ) as Record<string, unknown>;
     await runVector("WireConformance", "toRequest", vector, false, seam);
   });
-  it("WireConformance.toRequest:model_id_explicit_embedding_no_warning", async () => {
+  it("WireConformance.toRequest:model_id_explicit_embedding", async () => {
     const vector = JSON.parse(
-      '{"name":"model_id_explicit_embedding_no_warning","description":"§7.0 — explicit model.id for embedding is sent verbatim and MUST NOT warn.","stage":"wire","provider":"openai","targetApi":"embedding","input":{"agent":{"model":{"provider":"openai"}},"apiType":"embedding","model_id":"my-embedding-deployment","messages":[{"role":"user","content":[{"kind":"text","value":"Hello world"}]}],"tools":[],"options":{},"outputs":[]},"expected":{"request_body":{"model":"my-embedding-deployment","input":"Hello world"},"warnings":[]},"operation":"toRequest"}',
+      '{"name":"model_id_explicit_embedding","description":"§7.0 — explicit model.id for embedding is sent verbatim.","stage":"wire","provider":"openai","targetApi":"embedding","input":{"agent":{"model":{"provider":"openai"}},"apiType":"embedding","model_id":"my-embedding-deployment","messages":[{"role":"user","content":[{"kind":"text","value":"Hello world"}]}],"tools":[],"options":{},"outputs":[]},"expected":{"request_body":{"model":"my-embedding-deployment","input":"Hello world"}},"operation":"toRequest"}',
     ) as Record<string, unknown>;
     await runVector("WireConformance", "toRequest", vector, false, seam);
   });
   it("WireConformance.toRequest:model_id_explicit_passthrough", async () => {
     const vector = JSON.parse(
-      '{"name":"model_id_explicit_passthrough","description":"§7.0 — an explicit model.id (any deployment name) is sent verbatim with no warnings.","stage":"wire","provider":"openai","targetApi":"chat","input":{"agent":{"model":{"provider":"openai"}},"apiType":"chat","model_id":"my-deployment","messages":[{"role":"system","content":[{"kind":"text","value":"Be helpful"}]},{"role":"user","content":[{"kind":"text","value":"Hello"}]}],"tools":[],"options":{},"outputs":[]},"expected":{"request_body":{"model":"my-deployment","messages":[{"role":"system","content":"Be helpful"},{"role":"user","content":"Hello"}]},"warnings":[]},"operation":"toRequest"}',
-    ) as Record<string, unknown>;
-    await runVector("WireConformance", "toRequest", vector, false, seam);
-  });
-  it("WireConformance.toRequest:model_id_missing_embedding_deprecated", async () => {
-    const vector = JSON.parse(
-      '{"name":"model_id_missing_embedding_deprecated","description":"§7.0 — OpenAI provider, model.id omitted for embedding: falls back to text-embedding-ada-002 and MUST surface the model_id_missing_embedding_default deprecation warning (becomes model_id_required in 2.3.0).","stage":"wire","provider":"openai","targetApi":"embedding","input":{"agent":{"model":{"provider":"openai"}},"apiType":"embedding","messages":[{"role":"user","content":[{"kind":"text","value":"Hello world"}]}],"tools":[],"options":{},"outputs":[]},"expected":{"request_body":{"model":"text-embedding-ada-002","input":"Hello world"},"warnings":["model_id_missing_embedding_default"]},"operation":"toRequest"}',
+      '{"name":"model_id_explicit_passthrough","description":"§7.0 — an explicit model.id (any deployment name) is sent verbatim.","stage":"wire","provider":"openai","targetApi":"chat","input":{"agent":{"model":{"provider":"openai"}},"apiType":"chat","model_id":"my-deployment","messages":[{"role":"system","content":[{"kind":"text","value":"Be helpful"}]},{"role":"user","content":[{"kind":"text","value":"Hello"}]}],"tools":[],"options":{},"outputs":[]},"expected":{"request_body":{"model":"my-deployment","messages":[{"role":"system","content":"Be helpful"},{"role":"user","content":"Hello"}]}},"operation":"toRequest"}',
     ) as Record<string, unknown>;
     await runVector("WireConformance", "toRequest", vector, false, seam);
   });
@@ -1230,6 +1224,12 @@ describe("callable vector conformance", () => {
   it("WireConformance.toRequest:model_id_required_chat", async () => {
     const vector = JSON.parse(
       '{"name":"model_id_required_chat","description":"§7.0 — model.id omitted for chat: request building MUST fail with model_id_required naming the provider and apiType; no default model is substituted.","stage":"wire","provider":"openai","targetApi":"chat","input":{"agent":{"model":{"provider":"openai"}},"apiType":"chat","messages":[{"role":"system","content":[{"kind":"text","value":"Be helpful"}]},{"role":"user","content":[{"kind":"text","value":"Hello"}]}],"tools":[],"options":{},"outputs":[]},"expectedError":{"kind":"model_id_required","provider":"openai","apiType":"chat","message":"model.id is required for provider \'openai\' apiType \'chat\'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."},"operation":"toRequest"}',
+    ) as Record<string, unknown>;
+    await runVector("WireConformance", "toRequest", vector, false, seam);
+  });
+  it("WireConformance.toRequest:model_id_required_embedding", async () => {
+    const vector = JSON.parse(
+      '{"name":"model_id_required_embedding","description":"§7.0 — OpenAI provider, model.id omitted for embedding: MUST fail with model_id_required like every other apiType; no default embedding model.","stage":"wire","provider":"openai","targetApi":"embedding","input":{"agent":{"model":{"provider":"openai"}},"apiType":"embedding","messages":[{"role":"user","content":[{"kind":"text","value":"Hello world"}]}],"tools":[],"options":{},"outputs":[]},"expectedError":{"kind":"model_id_required","provider":"openai","apiType":"embedding","message":"model.id is required for provider \'openai\' apiType \'embedding\'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name)."},"operation":"toRequest"}',
     ) as Record<string, unknown>;
     await runVector("WireConformance", "toRequest", vector, false, seam);
   });

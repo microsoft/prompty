@@ -22,7 +22,7 @@ public struct AnthropicExecutor: Executor {
   }
 
   public func execute(agent: Agent, messages: [Message]) async throws -> Any {
-    ModelSelectionWarnings.emit(try agent.selectModel())
+    _ = try agent.selectModel()
     let apiType = agent.apiTypeName
     guard apiType == "chat" || apiType == "agent" else {
       throw InvokerError.execution(

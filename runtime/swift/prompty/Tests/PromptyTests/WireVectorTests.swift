@@ -62,9 +62,6 @@ final class WireVectorTests: XCTestCase {
           OpenAIWire.enableStreaming(&body, apiType: apiType)
         }
 
-        if let expectedWarnings = expected["warnings"] {
-          try expectEqual(try agent.selectModel().warnings, expectedWarnings, "warnings")
-        }
         guard let expectedBody = expected["request_body"] else { continue }
         try expectEqual(body, expectedBody, "request_body")
       } catch {

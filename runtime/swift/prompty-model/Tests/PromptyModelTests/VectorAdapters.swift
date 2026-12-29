@@ -328,8 +328,7 @@ enum VectorAdapters {
     var object = input as? [String: Any] ?? [:]
     object["provider"] = try seamDiscriminator(object, "model", "provider")
     do {
-      let (body, selection) = try buildWireRequestWithSelection(object)
-      return ["request_body": body, "warnings": selection.warnings]
+      return ["request_body": try buildWireRequest(object)]
     } catch let error as ModelIdRequiredError {
       throw VectorError(error.message, payload: error.payload)
     }

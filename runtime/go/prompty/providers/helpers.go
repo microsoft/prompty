@@ -79,17 +79,9 @@ func Provider(agent prompty.Agent, fallback string) string {
 
 // SelectModelID runs the spec §7.0 model selection for agent at call time,
 // before any client, auth, or URL setup. It returns a
-// *prompty.ModelIDRequiredError when the id is missing (with no deprecated
-// fallback) and emits the deprecated-embedding warning when one applies.
+// *prompty.ModelIDRequiredError when the id is missing, for every apiType.
 func SelectModelID(agent prompty.Agent, providerKey string) (string, error) {
-	id, warning, err := prompty.SelectModelID(Provider(agent, providerKey), APIType(agent), ModelID(agent))
-	if err != nil {
-		return "", err
-	}
-	if warning != "" {
-		prompty.EmitModelWarning(warning)
-	}
-	return id, nil
+	return prompty.SelectModelID(Provider(agent, providerKey), APIType(agent), ModelID(agent))
 }
 
 // HasOutputs reports whether the agent declared structured outputs.

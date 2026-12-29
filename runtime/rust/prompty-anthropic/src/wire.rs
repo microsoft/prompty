@@ -86,7 +86,7 @@ pub fn build_chat_args(agent: &Agent, messages: &[Message]) -> Result<Value, Sch
 
     // Model ID (spec §7.0 — explicit, no default Claude model)
     let api_type = prompty::model_access::model_api_type(&agent.model);
-    body.insert("model".into(), json!(select_model_id(agent, &api_type)?.id));
+    body.insert("model".into(), json!(select_model_id(agent, &api_type)?));
 
     // Extract system messages → top-level `system` field
     let system_text = extract_system(messages);

@@ -1275,14 +1275,7 @@ fn wire_to_request_adapter(input: &Value, _ctx: &Context) -> Result<Value, Vecto
         other => return Err(VectorError::new(format!("unsupported provider: {other}"))),
     };
 
-    // The request built, so selection succeeded; surface its warning codes.
-    let warnings: Vec<&str> = prompty::model_selection::select_model_id(&agent, api_type)
-        .map_err(|e| model_id_required_error(&e))?
-        .warning
-        .into_iter()
-        .collect();
-
-    Ok(json!({ "request_body": request_body, "warnings": warnings }))
+    Ok(json!({ "request_body": request_body }))
 }
 
 fn model_id_required_error(error: &prompty::model_selection::ModelIdRequiredError) -> VectorError {

@@ -93,7 +93,7 @@ public final class Wire {
 
   private static String modelId(Agent agent) {
     String apiType = agent == null || agent.model == null ? null : agent.model.apiType;
-    return ModelSelection.select(agent, "agent".equals(apiType) ? "agent" : "chat", "anthropic").id();
+    return ModelSelection.select(agent, "agent".equals(apiType) ? "agent" : "chat", "anthropic");
   }
 
   // -------------------------------------------------------- messages

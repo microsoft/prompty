@@ -167,7 +167,7 @@ fn selected_model_id(agent: &Agent, wire_api_type: &str) -> Result<String, Model
         ("chat", "agent") => "agent",
         _ => wire_api_type,
     };
-    select_model_id(agent, api_type).map(|selection| selection.id)
+    select_model_id(agent, api_type)
 }
 
 /// Build the full request body for a chat completions call.
