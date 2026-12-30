@@ -161,6 +161,39 @@ public class AnthropicExecutorTests
     }
 
     [Fact]
+    public void BuildRequestBody_RebuiltToolRound_SendsToolUseAndToolResultBlocks()
+    {
+        // Without a usable raw response the formatter rebuilds the blocks; the request must
+        // still carry them, or Claude never sees its own tool_use and loops forever.
+        var executor = new Anthropic.AnthropicExecutor();
+        var agent = TestHelpers.CreateAgent(provider: "anthropic");
+        var toolCalls = new List<ToolCall>
+        {
+            new() { Id = "toolu_1", Name = "get_weather", Arguments = """{"city":"Seattle"}""" },
+        };
+
+        var messages = executor.FormatToolMessages("raw", toolCalls, ["72F"], "Checking.");
+        var body = executor.BuildRequestBody(agent, messages, stream: false);
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(body["messages"]);
+
+        Assert.Equal(2, json.GetArrayLength());
+        var assistant = json[0];
+        Assert.Equal("assistant", assistant.GetProperty("role").GetString());
+        var blocks = assistant.GetProperty("content");
+        Assert.Equal("text", blocks[0].GetProperty("type").GetString());
+        Assert.Equal("tool_use", blocks[1].GetProperty("type").GetString());
+        Assert.Equal("toolu_1", blocks[1].GetProperty("id").GetString());
+        Assert.Equal("Seattle", blocks[1].GetProperty("input").GetProperty("city").GetString());
+
+        var user = json[1];
+        Assert.Equal("user", user.GetProperty("role").GetString());
+        var result = Assert.Single(user.GetProperty("content").EnumerateArray());
+        Assert.Equal("tool_result", result.GetProperty("type").GetString());
+        Assert.Equal("toolu_1", result.GetProperty("tool_use_id").GetString());
+        Assert.Equal("72F", result.GetProperty("content").GetString());
+    }
+
+    [Fact]
     public async Task ExecuteAsync_AdditionalPropertiesStream_FromPromptyFile_Streams()
     {
         const string sse =
