@@ -23,6 +23,9 @@ model:
 - Delegated OpenAI Responses turns commit the final assistant message to the turn transcript (#610)
 - `strict: false` is honored, strict mode rejects role markers without a nonce, and nested tool-argument objects are no longer returned as raw strings (#640)
 - Avoid ReDoS when stripping code fences from tool arguments (#585)
+- `options.additionalProperties.stream: true` now streams, matching the other runtimes; previously only `Metadata["stream"]` did (#655)
+- A single embedding input is sent as a string rather than a one-element array (spec §7.2); the return type is still `OpenAIEmbeddingCollection` (#655)
+- The Anthropic agent loop sends `tool_use` and `tool_result` blocks, and replays the response's original content blocks; previously tool turns went out as empty text and the loop ran until it hit its iteration cap (#655)
 
 ### Security
 - Bump YamlDotNet to patch a vulnerable dependency (#626)

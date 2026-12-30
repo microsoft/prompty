@@ -29,6 +29,8 @@ model:
 * commit the final assistant message on delegated Responses turns ([#610](https://github.com/microsoft/prompty/pull/610)) ([1d94fba](https://github.com/microsoft/prompty/commit/1d94fbaf140062a41e9c6cf57120bbc7fb237da1))
 * **python:** avoid ReDoS when stripping fences from tool arguments ([#582](https://github.com/microsoft/prompty/pull/582)) ([b4582f0](https://github.com/microsoft/prompty/commit/b4582f03862a188e9fd75ed9941a0ce24df6d2d5)), closes [#581](https://github.com/microsoft/prompty/issues/581)
 * **python:** keep role attributes in strict mode ([#632](https://github.com/microsoft/prompty/pull/632)) ([943beb1](https://github.com/microsoft/prompty/commit/943beb134efdd0ddefbaf5097a0efc06937182e4))
+* **python:** `invoke()` / `run()` on an embedding prompty returns the plain vector (or list of vectors) instead of raising `TypeError: Message is not JSON serializable` ([#655](https://github.com/microsoft/prompty/pull/655))
+* **python:** Anthropic tool turns replay the response's original content blocks, so `thinking` blocks (with signatures) and interleaved text are no longer dropped ([#655](https://github.com/microsoft/prompty/pull/655))
 
 ## [2.1.3](https://github.com/microsoft/prompty/compare/python/2.1.2...python/2.1.3) (2026-12-26)
 

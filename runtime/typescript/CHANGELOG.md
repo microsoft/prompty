@@ -23,6 +23,9 @@ model:
 - Strict-mode `preRender` keeps authored role attributes, with the nonce appended last (#640)
 - Nunjucks renderer follows Jinja2 truthiness and filter coercion: empty lists and maps are falsy (#584)
 - Avoid ReDoS when stripping code fences from tool arguments (#585)
+- `@prompty/anthropic` ESM build loads `@anthropic-ai/sdk` with a dynamic `import()` instead of failing with `Dynamic require of "@anthropic-ai/sdk"` (#655)
+- Embedding calls send each message's text as one input and skip messages without text; previously empty strings or per-part inputs were sent (#655)
+- Anthropic tool turns replay the response's original content blocks, so `thinking` blocks (with signatures) and interleaved text are no longer dropped (#655)
 
 ## [2.1.3] — 2026-12-26
 
