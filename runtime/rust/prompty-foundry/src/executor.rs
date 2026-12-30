@@ -35,7 +35,7 @@ pub struct FoundryExecutor;
 impl Executor for FoundryExecutor {
     async fn execute(&self, agent: &Agent, messages: &[Message]) -> Result<Value, InvokerError> {
         let api_type = prompty::model_access::model_api_type(&agent.model);
-        prompty::model_selection::resolve_model_id(agent, &api_type)?;
+        prompty::model_selection::select_model_id(agent, &api_type)?;
 
         let body = match api_type.as_str() {
             "chat" | "agent" => wire::build_chat_args(agent, messages)?,
@@ -96,7 +96,7 @@ impl Executor for FoundryExecutor {
         messages: &[Message],
     ) -> Result<std::pin::Pin<Box<dyn futures::Stream<Item = Value> + Send>>, InvokerError> {
         let api_type = prompty::model_access::model_api_type(&agent.model);
-        prompty::model_selection::resolve_model_id(agent, &api_type)?;
+        prompty::model_selection::select_model_id(agent, &api_type)?;
         if api_type != "chat" && api_type != "agent" {
             return Err(InvokerError::Execute(
                 format!("Foundry streaming only supports apiType 'chat', got: {api_type}").into(),
@@ -273,7 +273,7 @@ fn strip_project_path(endpoint: &str) -> String {
 /// Extract the deployment name (`model.id`) via the shared selector (spec §7.0).
 /// There is no environment-variable or connection fallback.
 fn get_deployment(agent: &Agent, api_type: &str) -> Result<String, InvokerError> {
-    Ok(prompty::model_selection::select_model_id(agent, api_type)?.id)
+    Ok(prompty::model_selection::select_model_id(agent, api_type)?)
 }
 
 /// Get the API version, defaulting to the latest preview.

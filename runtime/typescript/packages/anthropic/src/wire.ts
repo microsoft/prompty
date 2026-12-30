@@ -127,7 +127,7 @@ export function buildChatArgs(
   messages: Message[],
   apiType = "chat",
 ): Record<string, unknown> {
-  const model = selectModelId(agent, apiType, "anthropic").id;
+  const model = selectModelId(agent, apiType, "anthropic");
 
   // Separate system messages from conversation messages
   const systemParts: string[] = [];

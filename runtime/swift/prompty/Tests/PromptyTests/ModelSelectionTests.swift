@@ -10,21 +10,6 @@ import XCTest
 /// Model selection on the executor path (spec §7.0).
 final class ModelSelectionTests: XCTestCase {
 
-  private final class Captured: @unchecked Sendable {
-    private let lock = NSLock()
-    private var codes: [String] = []
-    func append(_ code: String) {
-      lock.lock()
-      defer { lock.unlock() }
-      codes.append(code)
-    }
-    var all: [String] {
-      lock.lock()
-      defer { lock.unlock() }
-      return codes
-    }
-  }
-
   private func agent(apiType: String, id: String? = nil) throws -> Agent {
     var model: [String: Any] = [
       "provider": "openai",
@@ -35,24 +20,17 @@ final class ModelSelectionTests: XCTestCase {
     return try Agent.load(["kind": "prompt", "name": "model-selection", "model": model])
   }
 
-  // Mirrors the first step of every executor: select the model, then emit any warning.
-  private func execute(_ agent: Agent) async -> [String] {
-    let captured = Captured()
-    let previous = ModelSelectionWarnings.handler
-    ModelSelectionWarnings.handler = { code, _ in captured.append(code) }
-    defer { ModelSelectionWarnings.handler = previous }
-    if let selection = try? agent.selectModel() { ModelSelectionWarnings.emit(selection) }
-    return captured.all
+  func testMissingEmbeddingIdThrowsModelIdRequired() async throws {
+    do {
+      _ = try await OpenAIExecutor().execute(agent: try agent(apiType: "embedding"), messages: [])
+      XCTFail("expected ModelIdRequiredError")
+    } catch let error as ModelIdRequiredError {
+      XCTAssertEqual(error, ModelIdRequiredError(provider: "openai", apiType: "embedding"))
+    }
   }
 
-  func testEmbeddingWithoutIdEmitsDeprecationWarning() async throws {
-    let codes = await execute(try agent(apiType: "embedding"))
-    XCTAssertEqual(codes, [modelIdMissingEmbeddingDefaultWarning])
-  }
-
-  func testExplicitEmbeddingIdDoesNotWarn() async throws {
-    let codes = await execute(try agent(apiType: "embedding", id: "text-embedding-3-small"))
-    XCTAssertEqual(codes, [])
+  func testExplicitEmbeddingIdIsSelectedVerbatim() throws {
+    XCTAssertEqual(try agent(apiType: "embedding", id: " text-embedding-3-small ").selectModel(), " text-embedding-3-small ")
   }
 
   func testMissingChatIdThrowsModelIdRequired() async throws {

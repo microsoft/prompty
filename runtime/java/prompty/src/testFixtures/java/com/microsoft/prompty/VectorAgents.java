@@ -145,14 +145,6 @@ public final class VectorAgents {
     Map<String, Object> actual = build.get();
     Map<String, Object> expected = SpecVectors.map(vector, "expected");
     SpecVectors.assertEquivalent(name, expected.get("request_body"), actual);
-    if (expected.containsKey("warnings")) {
-      List<Object> warnings = new ArrayList<>();
-      String warning = ModelSelection.select(agent, apiType, provider).warning();
-      if (warning != null) {
-        warnings.add(warning);
-      }
-      SpecVectors.assertEquivalent(name + " warnings", expected.get("warnings"), warnings);
-    }
   }
 
   /**

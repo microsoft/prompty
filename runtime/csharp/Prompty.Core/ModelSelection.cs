@@ -31,59 +31,23 @@ public sealed class ModelIdRequiredException : InvalidOperationException
     }
 }
 
-/// <summary>Result of <see cref="ModelSelection.SelectModelId"/>.</summary>
-/// <param name="Id">The model id (or deployment name) to send verbatim.</param>
-/// <param name="WarningCode">A deprecation warning code, or <c>null</c> when none applies.</param>
-public readonly record struct ModelSelectionResult(string Id, string? WarningCode);
-
 /// <summary>
-/// Explicit model selection shared by every provider (spec §7.0). No provider may
+/// Explicit model selection shared by every provider (spec §7.0). <c>model.id</c> is
+/// required for every provider and apiType, including embeddings. No provider may
 /// substitute a hard-coded default model or fall back to environment variables.
 /// </summary>
 public static class ModelSelection
 {
-    /// <summary>Warning code for the deprecated OpenAI embedding fallback.</summary>
-    public const string MissingEmbeddingDefaultWarning = "model_id_missing_embedding_default";
-
-    /// <summary>Deprecated embedding fallback; removed in 2.3.0.</summary>
-    private const string DeprecatedEmbeddingModel = "text-embedding-ada-002";
-
     /// <summary>
-    /// Pure selector: return the agent's <c>model.id</c> verbatim, the deprecated OpenAI
-    /// embedding fallback (with a warning code), or throw <see cref="ModelIdRequiredException"/>.
+    /// Return the agent's <c>model.id</c> verbatim, or throw <see cref="ModelIdRequiredException"/>.
+    /// Call before any client, authentication, or URL setup.
     /// </summary>
-    public static ModelSelectionResult SelectModelId(Agent? agent, string apiType)
+    public static string SelectModelId(Agent? agent, string apiType)
     {
         var id = agent?.Model?.Id;
         if (id is not null && id.Trim().Length > 0)
-            return new ModelSelectionResult(id, null);
+            return id;
 
-        var provider = agent?.Model?.Provider ?? string.Empty;
-        if (apiType == "embedding" && provider == "openai")
-            return new ModelSelectionResult(DeprecatedEmbeddingModel, MissingEmbeddingDefaultWarning);
-
-        throw new ModelIdRequiredException(provider, apiType);
+        throw new ModelIdRequiredException(agent?.Model?.Provider ?? string.Empty, apiType);
     }
-
-    /// <summary>
-    /// Select the model id for an actual call and emit any deprecation warning to stderr.
-    /// Call before any client, authentication, or URL setup.
-    /// </summary>
-    public static string ResolveForCall(Agent? agent, string apiType)
-    {
-        var (id, warning) = SelectModelId(agent, apiType);
-        if (warning is not null)
-            Console.Error.WriteLine(FormatWarning(warning));
-        return id;
-    }
-
-    /// <summary>Human-readable text for a model-selection warning code.</summary>
-    public static string FormatWarning(string warningCode) => warningCode switch
-    {
-        MissingEmbeddingDefaultWarning =>
-            $"[prompty] warning: {warningCode}: model.id is not set for an OpenAI embedding call; " +
-            $"falling back to '{DeprecatedEmbeddingModel}'. This fallback is deprecated and becomes an error " +
-            "in 2.3.0. Set model.id in the .prompty frontmatter.",
-        _ => $"[prompty] warning: {warningCode}",
-    };
 }

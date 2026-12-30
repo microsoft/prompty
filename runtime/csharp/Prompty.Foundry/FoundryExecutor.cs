@@ -66,7 +66,7 @@ public class FoundryExecutor : OpenAI.OpenAIExecutor
 
         if (!string.IsNullOrEmpty(apiKey))
         {
-            var deployment = ModelSelection.SelectModelId(agent, agent.Model?.ApiType ?? "chat").Id;
+            var deployment = ModelSelection.SelectModelId(agent, agent.Model?.ApiType ?? "chat");
             return CreateApiKeyClient(endpoint, deployment, apiKey);
         }
 

@@ -26,7 +26,6 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-import warnings
 from pathlib import Path
 from typing import Any
 
@@ -386,10 +385,8 @@ def _wire_invoke(input: dict, context: dict) -> Any:
 
     try:
         # Model selection runs first, exactly as the executors do (spec §7.0).
-        _, warning = select_model_id(agent, api_type)
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", FutureWarning)
-            body = _wire_request_body(provider, api_type, agent, messages)
+        select_model_id(agent, api_type)
+        body = _wire_request_body(provider, api_type, agent, messages)
     except ModelIdRequiredError as exc:
         exc.typra_vector = {  # type: ignore[attr-defined]
             "kind": exc.kind,
@@ -398,7 +395,7 @@ def _wire_invoke(input: dict, context: dict) -> Any:
             "message": str(exc),
         }
         raise
-    return {"request_body": body, "warnings": [warning] if warning else []}
+    return {"request_body": body}
 
 
 def _wire_request_body(provider: str, api_type: str, agent: Agent, messages: list[Message]) -> dict[str, Any]:

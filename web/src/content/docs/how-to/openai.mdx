@@ -244,10 +244,8 @@ model:
 ```
 
 `model.id` is required: Prompty never picks a model for you. If it's missing, the call fails with
-`model.id is required for provider '<provider>' apiType '<apiType>'`. The one
-temporary exception is OpenAI embeddings, which still fall back to
-`text-embedding-ada-002` with a deprecation warning; that fallback becomes an
-error in 2.3.0. Older models (`gpt-4`, `gpt-4o`, `dall-e-3`)
+`model.id is required for provider '<provider>' apiType '<apiType>'`. This
+applies to every apiType, including embeddings. Older models (`gpt-4`, `gpt-4o`, `dall-e-3`)
 are retired or retiring — see the
 [OpenAI deprecations page](https://developers.openai.com/api/docs/deprecations).
 

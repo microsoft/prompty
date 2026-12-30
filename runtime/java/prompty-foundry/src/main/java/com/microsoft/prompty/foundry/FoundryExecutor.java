@@ -176,8 +176,7 @@ public class FoundryExecutor extends OpenAIExecutor {
   private String deploymentOf(Agent agent) {
     String apiType = agent == null || agent.model == null ? null : agent.model.apiType;
     return ModelSelection.select(
-            agent, apiType == null || apiType.isEmpty() ? "chat" : apiType, providerName())
-        .id();
+        agent, apiType == null || apiType.isEmpty() ? "chat" : apiType, providerName());
   }
 
   /** The API version the prompt asked for, or the default. */

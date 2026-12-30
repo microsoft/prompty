@@ -69,7 +69,7 @@ public enum OpenAIWire {
   /// Build the request body for a chat completions call.
   public static func chatArgs(_ agent: Agent, messages: [Message]) throws -> [String: Any] {
     var args: [String: Any] = [
-      "model": try agent.selectModel(apiType: agent.apiTypeName == "agent" ? "agent" : "chat").id,
+      "model": try agent.selectModel(apiType: agent.apiTypeName == "agent" ? "agent" : "chat"),
       "messages": messages.map(message),
     ]
 
@@ -102,7 +102,7 @@ public enum OpenAIWire {
     }
 
     var args: [String: Any] = [
-      "model": try agent.selectModel(apiType: "responses").id,
+      "model": try agent.selectModel(apiType: "responses"),
       "input": input,
     ]
     if !systemParts.isEmpty {
@@ -123,7 +123,7 @@ public enum OpenAIWire {
   /// Build the request body for an embedding call.
   public static func embeddingArgs(_ agent: Agent, messages: [Message]) throws -> [String: Any] {
     var args: [String: Any] = [
-      "model": try agent.selectModel(apiType: "embedding").id,
+      "model": try agent.selectModel(apiType: "embedding"),
       "input": textInput(messages),
     ]
     mergeAdditionalProperties(&args, agent.modelOptions, overwrite: true)
@@ -140,7 +140,7 @@ public enum OpenAIWire {
     }
 
     var args: [String: Any] = [
-      "model": try agent.selectModel(apiType: "image").id,
+      "model": try agent.selectModel(apiType: "image"),
       "prompt": prompt,
     ]
     mergeAdditionalProperties(&args, agent.modelOptions, overwrite: true)

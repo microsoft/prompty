@@ -283,14 +283,6 @@ macro_rules! wire_test {
             let actual =
                 result.unwrap_or_else(|error| panic!("Vector '{test_name}' schema error: {error}"));
 
-            if let Some(expected_warnings) = vector["expected"].get("warnings") {
-                let warnings: Vec<&str> = prompty::select_model_id(&agent, api_type)
-                    .expect("model selection")
-                    .warning
-                    .into_iter()
-                    .collect();
-                assert_eq!(&json!(warnings), expected_warnings, "Vector '{test_name}' warnings");
-            }
 
             let expected = &vector["expected"]["request_body"];
 
@@ -328,8 +320,8 @@ wire_test!(responses_simple);
 wire_test!(responses_with_tools);
 wire_test!(responses_structured_output);
 wire_test!(model_id_explicit_passthrough);
-wire_test!(model_id_explicit_embedding_no_warning);
-wire_test!(model_id_missing_embedding_deprecated);
+wire_test!(model_id_explicit_embedding);
+wire_test!(model_id_required_embedding);
 wire_test!(model_id_required_chat);
 wire_test!(model_id_required_agent);
 wire_test!(model_id_required_responses);

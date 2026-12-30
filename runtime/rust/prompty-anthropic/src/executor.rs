@@ -28,7 +28,7 @@ impl Executor for AnthropicExecutor {
                 format!("Anthropic only supports apiType 'chat', got: {api_type}").into(),
             ));
         }
-        prompty::model_selection::resolve_model_id(agent, &api_type)?;
+        prompty::model_selection::select_model_id(agent, &api_type)?;
 
         let body = wire::build_chat_args(agent, messages)?;
         let url = build_url(agent)?;
@@ -96,7 +96,7 @@ impl Executor for AnthropicExecutor {
                 format!("Anthropic only supports apiType 'chat', got: {api_type}").into(),
             ));
         }
-        prompty::model_selection::resolve_model_id(agent, &api_type)?;
+        prompty::model_selection::select_model_id(agent, &api_type)?;
 
         let mut body = wire::build_chat_args(agent, messages)?;
         // Force stream: true

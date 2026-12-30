@@ -47,7 +47,7 @@ struct AnthropicConfig {
           + "environment variable")
     }
 
-    let model = try agent.selectModel().id
+    let model = try agent.selectModel()
 
     let base = endpoint.hasSuffix("/") ? String(endpoint.dropLast()) : endpoint
     let full = base.hasSuffix("/v1") ? "\(base)/\(resource)" : "\(base)/v1/\(resource)"

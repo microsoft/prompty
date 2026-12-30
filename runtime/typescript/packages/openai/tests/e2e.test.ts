@@ -328,32 +328,21 @@ describe("E2E Pipeline", () => {
       expect(executorFrame).toBeDefined();
     });
 
-    it("warns only when falling back to the deprecated embedding model", async () => {
-      const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
-      try {
-        const makeAgent = (id?: string) =>
-          new Agent({
-            name: "embed",
-            model: new Model({
-              id,
-              provider: "openai",
-              apiType: "embedding",
-              connection: new ReferenceConnection({ kind: "reference", name: "mock-openai" }),
-            }),
-          });
-        const msgs = [new Message({ role: "user", parts: [text("hi")] })];
-
-        await new OpenAIExecutor().execute(makeAgent("text-embedding-3-small"), msgs);
-        expect(warn).not.toHaveBeenCalled();
-
-        await new OpenAIExecutor().execute(makeAgent(), msgs);
-        expect(lastEmbeddingArgs!.model).toBe("text-embedding-ada-002");
-        expect(warn).toHaveBeenCalledTimes(1);
-        expect(String(warn.mock.calls[0][0])).toContain("model_id_missing_embedding_default");
-        expect(String(warn.mock.calls[0][0])).toContain("2.3.0");
-      } finally {
-        warn.mockRestore();
-      }
+    it("requires model.id for embeddings before resolving a client", async () => {
+      const agent = new Agent({
+        name: "embed",
+        model: new Model({
+          provider: "openai",
+          apiType: "embedding",
+          connection: new ReferenceConnection({ kind: "reference", name: "mock-openai" }),
+        }),
+      });
+      const msgs = [new Message({ role: "user", parts: [text("hi")] })];
+      lastEmbeddingArgs = null;
+      await expect(new OpenAIExecutor().execute(agent, msgs)).rejects.toThrow(
+        "model.id is required for provider 'openai' apiType 'embedding'.",
+      );
+      expect(lastEmbeddingArgs).toBeNull();
     });
 
     it("requires model.id before resolving a client", async () => {

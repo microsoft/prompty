@@ -110,34 +110,33 @@ public class OpenAIExecutorTests
             ex.Message);
     }
 
-    [Theory]
-    [InlineData(null, true)]
-    [InlineData("my-embedding-deployment", false)]
-    public async Task ExecuteAsync_Embedding_WarnsOnlyForMissingId(string? id, bool expectWarning)
+    [Fact]
+    public async Task ExecuteAsync_Embedding_MissingId_ThrowsBeforeClientSetup()
     {
         var executor = new SentinelClientExecutor();
         var agent = new Core.Agent
         {
-            Model = new Model { Id = id!, Provider = "openai", ApiType = "embedding" },
+            Model = new Model { Provider = "openai", ApiType = "embedding" },
         };
 
-        var original = Console.Error;
-        var captured = new StringWriter();
-        Console.SetError(captured);
-        try
-        {
-            await Assert.ThrowsAsync<SentinelException>(
-                () => executor.ExecuteAsync(agent, [new Message { Role = Role.User, Parts = [new TextPart { Value = "hi" }] }]));
-        }
-        finally
-        {
-            Console.SetError(original);
-        }
+        var ex = await Assert.ThrowsAsync<ModelIdRequiredException>(
+            () => executor.ExecuteAsync(agent, [new Message { Role = Role.User, Parts = [new TextPart { Value = "hi" }] }]));
+        Assert.Equal("model_id_required", ex.Kind);
+        Assert.Equal("openai", ex.Provider);
+        Assert.Equal("embedding", ex.ApiType);
+    }
 
-        var output = captured.ToString();
-        Assert.Equal(expectWarning, output.Contains(ModelSelection.MissingEmbeddingDefaultWarning));
-        if (expectWarning)
-            Assert.Contains("2.3.0", output);
+    [Fact]
+    public async Task ExecuteAsync_Embedding_ExplicitId_ReachesClientSetup()
+    {
+        var executor = new SentinelClientExecutor();
+        var agent = new Core.Agent
+        {
+            Model = new Model { Id = "my-embedding-deployment", Provider = "openai", ApiType = "embedding" },
+        };
+
+        await Assert.ThrowsAsync<SentinelException>(
+            () => executor.ExecuteAsync(agent, [new Message { Role = Role.User, Parts = [new TextPart { Value = "hi" }] }]));
     }
 
     private sealed class SentinelException : Exception;

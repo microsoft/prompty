@@ -203,7 +203,7 @@ public final class Wire {
 
   /** The explicit model id for a request (spec §7.0); no default model is substituted. */
   private static String modelId(Agent agent, String apiType) {
-    return ModelSelection.select(agent, apiType, "openai").id();
+    return ModelSelection.select(agent, apiType, "openai");
   }
 
   /** The chat-wire apiType the caller asked for: {@code agent} is reported as itself. */

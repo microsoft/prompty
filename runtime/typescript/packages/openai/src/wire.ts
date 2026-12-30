@@ -84,7 +84,7 @@ export function buildChatArgs(
   messages: Message[],
   apiType = "chat",
 ): Record<string, unknown> {
-  const model = selectModelId(agent, apiType).id;
+  const model = selectModelId(agent, apiType);
   const wireMessages = messages.map(messageToWire);
 
   const args: Record<string, unknown> = {
@@ -116,7 +116,7 @@ export function buildEmbeddingArgs(
   agent: Agent,
   data: unknown,
 ): Record<string, unknown> {
-  const model = selectModelId(agent, "embedding").id;
+  const model = selectModelId(agent, "embedding");
 
   // Extract text content from Message objects if needed
   let input: unknown;
@@ -159,7 +159,7 @@ export function buildImageArgs(
   agent: Agent,
   data: unknown,
 ): Record<string, unknown> {
-  const model = selectModelId(agent, "image").id;
+  const model = selectModelId(agent, "image");
 
   // Extract prompt text: data may be a string, or a Message[] from the parser
   let prompt: string;
@@ -477,7 +477,7 @@ export function buildResponsesArgs(
   agent: Agent,
   messages: Message[],
 ): Record<string, unknown> {
-  const model = selectModelId(agent, "responses").id;
+  const model = selectModelId(agent, "responses");
 
   // Separate system messages as instructions, rest as input
   const systemParts: string[] = [];

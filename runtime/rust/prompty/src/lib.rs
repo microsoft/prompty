@@ -108,7 +108,7 @@ pub use memory::{
     MemoryCategory, MemoryEntry, MemoryPort, MemoryStore, ScoredMemory, format_recall_results,
 };
 pub use model::Agent;
-pub use model_selection::{ModelIdRequiredError, ModelSelection, select_model_id};
+pub use model_selection::{ModelIdRequiredError, select_model_id};
 pub use pipeline::{
     AgentEvent, AsyncToolFn, Compaction, CompactionFn, EventCallback, ToolFn, ToolHandler,
     TurnOptions, TurnOptionsBuilder, invoke as invoke_agent, invoke_from_path, prepare, process,

@@ -5,7 +5,6 @@ All tests mock the OpenAI API — no real API calls are made.
 
 from __future__ import annotations
 
-import warnings
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -179,15 +178,17 @@ class TestModelSelection:
                 executor.execute(self._agent("chat"), _make_messages())
         resolve_client.assert_not_called()
 
-    def test_embedding_fallback_warns(self):
-        with pytest.warns(FutureWarning, match="model_id_missing_embedding_default"):
-            args = OpenAIExecutor()._build_embedding_args(self._agent("embedding"), "hi")
-        assert args["model"] == "text-embedding-ada-002"
+    def test_missing_embedding_id_raises_before_client_setup(self):
+        from prompty.core.model_selection import ModelIdRequiredError
 
-    def test_explicit_embedding_id_does_not_warn(self):
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
-            args = OpenAIExecutor()._build_embedding_args(self._agent("embedding", "my-embed"), "hi")
+        executor = OpenAIExecutor()
+        with patch.object(executor, "_resolve_client") as resolve_client:
+            with pytest.raises(ModelIdRequiredError, match="provider 'openai' apiType 'embedding'"):
+                executor.execute(self._agent("embedding"), "hi")
+        resolve_client.assert_not_called()
+
+    def test_explicit_embedding_id_is_sent_verbatim(self):
+        args = OpenAIExecutor()._build_embedding_args(self._agent("embedding", "my-embed"), "hi")
         assert args["model"] == "my-embed"
 
 

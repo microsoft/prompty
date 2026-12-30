@@ -42,7 +42,7 @@ public class AnthropicExecutor implements Executor {
 
   @Override
   public Object execute(Agent agent, List<Message> messages) {
-    ModelSelection.selectAndWarn(agent, apiType(agent), providerName());
+    ModelSelection.select(agent, apiType(agent), providerName());
     Map<String, Object> body = buildArgs(agent, messages);
     return Http.postJson(providerName(), buildUrl(agent), authHeaders(agent), body);
   }
@@ -62,7 +62,7 @@ public class AnthropicExecutor implements Executor {
 
   @Override
   public Iterator<Object> executeStream(Agent agent, List<Message> messages) {
-    ModelSelection.selectAndWarn(agent, apiType(agent), providerName());
+    ModelSelection.select(agent, apiType(agent), providerName());
     Map<String, Object> body = buildArgs(agent, messages);
     Wire.enableStreaming(body);
     return Http.postSse(providerName(), buildUrl(agent), authHeaders(agent), body);

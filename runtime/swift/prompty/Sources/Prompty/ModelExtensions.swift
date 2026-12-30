@@ -263,8 +263,8 @@ extension Agent {
   /// Select the model id for a call (spec §7.0).
   ///
   /// `apiType` defaults to ``apiTypeName``. Throws ``ModelIdRequiredError`` when
-  /// the id is missing and no deprecated fallback applies.
-  public func selectModel(apiType: String? = nil) throws -> ModelSelection {
+  /// the id is missing, for every apiType including embedding.
+  public func selectModel(apiType: String? = nil) throws -> String {
     try selectModelId(model?.id, provider: providerKind, apiType: apiType ?? apiTypeName)
   }
 

@@ -13,7 +13,7 @@ import {
 } from "@prompty/core";
 import {
   getConnection,
-  resolveModelIdForCall,
+  selectModelId,
   traceSpan,
   sanitizeValue,
 } from "@prompty/core";
@@ -33,7 +33,7 @@ export class AzureExecutor extends OpenAIExecutor {
 
       const apiType = agent.model?.apiType ?? "chat";
       // Select the model before any client/auth setup (spec §7.0).
-      resolveModelIdForCall(agent, apiType, "azure");
+      selectModelId(agent, apiType, "azure");
 
       const client = this.resolveClient(agent);
       const clientName = client.constructor?.name ?? "AzureOpenAI";

@@ -16,7 +16,7 @@ import {
   text,
 } from "@prompty/core";
 import type { Executor } from "@prompty/core";
-import { getConnection, resolveModelIdForCall } from "@prompty/core";
+import { getConnection, selectModelId } from "@prompty/core";
 import { traceSpan, sanitizeValue } from "@prompty/core";
 import {
   buildChatArgs,
@@ -33,7 +33,7 @@ export class OpenAIExecutor implements Executor {
 
       const apiType = agent.model?.apiType ?? "chat";
       // Select the model before any client/auth setup (spec §7.0).
-      resolveModelIdForCall(agent, apiType);
+      selectModelId(agent, apiType);
 
       const client = this.resolveClient(agent);
       const clientName = client.constructor?.name ?? "OpenAI";

@@ -202,22 +202,18 @@ func TestPostJSONErrorStatus(t *testing.T) {
 	}
 }
 
-func TestSelectModelIDWarnsOnlyForMissingOpenAIEmbedding(t *testing.T) {
-	var codes []string
-	prev := prompty.EmitModelWarning
-	prompty.EmitModelWarning = func(code string) { codes = append(codes, code) }
-	defer func() { prompty.EmitModelWarning = prev }()
-
+func TestSelectModelIDRequiredForOpenAIEmbedding(t *testing.T) {
 	missing := loadAgent(t, map[string]interface{}{
 		"name":  "t",
 		"model": map[string]interface{}{"provider": "openai", "apiType": "embedding"},
 	})
-	id, err := SelectModelID(missing, "openai")
-	if err != nil || id != "text-embedding-ada-002" {
-		t.Fatalf("id = %q, err = %v", id, err)
+	_, err := SelectModelID(missing, "openai")
+	var required *prompty.ModelIDRequiredError
+	if !errors.As(err, &required) {
+		t.Fatalf("expected ModelIDRequiredError, got %v", err)
 	}
-	if len(codes) != 1 || codes[0] != prompty.ModelIDMissingEmbeddingDefault {
-		t.Fatalf("warnings = %v", codes)
+	if required.Provider != "openai" || required.APIType != "embedding" {
+		t.Fatalf("provider/apiType = %q/%q", required.Provider, required.APIType)
 	}
 
 	explicit := loadAgent(t, map[string]interface{}{
@@ -226,9 +222,6 @@ func TestSelectModelIDWarnsOnlyForMissingOpenAIEmbedding(t *testing.T) {
 	})
 	if id, err := SelectModelID(explicit, "openai"); err != nil || id != "my-embed" {
 		t.Fatalf("id = %q, err = %v", id, err)
-	}
-	if len(codes) != 1 {
-		t.Fatalf("explicit id must not warn, got %v", codes)
 	}
 }
 

@@ -15,7 +15,7 @@ from typing import Any
 
 from ..._version import VERSION
 from ...core.connections import get_connection
-from ...core.model_selection import resolve_model_id, select_model_id
+from ...core.model_selection import select_model_id
 from ...core.types import (
     AsyncPromptyStream,
     AudioPart,
@@ -493,7 +493,7 @@ class _BaseExecutor:
 
     def _build_chat_args(self, agent: Agent, messages: list[Message]) -> dict[str, Any]:
         """Build the full arguments dict for chat.completions.create."""
-        model = resolve_model_id(agent, _chat_api_type(agent))
+        model = select_model_id(agent, _chat_api_type(agent))
         wire_messages = [_message_to_wire(m) for m in messages]
         args: dict[str, Any] = {
             "model": model,
@@ -513,7 +513,7 @@ class _BaseExecutor:
 
     def _build_embedding_args(self, agent: Agent, data: Any) -> dict[str, Any]:
         """Build arguments dict for embeddings.create."""
-        model = resolve_model_id(agent, "embedding")
+        model = select_model_id(agent, "embedding")
         args: dict[str, Any] = {
             "input": data,
             "model": model,
@@ -527,7 +527,7 @@ class _BaseExecutor:
 
     def _build_image_args(self, agent: Agent, data: Any) -> dict[str, Any]:
         """Build arguments dict for images.generate."""
-        model = resolve_model_id(agent, "image")
+        model = select_model_id(agent, "image")
         args: dict[str, Any] = {
             "prompt": data,
             "model": model,
@@ -575,7 +575,7 @@ class _BaseExecutor:
         - Tools use flat format (not nested ``function:``)
         - Structured output → ``text.format`` (not ``response_format``)
         """
-        model = resolve_model_id(agent, "responses")
+        model = select_model_id(agent, "responses")
 
         system_parts: list[str] = []
         input_messages: list[dict[str, Any]] = []

@@ -542,32 +542,28 @@ function wireInvoke(input: any, _context: AdapterContext): unknown {
   // A missing model.id surfaces as ModelIdRequiredError, whose `typraVector`
   // the harness classifies; any other error propagates unchanged.
   let body: Record<string, unknown>;
-  let selection: ReturnType<typeof selectModelId>;
   if (provider === "anthropic") {
     if (apiType !== "chat") {
       throw new Error(`Anthropic only supports chat apiType, got ${apiType}`);
     }
-    selection = selectModelId(agent, apiType, "anthropic");
+    selectModelId(agent, apiType, "anthropic");
     body = anthropicBuildChatArgs(agent, messages, apiType);
   } else if (apiType === "embedding") {
-    selection = selectModelId(agent, apiType);
+    selectModelId(agent, apiType);
     body = openaiBuildEmbeddingArgs(agent, messages);
   } else if (apiType === "image") {
-    selection = selectModelId(agent, apiType);
+    selectModelId(agent, apiType);
     body = openaiBuildImageArgs(agent, messages);
   } else if (apiType === "responses") {
-    selection = selectModelId(agent, apiType);
+    selectModelId(agent, apiType);
     body = openaiBuildResponsesArgs(agent, messages);
   } else if (apiType === "chat" || apiType === "agent") {
-    selection = selectModelId(agent, apiType);
+    selectModelId(agent, apiType);
     body = openaiBuildChatArgs(agent, messages, apiType);
   } else {
     throw new Error(`Unknown apiType for wire: ${apiType}`);
   }
-  return {
-    request_body: body,
-    warnings: selection.warning ? [selection.warning] : [],
-  };
+  return { request_body: body };
 }
 
 // ---------------------------------------------------------------------------

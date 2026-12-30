@@ -74,7 +74,7 @@ public class AnthropicExecutor : IExecutor
 
     internal Dictionary<string, object?> BuildRequestBody(Core.Agent agent, List<Message> messages, bool stream)
     {
-        var model = ModelSelection.SelectModelId(agent, agent.Model?.ApiType ?? "chat").Id;
+        var model = ModelSelection.SelectModelId(agent, agent.Model?.ApiType ?? "chat");
         var maxTokens = agent.Model?.Options?.MaxOutputTokens ?? DefaultMaxTokens;
 
         var systemParts = new List<string>();

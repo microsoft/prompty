@@ -18,7 +18,7 @@ import warnings
 from typing import Any
 
 from ...core.connections import get_connection
-from ...core.model_selection import resolve_model_id, select_model_id
+from ...core.model_selection import select_model_id
 from ...core.types import (
     AsyncPromptyStream,
     ContentPart,
@@ -386,7 +386,7 @@ def _output_schema_to_wire(agent: Agent) -> dict[str, Any] | None:
 
 def _build_chat_args(agent: Agent, messages: list[Message]) -> dict[str, Any]:
     """Build Anthropic Messages API arguments."""
-    model = resolve_model_id(agent, "agent" if agent.model.api_type == "agent" else "chat")
+    model = select_model_id(agent, "agent" if agent.model.api_type == "agent" else "chat")
 
     system_parts: list[str] = []
     conversation: list[dict[str, Any]] = []

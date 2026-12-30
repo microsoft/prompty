@@ -96,7 +96,7 @@ public class SpecVectorWireTests
         {
             // Model is not in ChatCompletionOptions serialization, it's set at call time.
             // We verify the agent has the right model.
-            Assert.Equal(expectedModel.GetString(), ModelSelection.SelectModelId(agent, "chat").Id);
+            Assert.Equal(expectedModel.GetString(), ModelSelection.SelectModelId(agent, "chat"));
         }
 
         // 2. Check messages
@@ -197,7 +197,7 @@ public class SpecVectorWireTests
         // Verify model
         if (expectedBody.TryGetProperty("model", out var expectedModel))
         {
-            var modelId = ModelSelection.SelectModelId(BuildAgentFromVector(input), input.GetProperty("apiType").GetString()!).Id;
+            var modelId = ModelSelection.SelectModelId(BuildAgentFromVector(input), input.GetProperty("apiType").GetString()!);
             Assert.Equal(expectedModel.GetString(), modelId);
         }
     }
@@ -242,7 +242,7 @@ public class SpecVectorWireTests
         // Verify model
         if (expectedBody.TryGetProperty("model", out var expectedModel))
         {
-            var modelId = ModelSelection.SelectModelId(BuildAgentFromVector(input), input.GetProperty("apiType").GetString()!).Id;
+            var modelId = ModelSelection.SelectModelId(BuildAgentFromVector(input), input.GetProperty("apiType").GetString()!);
             Assert.Equal(expectedModel.GetString(), modelId);
         }
     }
@@ -276,7 +276,7 @@ public class SpecVectorWireTests
     {
         var agent = BuildAgentFromVector(input);
         var messages = BuildMessages(input);
-        var model = ModelSelection.SelectModelId(agent, "responses").Id;
+        var model = ModelSelection.SelectModelId(agent, "responses");
 
         var options = WireFormat.BuildResponsesOptions(model, agent, messages);
 
