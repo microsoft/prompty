@@ -563,18 +563,22 @@ class AnthropicExecutor:
         result_messages: list[Message] = []
 
         # --- Assistant message with ALL content blocks (text + tool_use) ---
-        raw_content: list[dict[str, Any]] = []
-        if text_content:
-            raw_content.append({"type": "text", "text": text_content})
-        for tc in tool_calls:
-            raw_content.append(
-                {
-                    "type": "tool_use",
-                    "id": tc.id,
-                    "name": tc.name,
-                    "input": json.loads(tc.arguments),
-                }
-            )
+        # Replay the response's own blocks verbatim (spec §9.4) so interleaved
+        # text and thinking signatures survive; rebuild only when unavailable.
+        raw_content = _response_content_blocks(raw_response)
+        if raw_content is None:
+            raw_content = []
+            if text_content:
+                raw_content.append({"type": "text", "text": text_content})
+            for tc in tool_calls:
+                raw_content.append(
+                    {
+                        "type": "tool_use",
+                        "id": tc.id,
+                        "name": tc.name,
+                        "input": json.loads(tc.arguments) if tc.arguments else {},
+                    }
+                )
         result_messages.append(
             Message(
                 role="assistant",
@@ -602,3 +606,21 @@ class AnthropicExecutor:
         )
 
         return result_messages
+
+
+def _response_content_blocks(raw_response: Any) -> list[dict[str, Any]] | None:
+    """Return a deep copy of a Messages API response's content blocks, or ``None``."""
+    import copy
+
+    content = raw_response.get("content") if isinstance(raw_response, dict) else getattr(raw_response, "content", None)
+    if not isinstance(content, list) or not content:
+        return None
+    blocks: list[dict[str, Any]] = []
+    for block in content:
+        if isinstance(block, dict):
+            blocks.append(copy.deepcopy(block))
+        elif hasattr(block, "model_dump"):
+            blocks.append(block.model_dump(mode="json", exclude_none=True))
+        else:
+            return None
+    return blocks
