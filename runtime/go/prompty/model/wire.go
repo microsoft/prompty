@@ -280,6 +280,18 @@ func buildAnthropicWire(modelID string, messages, tools []map[string]interface{}
 			systemTexts = append(systemTexts, partsText(parts))
 			continue
 		}
+		// Tool turns carry the exact Anthropic content blocks in metadata
+		// (tool_result blocks on the user turn, the original assistant blocks
+		// including tool_use); send them verbatim instead of the text parts.
+		meta, _ := m["metadata"].(map[string]interface{})
+		if blocks, ok := meta["tool_results"].([]interface{}); ok && len(blocks) > 0 {
+			msgs = append(msgs, map[string]interface{}{"role": "user", "content": blocks})
+			continue
+		}
+		if blocks, ok := meta["content"].([]interface{}); ok && role == "assistant" && len(blocks) > 0 {
+			msgs = append(msgs, map[string]interface{}{"role": role, "content": blocks})
+			continue
+		}
 		msgs = append(msgs, map[string]interface{}{"role": role, "content": anthropicContent(parts)})
 	}
 	if len(systemTexts) > 0 {

@@ -71,24 +71,31 @@ func (Executor) ExecuteStream(agent prompty.Agent, messages []prompty.Message) (
 // followed by a single user message batching the tool_result blocks. Mirrors the
 // C# AnthropicExecutor.FormatToolMessages reference.
 func (Executor) FormatToolMessages(rawResponse interface{}, toolCalls []prompty.ToolCall, toolResults []string, textContent *string) ([]prompty.Message, error) {
-	// Assistant message with all content blocks.
-	rawContent := make([]interface{}, 0, len(toolCalls)+1)
+	// Assistant message with all content blocks. Replay the original response
+	// blocks verbatim (thinking signatures, interleaved text/tool_use order);
+	// rebuild only when the raw response carries no content.
 	var assistantParts []interface{}
 	if textContent != nil && *textContent != "" {
-		rawContent = append(rawContent, map[string]interface{}{"type": "text", "text": *textContent})
 		assistantParts = []interface{}{prompty.TextPart{Kind: "text", Value: *textContent}}
 	}
-	for _, tc := range toolCalls {
-		var parsedInput interface{}
-		if tc.Arguments != "" {
-			_ = json.Unmarshal([]byte(tc.Arguments), &parsedInput)
+	rawContent := responseContentBlocks(rawResponse)
+	if rawContent == nil {
+		rawContent = make([]interface{}, 0, len(toolCalls)+1)
+		if textContent != nil && *textContent != "" {
+			rawContent = append(rawContent, map[string]interface{}{"type": "text", "text": *textContent})
 		}
-		rawContent = append(rawContent, map[string]interface{}{
-			"type":  "tool_use",
-			"id":    tc.Id,
-			"name":  tc.Name,
-			"input": parsedInput,
-		})
+		for _, tc := range toolCalls {
+			parsedInput := interface{}(map[string]interface{}{})
+			if tc.Arguments != "" {
+				_ = json.Unmarshal([]byte(tc.Arguments), &parsedInput)
+			}
+			rawContent = append(rawContent, map[string]interface{}{
+				"type":  "tool_use",
+				"id":    tc.Id,
+				"name":  tc.Name,
+				"input": parsedInput,
+			})
+		}
 	}
 
 	messages := make([]prompty.Message, 0, 2)
@@ -131,6 +138,28 @@ func (Processor) Process(agent prompty.Agent, response interface{}) (interface{}
 // ProcessStream is not supported by the raw-HTTP Anthropic processor.
 func (Processor) ProcessStream(_ prompty.Agent, stream interface{}) (interface{}, error) {
 	return nil, providers.ErrStreamingUnsupported
+}
+
+// responseContentBlocks returns a deep copy of the raw response's content
+// blocks, or nil when the response carries none.
+func responseContentBlocks(rawResponse interface{}) []interface{} {
+	resp, ok := rawResponse.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	blocks, ok := resp["content"].([]interface{})
+	if !ok || len(blocks) == 0 {
+		return nil
+	}
+	data, err := json.Marshal(blocks)
+	if err != nil {
+		return nil
+	}
+	var out []interface{}
+	if err := json.Unmarshal(data, &out); err != nil {
+		return nil
+	}
+	return out
 }
 
 // connectionInfo resolves the endpoint and API key, falling back to the
