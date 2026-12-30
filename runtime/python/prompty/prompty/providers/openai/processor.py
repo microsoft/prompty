@@ -225,6 +225,7 @@ def _process_responses_api(response: Any, agent: Agent | None = None) -> Any:
 
     Handles:
     - Text content from ``output_text`` or output message items
+    - Refusal explanations when no text or function calls are present
     - Function tool calls from ``function_call`` output items
     - JSON-parsed content when ``agent.outputs`` is defined
     - Error responses
@@ -265,6 +266,7 @@ def _process_responses_api(response: Any, agent: Agent | None = None) -> Any:
 
     # Fallback: extract from output message items
     texts: list[str] = []
+    refusals: list[str] = []
     for item in output:
         item_type = getattr(item, "type", None)
         if item_type == "message":
@@ -273,6 +275,10 @@ def _process_responses_api(response: Any, agent: Agent | None = None) -> Any:
                 part_type = getattr(part, "type", None)
                 if part_type in ("output_text", "text"):
                     texts.append(getattr(part, "text", ""))
+                elif part_type == "refusal":
+                    refusal = getattr(part, "refusal", None)
+                    if isinstance(refusal, str):
+                        refusals.append(refusal)
 
     if texts:
         text = "".join(texts)
@@ -282,6 +288,10 @@ def _process_responses_api(response: Any, agent: Agent | None = None) -> Any:
             except json.JSONDecodeError:
                 pass
         return text
+
+    # Refusals are explanations, not values matching the requested output schema.
+    if refusals:
+        return "".join(refusals)
 
     return response
 
