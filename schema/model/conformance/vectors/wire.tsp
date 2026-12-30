@@ -2373,3 +2373,66 @@ const WireVectors = """
     }
   ]
   """;
+
+// ToolRoundTripVectors pin the handoff between an executor's formatToolMessages
+// (spec §9.4) and the same executor's request serialization (spec §9.5). The
+// adapter calls the provider's real formatToolMessages with input.raw_response,
+// input.tool_calls, input.tool_results and input.text_content, then builds the
+// real request body from ONLY the returned messages and reports
+// { messages: request_body.messages }. Adapters MUST NOT synthesize message
+// metadata or re-implement the wire mapping.
+const ToolRoundTripVectors = """
+  [
+    {
+      "name": "anthropic_tool_round_trip_preserves_blocks",
+      "description": "§9.4/§9.5 — the assistant turn replays the response's original content blocks verbatim (thinking signature and interleaved text included) and every tool result is batched into ONE user message of tool_result blocks",
+      "stage": "tool_round_trip",
+      "provider": "anthropic",
+      "input": {
+        "agent": { "model": { "provider": "anthropic", "id": "claude-sonnet-4-20250514" } },
+        "raw_response": {
+          "id": "msg_round_trip_01",
+          "type": "message",
+          "role": "assistant",
+          "model": "claude-sonnet-4-20250514",
+          "content": [
+            { "type": "thinking", "thinking": "Two cities, two calls.", "signature": "sig-round-trip-01" },
+            { "type": "text", "text": "Checking Seattle." },
+            { "type": "tool_use", "id": "toolu_01", "name": "get_weather", "input": { "city": "Seattle" } },
+            { "type": "text", "text": "And Paris." },
+            { "type": "tool_use", "id": "toolu_02", "name": "get_weather", "input": { "city": "Paris" } }
+          ],
+          "stop_reason": "tool_use",
+          "usage": { "input_tokens": 20, "output_tokens": 40 }
+        },
+        "tool_calls": [
+          { "id": "toolu_01", "name": "get_weather", "arguments": "{\\"city\\":\\"Seattle\\"}" },
+          { "id": "toolu_02", "name": "get_weather", "arguments": "{\\"city\\":\\"Paris\\"}" }
+        ],
+        "tool_results": ["72F and sunny", "59F and cloudy"],
+        "text_content": "Checking Seattle.And Paris."
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              { "type": "thinking", "thinking": "Two cities, two calls.", "signature": "sig-round-trip-01" },
+              { "type": "text", "text": "Checking Seattle." },
+              { "type": "tool_use", "id": "toolu_01", "name": "get_weather", "input": { "city": "Seattle" } },
+              { "type": "text", "text": "And Paris." },
+              { "type": "tool_use", "id": "toolu_02", "name": "get_weather", "input": { "city": "Paris" } }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              { "type": "tool_result", "tool_use_id": "toolu_01", "content": "72F and sunny" },
+              { "type": "tool_result", "tool_use_id": "toolu_02", "content": "59F and cloudy" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+  """;

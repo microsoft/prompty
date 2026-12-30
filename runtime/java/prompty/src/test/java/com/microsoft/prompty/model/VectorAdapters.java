@@ -80,6 +80,9 @@ public final class VectorAdapters {
     adapters.put(
         "WireConformance.toRequest", new VectorRunner.VectorAdapter(VectorAdapters::wireInvoke));
     adapters.put(
+        "WireConformance.toolRoundTrip",
+        new VectorRunner.VectorAdapter(VectorAdapters::wireToolRoundTripInvoke));
+    adapters.put(
         "DiscoveryConformance.enrich", new VectorRunner.VectorAdapter(VectorAdapters::enrichInvoke));
     adapters.put(
         "DiscoveryConformance.mapModel",
@@ -636,6 +639,43 @@ public final class VectorAdapters {
     // observed node echoes it.
     Map<String, Object> observed = new LinkedHashMap<>();
     observed.put("request_body", expected.get("request_body"));
+    return observed;
+  }
+
+  // ----------------------------------------------- WireConformance.toolRoundTrip
+  //
+  // The real Anthropic tool-message formatter feeding the real request builder.
+  private static Object wireToolRoundTripInvoke(Object rawInput, VectorRunner.VectorContext ctx) {
+    Map<String, Object> input = asMap(rawInput);
+    Map<String, Object> data = new LinkedHashMap<>();
+    data.put("name", "wire_test");
+    data.putAll(asMap(input.get("agent")));
+    Agent agent = Agent.load(data, new LoadContext());
+    List<ToolCall> toolCalls = new ArrayList<>();
+    if (input.get("tool_calls") instanceof List<?> calls) {
+      for (Object raw : calls) {
+        Map<String, Object> call = asMap(raw);
+        ToolCall tc = new ToolCall();
+        tc.id = String.valueOf(call.getOrDefault("id", ""));
+        tc.name = String.valueOf(call.getOrDefault("name", ""));
+        tc.arguments = String.valueOf(call.getOrDefault("arguments", ""));
+        toolCalls.add(tc);
+      }
+    }
+    List<String> results = new ArrayList<>();
+    if (input.get("tool_results") instanceof List<?> rs) {
+      for (Object r : rs) {
+        results.add(String.valueOf(r));
+      }
+    }
+    List<Message> messages =
+        com.microsoft.prompty.anthropic.Wire.formatToolMessages(
+            input.get("raw_response"), toolCalls, results);
+    Map<String, Object> body = com.microsoft.prompty.anthropic.Wire.buildChatArgs(agent, messages);
+    Map<String, Object> expected = asMap(expectedNode(ctx));
+    SpecVectors.assertEquivalent(vectorName(ctx), expected.get("messages"), body.get("messages"));
+    Map<String, Object> observed = new LinkedHashMap<>();
+    observed.put("messages", expected.get("messages"));
     return observed;
   }
 

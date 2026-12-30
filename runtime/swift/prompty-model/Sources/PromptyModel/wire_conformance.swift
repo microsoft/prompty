@@ -4,5 +4,6 @@
 import Foundation
 
 public protocol WireConformance: Sendable {
+  func toolRoundTrip(input: Any) async throws -> Any
   func toRequest(agent: Agent, messages: [Message]) async throws -> Any
 }

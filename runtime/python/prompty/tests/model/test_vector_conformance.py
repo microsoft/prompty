@@ -9251,7 +9251,141 @@ async def test_vector_169_turnconformance_runturn_permission_denial_is_model_vis
     await run_vector("TurnConformance", "runTurn", vector, False, _SEAM)
 
 
-async def test_vector_170_wireconformance_torequest_anthropic_image_format():
+async def test_vector_170_wireconformance_toolroundtrip_anthropic_tool_round_trip_preserves_blocks():
+    vector_json = r"""
+    {
+      "name": "anthropic_tool_round_trip_preserves_blocks",
+      "description": "§9.4/§9.5 — the assistant turn replays the response's original content blocks verbatim (thinking signature and interleaved text included) and every tool result is batched into ONE user message of tool_result blocks",
+      "stage": "tool_round_trip",
+      "provider": "anthropic",
+      "input": {
+        "agent": {
+          "model": {
+            "provider": "anthropic",
+            "id": "claude-sonnet-4-20250514"
+          }
+        },
+        "raw_response": {
+          "id": "msg_round_trip_01",
+          "type": "message",
+          "role": "assistant",
+          "model": "claude-sonnet-4-20250514",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "Two cities, two calls.",
+              "signature": "sig-round-trip-01"
+            },
+            {
+              "type": "text",
+              "text": "Checking Seattle."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_01",
+              "name": "get_weather",
+              "input": {
+                "city": "Seattle"
+              }
+            },
+            {
+              "type": "text",
+              "text": "And Paris."
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_02",
+              "name": "get_weather",
+              "input": {
+                "city": "Paris"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 20,
+            "output_tokens": 40
+          }
+        },
+        "tool_calls": [
+          {
+            "id": "toolu_01",
+            "name": "get_weather",
+            "arguments": "{\"city\":\"Seattle\"}"
+          },
+          {
+            "id": "toolu_02",
+            "name": "get_weather",
+            "arguments": "{\"city\":\"Paris\"}"
+          }
+        ],
+        "tool_results": [
+          "72F and sunny",
+          "59F and cloudy"
+        ],
+        "text_content": "Checking Seattle.And Paris."
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Two cities, two calls.",
+                "signature": "sig-round-trip-01"
+              },
+              {
+                "type": "text",
+                "text": "Checking Seattle."
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_01",
+                "name": "get_weather",
+                "input": {
+                  "city": "Seattle"
+                }
+              },
+              {
+                "type": "text",
+                "text": "And Paris."
+              },
+              {
+                "type": "tool_use",
+                "id": "toolu_02",
+                "name": "get_weather",
+                "input": {
+                  "city": "Paris"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_01",
+                "content": "72F and sunny"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_02",
+                "content": "59F and cloudy"
+              }
+            ]
+          }
+        ]
+      },
+      "operation": "toolRoundTrip"
+    }
+    """
+    vector = json.loads(vector_json, strict=False)
+    await run_vector("WireConformance", "toolRoundTrip", vector, False, _SEAM)
+
+
+async def test_vector_171_wireconformance_torequest_anthropic_image_format():
     vector_json = r"""
     {
       "name": "anthropic_image_format",
@@ -9321,7 +9455,7 @@ async def test_vector_170_wireconformance_torequest_anthropic_image_format():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_171_wireconformance_torequest_anthropic_max_tokens_required():
+async def test_vector_172_wireconformance_torequest_anthropic_max_tokens_required():
     vector_json = r"""
     {
       "name": "anthropic_max_tokens_required",
@@ -9376,7 +9510,7 @@ async def test_vector_171_wireconformance_torequest_anthropic_max_tokens_require
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_172_wireconformance_torequest_anthropic_options():
+async def test_vector_173_wireconformance_torequest_anthropic_options():
     vector_json = r"""
     {
       "name": "anthropic_options",
@@ -9445,7 +9579,7 @@ async def test_vector_172_wireconformance_torequest_anthropic_options():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_173_wireconformance_torequest_anthropic_system_separate():
+async def test_vector_174_wireconformance_torequest_anthropic_system_separate():
     vector_json = r"""
     {
       "name": "anthropic_system_separate",
@@ -9512,7 +9646,7 @@ async def test_vector_173_wireconformance_torequest_anthropic_system_separate():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_174_wireconformance_torequest_anthropic_tool_wire():
+async def test_vector_175_wireconformance_torequest_anthropic_tool_wire():
     vector_json = r"""
     {
       "name": "anthropic_tool_wire",
@@ -9597,7 +9731,7 @@ async def test_vector_174_wireconformance_torequest_anthropic_tool_wire():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_175_wireconformance_torequest_chat_audio_mp3():
+async def test_vector_176_wireconformance_torequest_chat_audio_mp3():
     vector_json = r"""
     {
       "name": "chat_audio_mp3",
@@ -9655,7 +9789,7 @@ async def test_vector_175_wireconformance_torequest_chat_audio_mp3():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_176_wireconformance_torequest_chat_audio_part():
+async def test_vector_177_wireconformance_torequest_chat_audio_part():
     vector_json = r"""
     {
       "name": "chat_audio_part",
@@ -9713,7 +9847,7 @@ async def test_vector_176_wireconformance_torequest_chat_audio_part():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_177_wireconformance_torequest_chat_image_base64():
+async def test_vector_178_wireconformance_torequest_chat_image_base64():
     vector_json = r"""
     {
       "name": "chat_image_base64",
@@ -9777,7 +9911,7 @@ async def test_vector_177_wireconformance_torequest_chat_image_base64():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_178_wireconformance_torequest_chat_image_part():
+async def test_vector_179_wireconformance_torequest_chat_image_part():
     vector_json = r"""
     {
       "name": "chat_image_part",
@@ -9841,7 +9975,7 @@ async def test_vector_178_wireconformance_torequest_chat_image_part():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_179_wireconformance_torequest_chat_multipart_content():
+async def test_vector_180_wireconformance_torequest_chat_multipart_content():
     vector_json = r"""
     {
       "name": "chat_multipart_content",
@@ -9905,7 +10039,7 @@ async def test_vector_179_wireconformance_torequest_chat_multipart_content():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_180_wireconformance_torequest_chat_simple():
+async def test_vector_181_wireconformance_torequest_chat_simple():
     vector_json = r"""
     {
       "name": "chat_simple",
@@ -9967,7 +10101,7 @@ async def test_vector_180_wireconformance_torequest_chat_simple():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_181_wireconformance_torequest_chat_single_text_optimized():
+async def test_vector_182_wireconformance_torequest_chat_single_text_optimized():
     vector_json = r"""
     {
       "name": "chat_single_text_optimized",
@@ -10016,7 +10150,7 @@ async def test_vector_181_wireconformance_torequest_chat_single_text_optimized()
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_182_wireconformance_torequest_chat_with_options():
+async def test_vector_183_wireconformance_torequest_chat_with_options():
     vector_json = r"""
     {
       "name": "chat_with_options",
@@ -10084,7 +10218,7 @@ async def test_vector_182_wireconformance_torequest_chat_with_options():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_183_wireconformance_torequest_embedding_wire():
+async def test_vector_184_wireconformance_torequest_embedding_wire():
     vector_json = r"""
     {
       "name": "embedding_wire",
@@ -10128,7 +10262,7 @@ async def test_vector_183_wireconformance_torequest_embedding_wire():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_184_wireconformance_torequest_embedding_wire_multiple_messages():
+async def test_vector_185_wireconformance_torequest_embedding_wire_multiple_messages():
     vector_json = r"""
     {
       "name": "embedding_wire_multiple_messages",
@@ -10207,7 +10341,7 @@ async def test_vector_184_wireconformance_torequest_embedding_wire_multiple_mess
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_185_wireconformance_torequest_foundry_responses_simple():
+async def test_vector_186_wireconformance_torequest_foundry_responses_simple():
     vector_json = r"""
     {
       "name": "foundry_responses_simple",
@@ -10266,7 +10400,7 @@ async def test_vector_185_wireconformance_torequest_foundry_responses_simple():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_186_wireconformance_torequest_image_wire():
+async def test_vector_187_wireconformance_torequest_image_wire():
     vector_json = r"""
     {
       "name": "image_wire",
@@ -10310,7 +10444,7 @@ async def test_vector_186_wireconformance_torequest_image_wire():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_187_wireconformance_torequest_kind_to_json_type_mapping():
+async def test_vector_188_wireconformance_torequest_kind_to_json_type_mapping():
     vector_json = r"""
     {
       "name": "kind_to_json_type_mapping",
@@ -10429,7 +10563,7 @@ async def test_vector_187_wireconformance_torequest_kind_to_json_type_mapping():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_188_wireconformance_torequest_model_id_explicit_embedding():
+async def test_vector_189_wireconformance_torequest_model_id_explicit_embedding():
     vector_json = r"""
     {
       "name": "model_id_explicit_embedding",
@@ -10473,7 +10607,7 @@ async def test_vector_188_wireconformance_torequest_model_id_explicit_embedding(
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_189_wireconformance_torequest_model_id_explicit_passthrough():
+async def test_vector_190_wireconformance_torequest_model_id_explicit_passthrough():
     vector_json = r"""
     {
       "name": "model_id_explicit_passthrough",
@@ -10535,7 +10669,7 @@ async def test_vector_189_wireconformance_torequest_model_id_explicit_passthroug
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_190_wireconformance_torequest_model_id_required_agent():
+async def test_vector_191_wireconformance_torequest_model_id_required_agent():
     vector_json = r"""
     {
       "name": "model_id_required_agent",
@@ -10587,7 +10721,7 @@ async def test_vector_190_wireconformance_torequest_model_id_required_agent():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_191_wireconformance_torequest_model_id_required_anthropic():
+async def test_vector_192_wireconformance_torequest_model_id_required_anthropic():
     vector_json = r"""
     {
       "name": "model_id_required_anthropic",
@@ -10639,7 +10773,7 @@ async def test_vector_191_wireconformance_torequest_model_id_required_anthropic(
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_192_wireconformance_torequest_model_id_required_chat():
+async def test_vector_193_wireconformance_torequest_model_id_required_chat():
     vector_json = r"""
     {
       "name": "model_id_required_chat",
@@ -10691,7 +10825,7 @@ async def test_vector_192_wireconformance_torequest_model_id_required_chat():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_193_wireconformance_torequest_model_id_required_embedding():
+async def test_vector_194_wireconformance_torequest_model_id_required_embedding():
     vector_json = r"""
     {
       "name": "model_id_required_embedding",
@@ -10734,7 +10868,7 @@ async def test_vector_193_wireconformance_torequest_model_id_required_embedding(
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_194_wireconformance_torequest_model_id_required_foundry():
+async def test_vector_195_wireconformance_torequest_model_id_required_foundry():
     vector_json = r"""
     {
       "name": "model_id_required_foundry",
@@ -10777,7 +10911,7 @@ async def test_vector_194_wireconformance_torequest_model_id_required_foundry():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_195_wireconformance_torequest_model_id_required_image():
+async def test_vector_196_wireconformance_torequest_model_id_required_image():
     vector_json = r"""
     {
       "name": "model_id_required_image",
@@ -10820,7 +10954,7 @@ async def test_vector_195_wireconformance_torequest_model_id_required_image():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_196_wireconformance_torequest_model_id_required_responses():
+async def test_vector_197_wireconformance_torequest_model_id_required_responses():
     vector_json = r"""
     {
       "name": "model_id_required_responses",
@@ -10872,7 +11006,7 @@ async def test_vector_196_wireconformance_torequest_model_id_required_responses(
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_197_wireconformance_torequest_model_id_required_whitespace():
+async def test_vector_198_wireconformance_torequest_model_id_required_whitespace():
     vector_json = r"""
     {
       "name": "model_id_required_whitespace",
@@ -10925,7 +11059,7 @@ async def test_vector_197_wireconformance_torequest_model_id_required_whitespace
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_198_wireconformance_torequest_options_additional_properties():
+async def test_vector_199_wireconformance_torequest_options_additional_properties():
     vector_json = r"""
     {
       "name": "options_additional_properties",
@@ -10979,7 +11113,7 @@ async def test_vector_198_wireconformance_torequest_options_additional_propertie
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_199_wireconformance_torequest_options_max_completion_tokens():
+async def test_vector_200_wireconformance_torequest_options_max_completion_tokens():
     vector_json = r"""
     {
       "name": "options_max_completion_tokens",
@@ -11031,7 +11165,7 @@ async def test_vector_199_wireconformance_torequest_options_max_completion_token
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_200_wireconformance_torequest_options_stop_sequences():
+async def test_vector_201_wireconformance_torequest_options_stop_sequences():
     vector_json = r"""
     {
       "name": "options_stop_sequences",
@@ -11089,7 +11223,7 @@ async def test_vector_200_wireconformance_torequest_options_stop_sequences():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_201_wireconformance_torequest_reasoning_passthrough_chat_deployment():
+async def test_vector_202_wireconformance_torequest_reasoning_passthrough_chat_deployment():
     vector_json = r"""
     {
       "name": "reasoning_passthrough_chat_deployment",
@@ -11143,7 +11277,7 @@ async def test_vector_201_wireconformance_torequest_reasoning_passthrough_chat_d
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_202_wireconformance_torequest_reasoning_passthrough_chat_reasoning_model():
+async def test_vector_203_wireconformance_torequest_reasoning_passthrough_chat_reasoning_model():
     vector_json = r"""
     {
       "name": "reasoning_passthrough_chat_reasoning_model",
@@ -11197,7 +11331,7 @@ async def test_vector_202_wireconformance_torequest_reasoning_passthrough_chat_r
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_203_wireconformance_torequest_reasoning_passthrough_responses_deployment():
+async def test_vector_204_wireconformance_torequest_reasoning_passthrough_responses_deployment():
     vector_json = r"""
     {
       "name": "reasoning_passthrough_responses_deployment",
@@ -11253,7 +11387,7 @@ async def test_vector_203_wireconformance_torequest_reasoning_passthrough_respon
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_204_wireconformance_torequest_responses_reasoning_effort():
+async def test_vector_205_wireconformance_torequest_responses_reasoning_effort():
     vector_json = r"""
     {
       "name": "responses_reasoning_effort",
@@ -11309,7 +11443,7 @@ async def test_vector_204_wireconformance_torequest_responses_reasoning_effort()
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_205_wireconformance_torequest_responses_reasoning_effort_merges_additional_properties():
+async def test_vector_206_wireconformance_torequest_responses_reasoning_effort_merges_additional_properties():
     vector_json = r"""
     {
       "name": "responses_reasoning_effort_merges_additional_properties",
@@ -11370,7 +11504,7 @@ async def test_vector_205_wireconformance_torequest_responses_reasoning_effort_m
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_206_wireconformance_torequest_responses_simple():
+async def test_vector_207_wireconformance_torequest_responses_simple():
     vector_json = r"""
     {
       "name": "responses_simple",
@@ -11429,7 +11563,7 @@ async def test_vector_206_wireconformance_torequest_responses_simple():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_207_wireconformance_torequest_responses_structured_output():
+async def test_vector_208_wireconformance_torequest_responses_structured_output():
     vector_json = r"""
     {
       "name": "responses_structured_output",
@@ -11516,7 +11650,7 @@ async def test_vector_207_wireconformance_torequest_responses_structured_output(
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_208_wireconformance_torequest_responses_with_tools():
+async def test_vector_209_wireconformance_torequest_responses_with_tools():
     vector_json = r"""
     {
       "name": "responses_with_tools",
@@ -11596,7 +11730,7 @@ async def test_vector_208_wireconformance_torequest_responses_with_tools():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_209_wireconformance_torequest_stream_from_additional_properties():
+async def test_vector_210_wireconformance_torequest_stream_from_additional_properties():
     vector_json = r"""
     {
       "name": "stream_from_additional_properties",
@@ -11650,7 +11784,7 @@ async def test_vector_209_wireconformance_torequest_stream_from_additional_prope
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_210_wireconformance_torequest_structured_output():
+async def test_vector_211_wireconformance_torequest_structured_output():
     vector_json = r"""
     {
       "name": "structured_output",
@@ -11733,7 +11867,7 @@ async def test_vector_210_wireconformance_torequest_structured_output():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_211_wireconformance_torequest_structured_output_nested_optional():
+async def test_vector_212_wireconformance_torequest_structured_output_nested_optional():
     vector_json = r"""
     {
       "name": "structured_output_nested_optional",
@@ -11835,7 +11969,7 @@ async def test_vector_211_wireconformance_torequest_structured_output_nested_opt
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_212_wireconformance_torequest_tools_bindings_stripped():
+async def test_vector_213_wireconformance_torequest_tools_bindings_stripped():
     vector_json = r"""
     {
       "name": "tools_bindings_stripped",
@@ -11927,7 +12061,7 @@ async def test_vector_212_wireconformance_torequest_tools_bindings_stripped():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_213_wireconformance_torequest_tools_function_wire():
+async def test_vector_214_wireconformance_torequest_tools_function_wire():
     vector_json = r"""
     {
       "name": "tools_function_wire",
@@ -12009,7 +12143,7 @@ async def test_vector_213_wireconformance_torequest_tools_function_wire():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_214_wireconformance_torequest_tools_null_when_empty():
+async def test_vector_215_wireconformance_torequest_tools_null_when_empty():
     vector_json = r"""
     {
       "name": "tools_null_when_empty",
@@ -12058,7 +12192,7 @@ async def test_vector_214_wireconformance_torequest_tools_null_when_empty():
     await run_vector("WireConformance", "toRequest", vector, False, _SEAM)
 
 
-async def test_vector_215_wireconformance_torequest_tools_strict_mode():
+async def test_vector_216_wireconformance_torequest_tools_strict_mode():
     vector_json = r"""
     {
       "name": "tools_strict_mode",

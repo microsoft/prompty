@@ -76,6 +76,12 @@ var VectorAdapters = map[string]Adapter{
 		Invoke:    wireInvoke,
 		Normalize: projectNormalize,
 	},
+	// WireConformance.toolRoundTrip -- the real Anthropic tool-message
+	// formatter feeding the real wire request builder.
+	"WireConformance.toolRoundTrip": {
+		Invoke:    wireToolRoundTripInvoke,
+		Normalize: projectNormalize,
+	},
 	// LoadConformance.load -- drive the real .prompty load pipeline: split
 	// frontmatter/body, resolve ${env:}/${file:} refs, reject invalid templates,
 	// load through the generated Agent model, and validate inputs.
@@ -543,6 +549,57 @@ func wireInvoke(input any, _ Context) (any, error) {
 		return nil, err
 	}
 	return map[string]any{"request_body": body}, nil
+}
+
+func wireToolRoundTripInvoke(input any, _ Context) (any, error) {
+	typed, _ := input.(map[string]any)
+	agentData := map[string]any{"name": "wire_test"}
+	if a, ok := typed["agent"].(map[string]any); ok {
+		for k, v := range a {
+			agentData[k] = v
+		}
+	}
+	agent, err := prompty.LoadAgent(agentData, prompty.NewLoadContext())
+	if err != nil {
+		return nil, err
+	}
+	var toolCalls []prompty.ToolCall
+	for _, raw := range wireAnySlice(typed["tool_calls"]) {
+		tc, _ := raw.(map[string]any)
+		id, _ := tc["id"].(string)
+		name, _ := tc["name"].(string)
+		args, _ := tc["arguments"].(string)
+		toolCalls = append(toolCalls, prompty.ToolCall{Id: id, Name: name, Arguments: args})
+	}
+	var results []string
+	for _, r := range wireAnySlice(typed["tool_results"]) {
+		s, _ := r.(string)
+		results = append(results, s)
+	}
+	var text *string
+	if s, ok := typed["text_content"].(string); ok {
+		text = &s
+	}
+	messages, err := (anthropic.Executor{}).FormatToolMessages(typed["raw_response"], toolCalls, results, text)
+	if err != nil {
+		return nil, err
+	}
+	modelID, err := providers.SelectModelID(agent, "anthropic")
+	if err != nil {
+		return nil, err
+	}
+	req := providers.BuildInput(agent, messages, "anthropic", "anthropic")
+	req["model_id"] = modelID
+	body, err := prompty.BuildWireRequest(req)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"messages": body["messages"]}, nil
+}
+
+func wireAnySlice(v any) []any {
+	s, _ := v.([]any)
+	return s
 }
 
 // -----------------------------------------------------------------------------

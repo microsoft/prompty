@@ -573,6 +573,30 @@ function wireInvoke(input: any, _context: AdapterContext): unknown {
   return { request_body: body };
 }
 
+function wireToolRoundTripInvoke(
+  input: any,
+  _context: AdapterContext,
+): unknown {
+  const provider = seamDiscriminator(input, "model", "provider");
+  if (provider !== "anthropic") {
+    throw new Error(
+      `toolRoundTrip vectors cover anthropic only, got ${provider}`,
+    );
+  }
+  const agent = Agent.load({
+    name: "wire_test",
+    ...JSON.parse(JSON.stringify(input.agent)),
+  });
+  const messages = new AnthropicExecutor().formatToolMessages(
+    JSON.parse(JSON.stringify(input.raw_response)),
+    input.tool_calls,
+    [...input.tool_results],
+    input.text_content ?? "",
+  );
+  const body = anthropicBuildChatArgs(agent, messages, "chat");
+  return { messages: body.messages };
+}
+
 // ---------------------------------------------------------------------------
 // PROCESS
 // ---------------------------------------------------------------------------
@@ -1412,6 +1436,10 @@ export const vectorAdapters = {
   "LoadConformance.load": { invoke: loadInvoke, normalize: loadNormalize },
   "WireConformance.toRequest": {
     invoke: wireInvoke,
+    normalize: projectNormalize,
+  },
+  "WireConformance.toolRoundTrip": {
+    invoke: wireToolRoundTripInvoke,
     normalize: projectNormalize,
   },
   "TurnConformance.run": { invoke: runInvoke, normalize: runNormalize },

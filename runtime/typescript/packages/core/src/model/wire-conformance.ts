@@ -11,6 +11,8 @@ validated identically across every runtime.
 
 This interface exists purely to carry */
 export interface WireConformance {
+  /** Format one completed tool round with the provider's formatToolMessages, then build the request body from only those messages */
+  toolRoundTrip(input: unknown): Promise<unknown>;
   /** Build the provider-specific wire request body from canonical inputs */
   toRequest(agent: Agent, messages: Message[]): Promise<unknown>;
 }

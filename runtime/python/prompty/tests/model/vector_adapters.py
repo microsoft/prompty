@@ -399,6 +399,26 @@ def _wire_invoke(input: dict, context: dict) -> Any:
     return {"request_body": body}
 
 
+def _wire_tool_round_trip_invoke(input: dict, context: dict) -> Any:
+    provider = _seam_discriminator(input, "model", "provider")
+    if provider != "anthropic":
+        raise ValueError(f"toolRoundTrip vectors cover anthropic only, got {provider}")
+    from prompty.providers.anthropic.executor import AnthropicExecutor
+
+    agent = Agent.load({"name": "wire_test", **copy.deepcopy(input["agent"])})
+    tool_calls = [
+        _AgentToolCall(id=tc["id"], name=tc["name"], arguments=tc.get("arguments", "")) for tc in input["tool_calls"]
+    ]
+    messages = AnthropicExecutor().format_tool_messages(
+        copy.deepcopy(input["raw_response"]),
+        tool_calls,
+        list(input["tool_results"]),
+        input.get("text_content", ""),
+    )
+    body = _anthropic_build_chat_args(agent, messages)
+    return {"messages": body["messages"]}
+
+
 def _wire_request_body(provider: str, api_type: str, agent: Agent, messages: list[Message]) -> dict[str, Any]:
     if provider == "anthropic":
         if api_type not in ("chat", "agent"):
@@ -1296,6 +1316,7 @@ def _prompt_invoke_invoke(resolved_input: dict, _context: dict) -> dict:
 VECTOR_ADAPTERS: dict[str, Any] = {
     "LoadConformance.load": {"invoke": _load_invoke, "normalize": _load_normalize},
     "WireConformance.toRequest": {"invoke": _wire_invoke, "normalize": _project_normalize},
+    "WireConformance.toolRoundTrip": {"invoke": _wire_tool_round_trip_invoke, "normalize": _project_normalize},
     "TurnConformance.run": {"invoke": _run_invoke, "normalize": _run_normalize},
     "TurnConformance.runTurn": {"invoke": _run_turn_invoke, "normalize": _project_normalize},
     "DiscoveryConformance.enrich": {"invoke": _discovery_enrich_invoke},

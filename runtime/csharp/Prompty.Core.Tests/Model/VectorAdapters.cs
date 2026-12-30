@@ -72,6 +72,7 @@ public static partial class VectorAdapters
         ["TurnConformance.runTurn"] = new(RunTurnInvoke, ProjectNormalize),
         ["TurnConformance.replay"] = new(ReplayInvoke),
         ["WireConformance.toRequest"] = new(WireInvoke, AlignNormalize),
+        ["WireConformance.toolRoundTrip"] = new(WireToolRoundTripInvoke, ProjectNormalize),
         ["MemoryConformance.operate"] = new(MemoryInvoke, ProjectNormalize),
         ["LiveProviderConformance.invoke"] = new(LiveProviderInvoke, LiveProviderNormalize),
         ["PromptConformance.render"] = new(PromptRenderInvoke, ProjectNormalize),

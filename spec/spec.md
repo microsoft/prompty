@@ -2652,6 +2652,17 @@ Anthropic implementations MUST batch all tool results into a single `user`
 message. Sending individual `user` messages per tool result is incorrect and
 will cause API errors.
 
+The messages returned by `formatToolMessages` MUST survive the executor's own
+request serialization unchanged. The assistant message replays the response's
+content blocks verbatim (including `thinking` blocks with their `signature` and
+any interleaved `text`), not blocks rebuilt from the parsed tool calls, and the
+user message carries the `tool_result` blocks. The
+`WireConformance.toolRoundTrip` vectors (stage `tool_round_trip`) pin this
+handoff. The adapter calls the provider's real `formatToolMessages`, then builds
+the real request body from only the returned messages, and reports
+`{ messages: request_body.messages }`. Adapters MUST NOT synthesize message
+metadata or re-implement the wire mapping.
+
 **OpenAI Responses API:**
 
 Returns N×2 messages (one function_call + one function_call_output per tool):

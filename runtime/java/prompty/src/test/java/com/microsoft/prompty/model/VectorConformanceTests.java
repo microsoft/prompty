@@ -1247,322 +1247,329 @@ public final class VectorConformanceTests {
     VectorRunner.runVector("TurnConformance", "runTurn", vector, false, seam());
   }
 
-  private static void vector170WireConformanceToRequestAnthropicImageFormat() throws Exception {
+  private static void vector170WireConformanceToolRoundTripAnthropicToolRoundTripPreservesBlocks() throws Exception {
+    StringBuilder sb = new StringBuilder();
+    sb.append("{\"name\":\"anthropic_tool_round_trip_preserves_blocks\",\"description\":\"\\u00a79.4/\\u00a79.5 \\u2014 the assistant turn replays the response's original content blocks verbatim (thinking signature and interleaved text included) and every tool result is batched into ONE user message of tool_result blocks\",\"stage\":\"tool_round_trip\",\"provider\":\"anthropic\",\"input\":{\"agent\":{\"model\":{\"provider\":\"anthropic\",\"id\":\"claude-sonnet-4-20250514\"}},\"raw_response\":{\"id\":\"msg_round_trip_01\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-sonnet-4-20250514\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"Two cities, two calls.\",\"signature\":\"sig-round-trip-01\"},{\"type\":\"text\",\"text\":\"Checking Seattle.\"},{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"get_weather\",\"input\":{\"city\":\"Seattle\"}},{\"type\":\"text\",\"text\":\"And Paris.\"},{\"type\":\"tool_use\",\"id\":\"toolu_02\",\"name\":\"get_weather\",\"input\":{\"city\":\"Paris\"}}],\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":20,\"output_tokens\":40}},\"tool_calls\":[{\"id\":\"toolu_01\",\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"Seattle\\\"}\"},{\"id\":\"toolu_02\",\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"Paris\\\"}\"}],\"tool_results\":[\"72F and sunny\",\"59F and cloudy\"],\"text_content\":\"Checking Seattle.And Paris.\"},\"expected\":{\"messages\":[{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"Two cities, two calls.\",\"signature\":\"sig-round-trip-01\"},{\"type\":\"text\",\"text\":\"Checking Seattle.\"},{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"get_weather\",\"input\":{\"city\":\"Seattle\"}},{\"type\":\"text\",\"text\":\"And Paris.\"},{\"type\":\"tool_use\",\"id\":\"toolu_02\",\"name\":\"get_weather\",\"input\":{\"city\":\"Paris\"}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01\",\"content\":\"72F and sunny\"},{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_02\",\"content\":\"59F and cloudy\"}]}]},\"operation\":\"toolRoundTrip\"}");
+    Object vector = TypraJson.parse(sb.toString());
+    VectorRunner.runVector("WireConformance", "toolRoundTrip", vector, false, seam());
+  }
+
+  private static void vector171WireConformanceToRequestAnthropicImageFormat() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"anthropic_image_format\",\"description\":\"\\u00a77.5 \\u2014 Anthropic: ImagePart uses base64 source block with media_type, not image_url format.\",\"stage\":\"wire\",\"provider\":\"anthropic\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"anthropic\"}},\"apiType\":\"chat\",\"model_id\":\"claude-3\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Describe this image\"},{\"kind\":\"image\",\"value\":\"base64data\",\"mediaType\":\"image/png\"}]}],\"tools\":[],\"options\":{\"maxOutputTokens\":4096},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"claude-3\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Describe this image\"},{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/png\",\"data\":\"base64data\"}}]}],\"max_tokens\":4096}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector171WireConformanceToRequestAnthropicMaxTokensRequired() throws Exception {
+  private static void vector172WireConformanceToRequestAnthropicMaxTokensRequired() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"anthropic_max_tokens_required\",\"description\":\"\\u00a77.5 \\u2014 Anthropic: when maxOutputTokens is not set, max_tokens MUST default to 4096 (required by API).\",\"stage\":\"wire\",\"provider\":\"anthropic\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"anthropic\"}},\"apiType\":\"chat\",\"model_id\":\"claude-3\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"claude-3\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]}],\"max_tokens\":4096}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector172WireConformanceToRequestAnthropicOptions() throws Exception {
+  private static void vector173WireConformanceToRequestAnthropicOptions() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"anthropic_options\",\"description\":\"Anthropic: option names map correctly (topK, stopSequences)\",\"stage\":\"wire\",\"provider\":\"anthropic\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"anthropic\"}},\"apiType\":\"chat\",\"model_id\":\"claude-sonnet-4-20250514\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hi\"}]}],\"tools\":[],\"options\":{\"temperature\":0.5,\"topP\":0.9,\"topK\":40,\"maxOutputTokens\":2000,\"stopSequences\":[\"END\"]},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"claude-sonnet-4-20250514\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hi\"}]}],\"temperature\":0.5,\"top_p\":0.9,\"top_k\":40,\"max_tokens\":2000,\"stop_sequences\":[\"END\"]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector173WireConformanceToRequestAnthropicSystemSeparate() throws Exception {
+  private static void vector174WireConformanceToRequestAnthropicSystemSeparate() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"anthropic_system_separate\",\"description\":\"\\u00a77.5 \\u2014 Anthropic: system message extracted to top-level 'system' field; messages array contains only non-system messages.\",\"stage\":\"wire\",\"provider\":\"anthropic\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"anthropic\"}},\"apiType\":\"chat\",\"model_id\":\"claude-3\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"maxOutputTokens\":4096},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"claude-3\",\"system\":\"Be helpful\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Hello\"}]}],\"max_tokens\":4096}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector174WireConformanceToRequestAnthropicToolWire() throws Exception {
+  private static void vector175WireConformanceToRequestAnthropicToolWire() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"anthropic_tool_wire\",\"description\":\"Anthropic: tools use input_schema (not parameters), name at top level\",\"stage\":\"wire\",\"provider\":\"anthropic\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"anthropic\"}},\"apiType\":\"chat\",\"model_id\":\"claude-sonnet-4-20250514\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Weather?\"}]}],\"tools\":[{\"name\":\"get_weather\",\"kind\":\"function\",\"description\":\"Get weather\",\"parameters\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"claude-sonnet-4-20250514\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Weather?\"}]}],\"tools\":[{\"name\":\"get_weather\",\"description\":\"Get weather\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}}],\"max_tokens\":4096}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector175WireConformanceToRequestChatAudioMp3() throws Exception {
+  private static void vector176WireConformanceToRequestChatAudioMp3() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"chat_audio_mp3\",\"description\":\"\\u00a77.1.2 \\u2014 AudioPart with mediaType audio/mpeg MUST map to format 'mp3', not 'mpeg'.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"audio\",\"value\":\"YmFzZTY0ZGF0YQ==\",\"mediaType\":\"audio/mpeg\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_audio\",\"input_audio\":{\"data\":\"YmFzZTY0ZGF0YQ==\",\"format\":\"mp3\"}}]}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector176WireConformanceToRequestChatAudioPart() throws Exception {
+  private static void vector177WireConformanceToRequestChatAudioPart() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"chat_audio_part\",\"description\":\"\\u00a77.1.2 \\u2014 AudioPart with mediaType audio/wav maps to input_audio with format 'wav'.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"audio\",\"value\":\"YmFzZTY0ZGF0YQ==\",\"mediaType\":\"audio/wav\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_audio\",\"input_audio\":{\"data\":\"YmFzZTY0ZGF0YQ==\",\"format\":\"wav\"}}]}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector177WireConformanceToRequestChatImageBase64() throws Exception {
+  private static void vector178WireConformanceToRequestChatImageBase64() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"chat_image_base64\",\"description\":\"Base64 data URI image part preserved as-is in image_url\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Describe this\"},{\"kind\":\"image\",\"value\":\"data:image/png;base64,iVBOR...\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Describe this\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64,iVBOR...\"}}]}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector178WireConformanceToRequestChatImagePart() throws Exception {
+  private static void vector179WireConformanceToRequestChatImagePart() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"chat_image_part\",\"description\":\"Image content part converted to OpenAI image_url format\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"What's in this image?\"},{\"kind\":\"image\",\"value\":\"https://example.com/photo.jpg\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"What's in this image?\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"https://example.com/photo.jpg\"}}]}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector179WireConformanceToRequestChatMultipartContent() throws Exception {
+  private static void vector180WireConformanceToRequestChatMultipartContent() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"chat_multipart_content\",\"description\":\"\\u00a77.1.1/\\u00a77.1.2 \\u2014 Message with TextPart + ImagePart MUST produce an array of typed content blocks.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Describe this image\"},{\"kind\":\"image\",\"value\":\"https://img.png\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Describe this image\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"https://img.png\"}}]}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector180WireConformanceToRequestChatSimple() throws Exception {
+  private static void vector181WireConformanceToRequestChatSimple() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"chat_simple\",\"description\":\"\\u00a77.1.7 \\u2014 Two messages (system + user), no tools, no options. Minimal chat request.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"system\",\"content\":\"Be helpful\"},{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector181WireConformanceToRequestChatSingleTextOptimized() throws Exception {
+  private static void vector182WireConformanceToRequestChatSingleTextOptimized() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"chat_single_text_optimized\",\"description\":\"\\u00a77.1.1 \\u2014 Message with exactly 1 TextPart MUST produce a plain string content, not an array.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"What is 2+2?\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"What is 2+2?\"}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector182WireConformanceToRequestChatWithOptions() throws Exception {
+  private static void vector183WireConformanceToRequestChatWithOptions() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"chat_with_options\",\"description\":\"\\u00a77.1.5 \\u2014 All standard ModelOptions mapped to OpenAI parameter names.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"temperature\":0.5,\"maxOutputTokens\":100,\"topP\":0.9,\"frequencyPenalty\":0.1,\"presencePenalty\":0.2,\"seed\":42,\"stopSequences\":[\"END\"]},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"temperature\":0.5,\"max_completion_tokens\":100,\"top_p\":0.9,\"frequency_penalty\":0.1,\"presence_penalty\":0.2,\"seed\":42,\"stop\":[\"END\"]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector183WireConformanceToRequestEmbeddingWire() throws Exception {
+  private static void vector184WireConformanceToRequestEmbeddingWire() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"embedding_wire\",\"description\":\"\\u00a77.2 \\u2014 Embedding request: text extracted from messages, single string input (not array).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"model_id\":\"text-embedding-3-small\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"text-embedding-3-small\",\"input\":\"Hello world\"}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector184WireConformanceToRequestEmbeddingWireMultipleMessages() throws Exception {
+  private static void vector185WireConformanceToRequestEmbeddingWireMultipleMessages() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"embedding_wire_multiple_messages\",\"description\":\"\\u00a77.2 \\u2014 Embedding request from prepared messages: each message contributes its text content as one input, in order; non-text parts are ignored and messages without text are skipped. Multiple inputs are sent as an array of strings.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"model_id\":\"text-embedding-3-small\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"first\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"second\"},{\"kind\":\"image\",\"value\":\"https://example.com/cat.png\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"image\",\"value\":\"https://example.com/dog.png\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"third\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"text-embedding-3-small\",\"input\":[\"first\",\"second\",\"third\"]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector185WireConformanceToRequestFoundryResponsesSimple() throws Exception {
+  private static void vector186WireConformanceToRequestFoundryResponsesSimple() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"foundry_responses_simple\",\"description\":\"\\u00a77.4 \\u2014 Foundry with apiType responses builds the same Responses request body as OpenAI; the deployment name is sent as model.\",\"stage\":\"wire\",\"provider\":\"foundry\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"foundry\"}},\"apiType\":\"responses\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"instructions\":\"Be helpful\",\"input\":[{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector186WireConformanceToRequestImageWire() throws Exception {
+  private static void vector187WireConformanceToRequestImageWire() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"image_wire\",\"description\":\"\\u00a77.3 \\u2014 Image generation request: prompt extracted from last user message.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"image\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"image\",\"model_id\":\"dall-e-3\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"A cat\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"dall-e-3\",\"prompt\":\"A cat\"}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector187WireConformanceToRequestKindToJsonTypeMapping() throws Exception {
+  private static void vector188WireConformanceToRequestKindToJsonTypeMapping() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"kind_to_json_type_mapping\",\"description\":\"\\u00a77.1.4 \\u2014 All Property kind values mapped to JSON Schema types: string\\u2192string, integer\\u2192integer, float\\u2192number, boolean\\u2192boolean, array\\u2192array, object\\u2192object.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Test\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"test_types\",\"description\":\"Tests all type mappings\",\"parameters\":[{\"name\":\"a_string\",\"kind\":\"string\"},{\"name\":\"an_integer\",\"kind\":\"integer\"},{\"name\":\"a_float\",\"kind\":\"float\"},{\"name\":\"a_boolean\",\"kind\":\"boolean\"},{\"name\":\"an_array\",\"kind\":\"array\",\"items\":{\"kind\":\"string\"}},{\"name\":\"an_object\",\"kind\":\"object\"}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Test\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"test_types\",\"description\":\"Tests all type mappings\",\"parameters\":{\"type\":\"object\",\"properties\":{\"a_string\":{\"type\":\"string\"},\"an_integer\":{\"type\":\"integer\"},\"a_float\":{\"type\":\"number\"},\"a_boolean\":{\"type\":\"boolean\"},\"an_array\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"an_object\":{\"type\":\"object\"}}}}}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector188WireConformanceToRequestModelIdExplicitEmbedding() throws Exception {
+  private static void vector189WireConformanceToRequestModelIdExplicitEmbedding() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"model_id_explicit_embedding\",\"description\":\"\\u00a77.0 \\u2014 explicit model.id for embedding is sent verbatim.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"model_id\":\"my-embedding-deployment\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-embedding-deployment\",\"input\":\"Hello world\"}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector189WireConformanceToRequestModelIdExplicitPassthrough() throws Exception {
+  private static void vector190WireConformanceToRequestModelIdExplicitPassthrough() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"model_id_explicit_passthrough\",\"description\":\"\\u00a77.0 \\u2014 an explicit model.id (any deployment name) is sent verbatim.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"messages\":[{\"role\":\"system\",\"content\":\"Be helpful\"},{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector190WireConformanceToRequestModelIdRequiredAgent() throws Exception {
+  private static void vector191WireConformanceToRequestModelIdRequiredAgent() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"model_id_required_agent\",\"description\":\"\\u00a77.0 \\u2014 model.id omitted for apiType agent: MUST fail with model_id_required reporting apiType 'agent' (agent uses the chat wire format).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"agent\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"agent\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"agent\",\"message\":\"model.id is required for provider 'openai' apiType 'agent'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector191WireConformanceToRequestModelIdRequiredAnthropic() throws Exception {
+  private static void vector192WireConformanceToRequestModelIdRequiredAnthropic() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"model_id_required_anthropic\",\"description\":\"\\u00a77.0 \\u2014 Anthropic provider, model.id omitted: MUST fail with model_id_required; no default Claude model.\",\"stage\":\"wire\",\"provider\":\"anthropic\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"anthropic\"}},\"apiType\":\"chat\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"anthropic\",\"apiType\":\"chat\",\"message\":\"model.id is required for provider 'anthropic' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector192WireConformanceToRequestModelIdRequiredChat() throws Exception {
+  private static void vector193WireConformanceToRequestModelIdRequiredChat() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"model_id_required_chat\",\"description\":\"\\u00a77.0 \\u2014 model.id omitted for chat: request building MUST fail with model_id_required naming the provider and apiType; no default model is substituted.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"chat\",\"message\":\"model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector193WireConformanceToRequestModelIdRequiredEmbedding() throws Exception {
+  private static void vector194WireConformanceToRequestModelIdRequiredEmbedding() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"model_id_required_embedding\",\"description\":\"\\u00a77.0 \\u2014 OpenAI provider, model.id omitted for embedding: MUST fail with model_id_required like every other apiType; no default embedding model.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"embedding\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"embedding\",\"message\":\"model.id is required for provider 'openai' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector194WireConformanceToRequestModelIdRequiredFoundry() throws Exception {
+  private static void vector195WireConformanceToRequestModelIdRequiredFoundry() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"model_id_required_foundry\",\"description\":\"\\u00a77.0 \\u2014 Foundry / Azure OpenAI provider, model.id (deployment name) omitted: MUST fail with model_id_required, including for embeddings; no environment-variable fallback.\",\"stage\":\"wire\",\"provider\":\"foundry\",\"targetApi\":\"embedding\",\"input\":{\"agent\":{\"model\":{\"provider\":\"foundry\"}},\"apiType\":\"embedding\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello world\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"foundry\",\"apiType\":\"embedding\",\"message\":\"model.id is required for provider 'foundry' apiType 'embedding'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector195WireConformanceToRequestModelIdRequiredImage() throws Exception {
+  private static void vector196WireConformanceToRequestModelIdRequiredImage() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"model_id_required_image\",\"description\":\"\\u00a77.0 \\u2014 model.id omitted for image: MUST fail with model_id_required; no default image model.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"image\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"image\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"A cat\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"image\",\"message\":\"model.id is required for provider 'openai' apiType 'image'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector196WireConformanceToRequestModelIdRequiredResponses() throws Exception {
+  private static void vector197WireConformanceToRequestModelIdRequiredResponses() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"model_id_required_responses\",\"description\":\"\\u00a77.0 \\u2014 model.id omitted for responses: MUST fail with model_id_required.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"responses\",\"message\":\"model.id is required for provider 'openai' apiType 'responses'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector197WireConformanceToRequestModelIdRequiredWhitespace() throws Exception {
+  private static void vector198WireConformanceToRequestModelIdRequiredWhitespace() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"model_id_required_whitespace\",\"description\":\"\\u00a77.0 \\u2014 a whitespace-only model.id is treated as missing and MUST fail with model_id_required.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"   \",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expectedError\":{\"kind\":\"model_id_required\",\"provider\":\"openai\",\"apiType\":\"chat\",\"message\":\"model.id is required for provider 'openai' apiType 'chat'. Set model.id in the .prompty frontmatter (for Azure OpenAI / Foundry, set it to the deployment name).\"},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector198WireConformanceToRequestOptionsAdditionalProperties() throws Exception {
+  private static void vector199WireConformanceToRequestOptionsAdditionalProperties() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"options_additional_properties\",\"description\":\"\\u00a77.1.5 \\u2014 additionalProperties from ModelOptions MUST be merged into the request as top-level keys.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"additionalProperties\":{\"logprobs\":true}},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"logprobs\":true}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector199WireConformanceToRequestOptionsMaxCompletionTokens() throws Exception {
+  private static void vector200WireConformanceToRequestOptionsMaxCompletionTokens() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"options_max_completion_tokens\",\"description\":\"\\u00a77.1.5 \\u2014 maxOutputTokens MUST map to max_completion_tokens, NOT the deprecated max_tokens.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"maxOutputTokens\":500},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"max_completion_tokens\":500}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector200WireConformanceToRequestOptionsStopSequences() throws Exception {
+  private static void vector201WireConformanceToRequestOptionsStopSequences() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"options_stop_sequences\",\"description\":\"\\u00a77.1.5 \\u2014 stopSequences MUST map to 'stop' in the OpenAI wire format.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"stopSequences\":[\".\",\"!\"]},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"stop\":[\".\",\"!\"]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector201WireConformanceToRequestReasoningPassthroughChatDeployment() throws Exception {
+  private static void vector202WireConformanceToRequestReasoningPassthroughChatDeployment() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"reasoning_passthrough_chat_deployment\",\"description\":\"\\u00a77.1.5 \\u2014 reasoningEffort and sampling options are sent as written for an arbitrary deployment name; runtimes MUST NOT strip options using model-name heuristics.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"temperature\":0.2,\"reasoningEffort\":\"high\"},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"temperature\":0.2,\"reasoning_effort\":\"high\"}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector202WireConformanceToRequestReasoningPassthroughChatReasoningModel() throws Exception {
+  private static void vector203WireConformanceToRequestReasoningPassthroughChatReasoningModel() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"reasoning_passthrough_chat_reasoning_model\",\"description\":\"\\u00a77.1.5 \\u2014 on a recognized reasoning-model name, user-set sampling options (temperature) are still sent as written alongside reasoning_effort; the provider is authoritative.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-6.2-sol\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"temperature\":0.2,\"reasoningEffort\":\"low\"},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-6.2-sol\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"temperature\":0.2,\"reasoning_effort\":\"low\"}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector203WireConformanceToRequestReasoningPassthroughResponsesDeployment() throws Exception {
+  private static void vector204WireConformanceToRequestReasoningPassthroughResponsesDeployment() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"reasoning_passthrough_responses_deployment\",\"description\":\"\\u00a77.4.2 \\u2014 Responses: reasoningEffort on an arbitrary deployment name nests as reasoning.effort and is never stripped; temperature is sent as written.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"my-deployment\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"temperature\":0.2,\"reasoningEffort\":\"medium\"},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"my-deployment\",\"input\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"temperature\":0.2,\"reasoning\":{\"effort\":\"medium\"}}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector204WireConformanceToRequestResponsesReasoningEffort() throws Exception {
+  private static void vector205WireConformanceToRequestResponsesReasoningEffort() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"responses_reasoning_effort\",\"description\":\"\\u00a77.4.2 \\u2014 Responses API: reasoningEffort MUST nest as reasoning.effort; the flat Chat Completions key reasoning_effort MUST be absent (the API rejects it with 400).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Think briefly\"}]}],\"tools\":[],\"options\":{\"maxOutputTokens\":256,\"reasoningEffort\":\"low\"},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-5\",\"input\":[{\"role\":\"user\",\"content\":\"Think briefly\"}],\"max_output_tokens\":256,\"reasoning\":{\"effort\":\"low\"}}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector205WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties() throws Exception {
+  private static void vector206WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"responses_reasoning_effort_merges_additional_properties\",\"description\":\"\\u00a77.4.2 \\u2014 Responses API: additionalProperties deep-merge into the reasoning container; typed reasoningEffort wins over a conflicting passthrough effort, and sibling keys such as summary survive.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Think briefly\"}]}],\"tools\":[],\"options\":{\"reasoningEffort\":\"low\",\"additionalProperties\":{\"reasoning\":{\"effort\":\"high\",\"summary\":\"auto\"}}},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-5\",\"input\":[{\"role\":\"user\",\"content\":\"Think briefly\"}],\"reasoning\":{\"effort\":\"low\",\"summary\":\"auto\"}}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector206WireConformanceToRequestResponsesSimple() throws Exception {
+  private static void vector207WireConformanceToRequestResponsesSimple() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"responses_simple\",\"description\":\"Responses API: system becomes instructions, messages become input items\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"system\",\"content\":[{\"kind\":\"text\",\"value\":\"Be helpful\"}]},{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"instructions\":\"Be helpful\",\"input\":[{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector207WireConformanceToRequestResponsesStructuredOutput() throws Exception {
+  private static void vector208WireConformanceToRequestResponsesStructuredOutput() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"responses_structured_output\",\"description\":\"Responses API: structured output uses text.format.json_schema\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Give me data\"}]}],\"tools\":[],\"options\":{},\"outputs\":[{\"name\":\"city\",\"kind\":\"string\"},{\"name\":\"temp\",\"kind\":\"integer\"}]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"input\":[{\"role\":\"user\",\"content\":\"Give me data\"}],\"text\":{\"format\":{\"type\":\"json_schema\",\"name\":\"structured_output\",\"schema\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":[\"string\",\"null\"]},\"temp\":{\"type\":[\"integer\",\"null\"]}},\"required\":[\"city\",\"temp\"],\"additionalProperties\":false},\"strict\":true}}}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector208WireConformanceToRequestResponsesWithTools() throws Exception {
+  private static void vector209WireConformanceToRequestResponsesWithTools() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"responses_with_tools\",\"description\":\"Responses API: tools use flat format (no nested function key)\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"responses\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"responses\",\"model_id\":\"gpt-4o\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Weather?\"}]}],\"tools\":[{\"name\":\"get_weather\",\"kind\":\"function\",\"description\":\"Get weather\",\"parameters\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o\",\"input\":[{\"role\":\"user\",\"content\":\"Weather?\"}],\"tools\":[{\"type\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector209WireConformanceToRequestStreamFromAdditionalProperties() throws Exception {
+  private static void vector210WireConformanceToRequestStreamFromAdditionalProperties() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"stream_from_additional_properties\",\"description\":\"\\u00a77.1.5 \\u2014 options.additionalProperties.stream = true requests a streaming response: the request body carries stream: true.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{\"additionalProperties\":{\"stream\":true}},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"stream\":true}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector210WireConformanceToRequestStructuredOutput() throws Exception {
+  private static void vector211WireConformanceToRequestStructuredOutput() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"structured_output\",\"description\":\"\\u00a77.1.6 \\u2014 outputs converted to response_format with json_schema, strict=true, additionalProperties=false.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"What is the weather in Paris?\"}]}],\"tools\":[],\"options\":{},\"outputs\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true},{\"name\":\"temp\",\"kind\":\"integer\",\"required\":true}]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the weather in Paris?\"}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"structured_output\",\"strict\":true,\"schema\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"},\"temp\":{\"type\":\"integer\"}},\"required\":[\"city\",\"temp\"],\"additionalProperties\":false}}}}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector211WireConformanceToRequestStructuredOutputNestedOptional() throws Exception {
+  private static void vector212WireConformanceToRequestStructuredOutputNestedOptional() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"structured_output_nested_optional\",\"description\":\"\\u00a77.1.4/\\u00a77.1.6 \\u2014 OpenAI strict mode recursively requires every object property and represents optional fields as nullable.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Choose a visual style.\"}]}],\"tools\":[],\"options\":{},\"outputs\":[{\"name\":\"style\",\"kind\":\"object\",\"required\":true,\"properties\":[{\"name\":\"color\",\"kind\":\"string\",\"required\":true},{\"name\":\"border\",\"kind\":\"string\",\"required\":false}]}]},\"expected\":{\"request_body\":{\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"Choose a visual style.\"}],\"response_format\":{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"structured_output\",\"strict\":true,\"schema\":{\"type\":\"object\",\"properties\":{\"style\":{\"type\":\"object\",\"properties\":{\"color\":{\"type\":\"string\"},\"border\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"color\",\"border\"],\"additionalProperties\":false}},\"required\":[\"style\"],\"additionalProperties\":false}}}}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector212WireConformanceToRequestToolsBindingsStripped() throws Exception {
+  private static void vector213WireConformanceToRequestToolsBindingsStripped() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"tools_bindings_stripped\",\"description\":\"\\u00a77.1.3 \\u2014 Parameters listed in bindings MUST be stripped from wire tools (properties AND required).\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Get the weather\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":[{\"name\":\"location\",\"kind\":\"string\",\"required\":true},{\"name\":\"unit\",\"kind\":\"string\",\"required\":true}],\"bindings\":{\"unit\":{\"input\":\"preferred_unit\"}}}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Get the weather\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"location\":{\"type\":\"string\"}},\"required\":[\"location\"]}}}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector213WireConformanceToRequestToolsFunctionWire() throws Exception {
+  private static void vector214WireConformanceToRequestToolsFunctionWire() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"tools_function_wire\",\"description\":\"\\u00a77.1.3 \\u2014 FunctionTool projected as OpenAI function definition with JSON Schema parameters.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"What is the weather?\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"What is the weather?\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\"Get weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"]}}}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector214WireConformanceToRequestToolsNullWhenEmpty() throws Exception {
+  private static void vector215WireConformanceToRequestToolsNullWhenEmpty() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"tools_null_when_empty\",\"description\":\"\\u00a77.1.3 \\u2014 When no tools are defined, the tools key MUST be absent from the request entirely.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Hello\"}]}],\"tools\":[],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
     VectorRunner.runVector("WireConformance", "toRequest", vector, false, seam());
   }
 
-  private static void vector215WireConformanceToRequestToolsStrictMode() throws Exception {
+  private static void vector216WireConformanceToRequestToolsStrictMode() throws Exception {
     StringBuilder sb = new StringBuilder();
     sb.append("{\"name\":\"tools_strict_mode\",\"description\":\"\\u00a77.1.3 \\u2014 FunctionTool with strict=true: strict lives on function def, additionalProperties=false in parameters schema.\",\"stage\":\"wire\",\"provider\":\"openai\",\"targetApi\":\"chat\",\"input\":{\"agent\":{\"model\":{\"provider\":\"openai\"}},\"apiType\":\"chat\",\"model_id\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"value\":\"Get the weather\"}]}],\"tools\":[{\"kind\":\"function\",\"name\":\"get_weather\",\"description\":\"Get weather\",\"strict\":true,\"parameters\":[{\"name\":\"city\",\"kind\":\"string\",\"required\":true}]}],\"options\":{},\"outputs\":[]},\"expected\":{\"request_body\":{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Get the weather\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\"Get weather\",\"strict\":true,\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}},\"required\":[\"city\"],\"additionalProperties\":false}}}]}},\"operation\":\"toRequest\"}");
     Object vector = TypraJson.parse(sb.toString());
@@ -1741,52 +1748,53 @@ public final class VectorConformanceTests {
     failed += runCase("TurnConformance.runTurn:memory_context_is_model_visible", VectorConformanceTests::vector167TurnConformanceRunTurnMemoryContextIsModelVisible);
     failed += runCase("TurnConformance.runTurn:ordered_tool_round", VectorConformanceTests::vector168TurnConformanceRunTurnOrderedToolRound);
     failed += runCase("TurnConformance.runTurn:permission_denial_is_model_visible", VectorConformanceTests::vector169TurnConformanceRunTurnPermissionDenialIsModelVisible);
-    failed += runCase("WireConformance.toRequest:anthropic_image_format", VectorConformanceTests::vector170WireConformanceToRequestAnthropicImageFormat);
-    failed += runCase("WireConformance.toRequest:anthropic_max_tokens_required", VectorConformanceTests::vector171WireConformanceToRequestAnthropicMaxTokensRequired);
-    failed += runCase("WireConformance.toRequest:anthropic_options", VectorConformanceTests::vector172WireConformanceToRequestAnthropicOptions);
-    failed += runCase("WireConformance.toRequest:anthropic_system_separate", VectorConformanceTests::vector173WireConformanceToRequestAnthropicSystemSeparate);
-    failed += runCase("WireConformance.toRequest:anthropic_tool_wire", VectorConformanceTests::vector174WireConformanceToRequestAnthropicToolWire);
-    failed += runCase("WireConformance.toRequest:chat_audio_mp3", VectorConformanceTests::vector175WireConformanceToRequestChatAudioMp3);
-    failed += runCase("WireConformance.toRequest:chat_audio_part", VectorConformanceTests::vector176WireConformanceToRequestChatAudioPart);
-    failed += runCase("WireConformance.toRequest:chat_image_base64", VectorConformanceTests::vector177WireConformanceToRequestChatImageBase64);
-    failed += runCase("WireConformance.toRequest:chat_image_part", VectorConformanceTests::vector178WireConformanceToRequestChatImagePart);
-    failed += runCase("WireConformance.toRequest:chat_multipart_content", VectorConformanceTests::vector179WireConformanceToRequestChatMultipartContent);
-    failed += runCase("WireConformance.toRequest:chat_simple", VectorConformanceTests::vector180WireConformanceToRequestChatSimple);
-    failed += runCase("WireConformance.toRequest:chat_single_text_optimized", VectorConformanceTests::vector181WireConformanceToRequestChatSingleTextOptimized);
-    failed += runCase("WireConformance.toRequest:chat_with_options", VectorConformanceTests::vector182WireConformanceToRequestChatWithOptions);
-    failed += runCase("WireConformance.toRequest:embedding_wire", VectorConformanceTests::vector183WireConformanceToRequestEmbeddingWire);
-    failed += runCase("WireConformance.toRequest:embedding_wire_multiple_messages", VectorConformanceTests::vector184WireConformanceToRequestEmbeddingWireMultipleMessages);
-    failed += runCase("WireConformance.toRequest:foundry_responses_simple", VectorConformanceTests::vector185WireConformanceToRequestFoundryResponsesSimple);
-    failed += runCase("WireConformance.toRequest:image_wire", VectorConformanceTests::vector186WireConformanceToRequestImageWire);
-    failed += runCase("WireConformance.toRequest:kind_to_json_type_mapping", VectorConformanceTests::vector187WireConformanceToRequestKindToJsonTypeMapping);
-    failed += runCase("WireConformance.toRequest:model_id_explicit_embedding", VectorConformanceTests::vector188WireConformanceToRequestModelIdExplicitEmbedding);
-    failed += runCase("WireConformance.toRequest:model_id_explicit_passthrough", VectorConformanceTests::vector189WireConformanceToRequestModelIdExplicitPassthrough);
-    failed += runCase("WireConformance.toRequest:model_id_required_agent", VectorConformanceTests::vector190WireConformanceToRequestModelIdRequiredAgent);
-    failed += runCase("WireConformance.toRequest:model_id_required_anthropic", VectorConformanceTests::vector191WireConformanceToRequestModelIdRequiredAnthropic);
-    failed += runCase("WireConformance.toRequest:model_id_required_chat", VectorConformanceTests::vector192WireConformanceToRequestModelIdRequiredChat);
-    failed += runCase("WireConformance.toRequest:model_id_required_embedding", VectorConformanceTests::vector193WireConformanceToRequestModelIdRequiredEmbedding);
-    failed += runCase("WireConformance.toRequest:model_id_required_foundry", VectorConformanceTests::vector194WireConformanceToRequestModelIdRequiredFoundry);
-    failed += runCase("WireConformance.toRequest:model_id_required_image", VectorConformanceTests::vector195WireConformanceToRequestModelIdRequiredImage);
-    failed += runCase("WireConformance.toRequest:model_id_required_responses", VectorConformanceTests::vector196WireConformanceToRequestModelIdRequiredResponses);
-    failed += runCase("WireConformance.toRequest:model_id_required_whitespace", VectorConformanceTests::vector197WireConformanceToRequestModelIdRequiredWhitespace);
-    failed += runCase("WireConformance.toRequest:options_additional_properties", VectorConformanceTests::vector198WireConformanceToRequestOptionsAdditionalProperties);
-    failed += runCase("WireConformance.toRequest:options_max_completion_tokens", VectorConformanceTests::vector199WireConformanceToRequestOptionsMaxCompletionTokens);
-    failed += runCase("WireConformance.toRequest:options_stop_sequences", VectorConformanceTests::vector200WireConformanceToRequestOptionsStopSequences);
-    failed += runCase("WireConformance.toRequest:reasoning_passthrough_chat_deployment", VectorConformanceTests::vector201WireConformanceToRequestReasoningPassthroughChatDeployment);
-    failed += runCase("WireConformance.toRequest:reasoning_passthrough_chat_reasoning_model", VectorConformanceTests::vector202WireConformanceToRequestReasoningPassthroughChatReasoningModel);
-    failed += runCase("WireConformance.toRequest:reasoning_passthrough_responses_deployment", VectorConformanceTests::vector203WireConformanceToRequestReasoningPassthroughResponsesDeployment);
-    failed += runCase("WireConformance.toRequest:responses_reasoning_effort", VectorConformanceTests::vector204WireConformanceToRequestResponsesReasoningEffort);
-    failed += runCase("WireConformance.toRequest:responses_reasoning_effort_merges_additional_properties", VectorConformanceTests::vector205WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties);
-    failed += runCase("WireConformance.toRequest:responses_simple", VectorConformanceTests::vector206WireConformanceToRequestResponsesSimple);
-    failed += runCase("WireConformance.toRequest:responses_structured_output", VectorConformanceTests::vector207WireConformanceToRequestResponsesStructuredOutput);
-    failed += runCase("WireConformance.toRequest:responses_with_tools", VectorConformanceTests::vector208WireConformanceToRequestResponsesWithTools);
-    failed += runCase("WireConformance.toRequest:stream_from_additional_properties", VectorConformanceTests::vector209WireConformanceToRequestStreamFromAdditionalProperties);
-    failed += runCase("WireConformance.toRequest:structured_output", VectorConformanceTests::vector210WireConformanceToRequestStructuredOutput);
-    failed += runCase("WireConformance.toRequest:structured_output_nested_optional", VectorConformanceTests::vector211WireConformanceToRequestStructuredOutputNestedOptional);
-    failed += runCase("WireConformance.toRequest:tools_bindings_stripped", VectorConformanceTests::vector212WireConformanceToRequestToolsBindingsStripped);
-    failed += runCase("WireConformance.toRequest:tools_function_wire", VectorConformanceTests::vector213WireConformanceToRequestToolsFunctionWire);
-    failed += runCase("WireConformance.toRequest:tools_null_when_empty", VectorConformanceTests::vector214WireConformanceToRequestToolsNullWhenEmpty);
-    failed += runCase("WireConformance.toRequest:tools_strict_mode", VectorConformanceTests::vector215WireConformanceToRequestToolsStrictMode);
+    failed += runCase("WireConformance.toolRoundTrip:anthropic_tool_round_trip_preserves_blocks", VectorConformanceTests::vector170WireConformanceToolRoundTripAnthropicToolRoundTripPreservesBlocks);
+    failed += runCase("WireConformance.toRequest:anthropic_image_format", VectorConformanceTests::vector171WireConformanceToRequestAnthropicImageFormat);
+    failed += runCase("WireConformance.toRequest:anthropic_max_tokens_required", VectorConformanceTests::vector172WireConformanceToRequestAnthropicMaxTokensRequired);
+    failed += runCase("WireConformance.toRequest:anthropic_options", VectorConformanceTests::vector173WireConformanceToRequestAnthropicOptions);
+    failed += runCase("WireConformance.toRequest:anthropic_system_separate", VectorConformanceTests::vector174WireConformanceToRequestAnthropicSystemSeparate);
+    failed += runCase("WireConformance.toRequest:anthropic_tool_wire", VectorConformanceTests::vector175WireConformanceToRequestAnthropicToolWire);
+    failed += runCase("WireConformance.toRequest:chat_audio_mp3", VectorConformanceTests::vector176WireConformanceToRequestChatAudioMp3);
+    failed += runCase("WireConformance.toRequest:chat_audio_part", VectorConformanceTests::vector177WireConformanceToRequestChatAudioPart);
+    failed += runCase("WireConformance.toRequest:chat_image_base64", VectorConformanceTests::vector178WireConformanceToRequestChatImageBase64);
+    failed += runCase("WireConformance.toRequest:chat_image_part", VectorConformanceTests::vector179WireConformanceToRequestChatImagePart);
+    failed += runCase("WireConformance.toRequest:chat_multipart_content", VectorConformanceTests::vector180WireConformanceToRequestChatMultipartContent);
+    failed += runCase("WireConformance.toRequest:chat_simple", VectorConformanceTests::vector181WireConformanceToRequestChatSimple);
+    failed += runCase("WireConformance.toRequest:chat_single_text_optimized", VectorConformanceTests::vector182WireConformanceToRequestChatSingleTextOptimized);
+    failed += runCase("WireConformance.toRequest:chat_with_options", VectorConformanceTests::vector183WireConformanceToRequestChatWithOptions);
+    failed += runCase("WireConformance.toRequest:embedding_wire", VectorConformanceTests::vector184WireConformanceToRequestEmbeddingWire);
+    failed += runCase("WireConformance.toRequest:embedding_wire_multiple_messages", VectorConformanceTests::vector185WireConformanceToRequestEmbeddingWireMultipleMessages);
+    failed += runCase("WireConformance.toRequest:foundry_responses_simple", VectorConformanceTests::vector186WireConformanceToRequestFoundryResponsesSimple);
+    failed += runCase("WireConformance.toRequest:image_wire", VectorConformanceTests::vector187WireConformanceToRequestImageWire);
+    failed += runCase("WireConformance.toRequest:kind_to_json_type_mapping", VectorConformanceTests::vector188WireConformanceToRequestKindToJsonTypeMapping);
+    failed += runCase("WireConformance.toRequest:model_id_explicit_embedding", VectorConformanceTests::vector189WireConformanceToRequestModelIdExplicitEmbedding);
+    failed += runCase("WireConformance.toRequest:model_id_explicit_passthrough", VectorConformanceTests::vector190WireConformanceToRequestModelIdExplicitPassthrough);
+    failed += runCase("WireConformance.toRequest:model_id_required_agent", VectorConformanceTests::vector191WireConformanceToRequestModelIdRequiredAgent);
+    failed += runCase("WireConformance.toRequest:model_id_required_anthropic", VectorConformanceTests::vector192WireConformanceToRequestModelIdRequiredAnthropic);
+    failed += runCase("WireConformance.toRequest:model_id_required_chat", VectorConformanceTests::vector193WireConformanceToRequestModelIdRequiredChat);
+    failed += runCase("WireConformance.toRequest:model_id_required_embedding", VectorConformanceTests::vector194WireConformanceToRequestModelIdRequiredEmbedding);
+    failed += runCase("WireConformance.toRequest:model_id_required_foundry", VectorConformanceTests::vector195WireConformanceToRequestModelIdRequiredFoundry);
+    failed += runCase("WireConformance.toRequest:model_id_required_image", VectorConformanceTests::vector196WireConformanceToRequestModelIdRequiredImage);
+    failed += runCase("WireConformance.toRequest:model_id_required_responses", VectorConformanceTests::vector197WireConformanceToRequestModelIdRequiredResponses);
+    failed += runCase("WireConformance.toRequest:model_id_required_whitespace", VectorConformanceTests::vector198WireConformanceToRequestModelIdRequiredWhitespace);
+    failed += runCase("WireConformance.toRequest:options_additional_properties", VectorConformanceTests::vector199WireConformanceToRequestOptionsAdditionalProperties);
+    failed += runCase("WireConformance.toRequest:options_max_completion_tokens", VectorConformanceTests::vector200WireConformanceToRequestOptionsMaxCompletionTokens);
+    failed += runCase("WireConformance.toRequest:options_stop_sequences", VectorConformanceTests::vector201WireConformanceToRequestOptionsStopSequences);
+    failed += runCase("WireConformance.toRequest:reasoning_passthrough_chat_deployment", VectorConformanceTests::vector202WireConformanceToRequestReasoningPassthroughChatDeployment);
+    failed += runCase("WireConformance.toRequest:reasoning_passthrough_chat_reasoning_model", VectorConformanceTests::vector203WireConformanceToRequestReasoningPassthroughChatReasoningModel);
+    failed += runCase("WireConformance.toRequest:reasoning_passthrough_responses_deployment", VectorConformanceTests::vector204WireConformanceToRequestReasoningPassthroughResponsesDeployment);
+    failed += runCase("WireConformance.toRequest:responses_reasoning_effort", VectorConformanceTests::vector205WireConformanceToRequestResponsesReasoningEffort);
+    failed += runCase("WireConformance.toRequest:responses_reasoning_effort_merges_additional_properties", VectorConformanceTests::vector206WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties);
+    failed += runCase("WireConformance.toRequest:responses_simple", VectorConformanceTests::vector207WireConformanceToRequestResponsesSimple);
+    failed += runCase("WireConformance.toRequest:responses_structured_output", VectorConformanceTests::vector208WireConformanceToRequestResponsesStructuredOutput);
+    failed += runCase("WireConformance.toRequest:responses_with_tools", VectorConformanceTests::vector209WireConformanceToRequestResponsesWithTools);
+    failed += runCase("WireConformance.toRequest:stream_from_additional_properties", VectorConformanceTests::vector210WireConformanceToRequestStreamFromAdditionalProperties);
+    failed += runCase("WireConformance.toRequest:structured_output", VectorConformanceTests::vector211WireConformanceToRequestStructuredOutput);
+    failed += runCase("WireConformance.toRequest:structured_output_nested_optional", VectorConformanceTests::vector212WireConformanceToRequestStructuredOutputNestedOptional);
+    failed += runCase("WireConformance.toRequest:tools_bindings_stripped", VectorConformanceTests::vector213WireConformanceToRequestToolsBindingsStripped);
+    failed += runCase("WireConformance.toRequest:tools_function_wire", VectorConformanceTests::vector214WireConformanceToRequestToolsFunctionWire);
+    failed += runCase("WireConformance.toRequest:tools_null_when_empty", VectorConformanceTests::vector215WireConformanceToRequestToolsNullWhenEmpty);
+    failed += runCase("WireConformance.toRequest:tools_strict_mode", VectorConformanceTests::vector216WireConformanceToRequestToolsStrictMode);
     if (failed > 0) {
       throw new AssertionError(failed + " @vector conformance failure(s)");
     }

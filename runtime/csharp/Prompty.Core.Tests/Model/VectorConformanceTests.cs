@@ -9591,7 +9591,143 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector170WireConformanceToRequestAnthropicImageFormat()
+    public async Task Vector170WireConformanceToolRoundTripAnthropicToolRoundTripPreservesBlocks()
+    {
+        string vectorJson = """
+{
+  "name": "anthropic_tool_round_trip_preserves_blocks",
+  "description": "\u00a79.4/\u00a79.5 \u2014 the assistant turn replays the response's original content blocks verbatim (thinking signature and interleaved text included) and every tool result is batched into ONE user message of tool_result blocks",
+  "stage": "tool_round_trip",
+  "provider": "anthropic",
+  "input": {
+    "agent": {
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-sonnet-4-20250514"
+      }
+    },
+    "raw_response": {
+      "id": "msg_round_trip_01",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-sonnet-4-20250514",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "Two cities, two calls.",
+          "signature": "sig-round-trip-01"
+        },
+        {
+          "type": "text",
+          "text": "Checking Seattle."
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_01",
+          "name": "get_weather",
+          "input": {
+            "city": "Seattle"
+          }
+        },
+        {
+          "type": "text",
+          "text": "And Paris."
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_02",
+          "name": "get_weather",
+          "input": {
+            "city": "Paris"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 20,
+        "output_tokens": 40
+      }
+    },
+    "tool_calls": [
+      {
+        "id": "toolu_01",
+        "name": "get_weather",
+        "arguments": "{\"city\":\"Seattle\"}"
+      },
+      {
+        "id": "toolu_02",
+        "name": "get_weather",
+        "arguments": "{\"city\":\"Paris\"}"
+      }
+    ],
+    "tool_results": [
+      "72F and sunny",
+      "59F and cloudy"
+    ],
+    "text_content": "Checking Seattle.And Paris."
+  },
+  "expected": {
+    "messages": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "Two cities, two calls.",
+            "signature": "sig-round-trip-01"
+          },
+          {
+            "type": "text",
+            "text": "Checking Seattle."
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01",
+            "name": "get_weather",
+            "input": {
+              "city": "Seattle"
+            }
+          },
+          {
+            "type": "text",
+            "text": "And Paris."
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_02",
+            "name": "get_weather",
+            "input": {
+              "city": "Paris"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "toolu_01",
+            "content": "72F and sunny"
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "toolu_02",
+            "content": "59F and cloudy"
+          }
+        ]
+      }
+    ]
+  },
+  "operation": "toolRoundTrip"
+}
+""";
+        var vector = JsonNode.Parse(vectorJson) as JsonObject ?? new JsonObject();
+        await VectorRunner.RunVector("WireConformance", "toolRoundTrip", vector, false, Seam());
+    }
+
+    [Fact]
+    public async Task Vector171WireConformanceToRequestAnthropicImageFormat()
     {
         string vectorJson = """
 {
@@ -9663,7 +9799,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector171WireConformanceToRequestAnthropicMaxTokensRequired()
+    public async Task Vector172WireConformanceToRequestAnthropicMaxTokensRequired()
     {
         string vectorJson = """
 {
@@ -9720,7 +9856,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector172WireConformanceToRequestAnthropicOptions()
+    public async Task Vector173WireConformanceToRequestAnthropicOptions()
     {
         string vectorJson = """
 {
@@ -9791,7 +9927,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector173WireConformanceToRequestAnthropicSystemSeparate()
+    public async Task Vector174WireConformanceToRequestAnthropicSystemSeparate()
     {
         string vectorJson = """
 {
@@ -9860,7 +9996,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector174WireConformanceToRequestAnthropicToolWire()
+    public async Task Vector175WireConformanceToRequestAnthropicToolWire()
     {
         string vectorJson = """
 {
@@ -9947,7 +10083,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector175WireConformanceToRequestChatAudioMp3()
+    public async Task Vector176WireConformanceToRequestChatAudioMp3()
     {
         string vectorJson = """
 {
@@ -10007,7 +10143,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector176WireConformanceToRequestChatAudioPart()
+    public async Task Vector177WireConformanceToRequestChatAudioPart()
     {
         string vectorJson = """
 {
@@ -10067,7 +10203,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector177WireConformanceToRequestChatImageBase64()
+    public async Task Vector178WireConformanceToRequestChatImageBase64()
     {
         string vectorJson = """
 {
@@ -10133,7 +10269,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector178WireConformanceToRequestChatImagePart()
+    public async Task Vector179WireConformanceToRequestChatImagePart()
     {
         string vectorJson = """
 {
@@ -10199,7 +10335,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector179WireConformanceToRequestChatMultipartContent()
+    public async Task Vector180WireConformanceToRequestChatMultipartContent()
     {
         string vectorJson = """
 {
@@ -10265,7 +10401,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector180WireConformanceToRequestChatSimple()
+    public async Task Vector181WireConformanceToRequestChatSimple()
     {
         string vectorJson = """
 {
@@ -10329,7 +10465,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector181WireConformanceToRequestChatSingleTextOptimized()
+    public async Task Vector182WireConformanceToRequestChatSingleTextOptimized()
     {
         string vectorJson = """
 {
@@ -10380,7 +10516,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector182WireConformanceToRequestChatWithOptions()
+    public async Task Vector183WireConformanceToRequestChatWithOptions()
     {
         string vectorJson = """
 {
@@ -10450,7 +10586,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector183WireConformanceToRequestEmbeddingWire()
+    public async Task Vector184WireConformanceToRequestEmbeddingWire()
     {
         string vectorJson = """
 {
@@ -10496,7 +10632,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector184WireConformanceToRequestEmbeddingWireMultipleMessages()
+    public async Task Vector185WireConformanceToRequestEmbeddingWireMultipleMessages()
     {
         string vectorJson = """
 {
@@ -10577,7 +10713,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector185WireConformanceToRequestFoundryResponsesSimple()
+    public async Task Vector186WireConformanceToRequestFoundryResponsesSimple()
     {
         string vectorJson = """
 {
@@ -10638,7 +10774,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector186WireConformanceToRequestImageWire()
+    public async Task Vector187WireConformanceToRequestImageWire()
     {
         string vectorJson = """
 {
@@ -10684,7 +10820,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector187WireConformanceToRequestKindToJsonTypeMapping()
+    public async Task Vector188WireConformanceToRequestKindToJsonTypeMapping()
     {
         string vectorJson = """
 {
@@ -10805,7 +10941,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector188WireConformanceToRequestModelIdExplicitEmbedding()
+    public async Task Vector189WireConformanceToRequestModelIdExplicitEmbedding()
     {
         string vectorJson = """
 {
@@ -10851,7 +10987,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector189WireConformanceToRequestModelIdExplicitPassthrough()
+    public async Task Vector190WireConformanceToRequestModelIdExplicitPassthrough()
     {
         string vectorJson = """
 {
@@ -10915,7 +11051,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector190WireConformanceToRequestModelIdRequiredAgent()
+    public async Task Vector191WireConformanceToRequestModelIdRequiredAgent()
     {
         string vectorJson = """
 {
@@ -10969,7 +11105,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector191WireConformanceToRequestModelIdRequiredAnthropic()
+    public async Task Vector192WireConformanceToRequestModelIdRequiredAnthropic()
     {
         string vectorJson = """
 {
@@ -11023,7 +11159,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector192WireConformanceToRequestModelIdRequiredChat()
+    public async Task Vector193WireConformanceToRequestModelIdRequiredChat()
     {
         string vectorJson = """
 {
@@ -11077,7 +11213,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector193WireConformanceToRequestModelIdRequiredEmbedding()
+    public async Task Vector194WireConformanceToRequestModelIdRequiredEmbedding()
     {
         string vectorJson = """
 {
@@ -11122,7 +11258,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector194WireConformanceToRequestModelIdRequiredFoundry()
+    public async Task Vector195WireConformanceToRequestModelIdRequiredFoundry()
     {
         string vectorJson = """
 {
@@ -11167,7 +11303,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector195WireConformanceToRequestModelIdRequiredImage()
+    public async Task Vector196WireConformanceToRequestModelIdRequiredImage()
     {
         string vectorJson = """
 {
@@ -11212,7 +11348,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector196WireConformanceToRequestModelIdRequiredResponses()
+    public async Task Vector197WireConformanceToRequestModelIdRequiredResponses()
     {
         string vectorJson = """
 {
@@ -11266,7 +11402,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector197WireConformanceToRequestModelIdRequiredWhitespace()
+    public async Task Vector198WireConformanceToRequestModelIdRequiredWhitespace()
     {
         string vectorJson = """
 {
@@ -11321,7 +11457,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector198WireConformanceToRequestOptionsAdditionalProperties()
+    public async Task Vector199WireConformanceToRequestOptionsAdditionalProperties()
     {
         string vectorJson = """
 {
@@ -11377,7 +11513,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector199WireConformanceToRequestOptionsMaxCompletionTokens()
+    public async Task Vector200WireConformanceToRequestOptionsMaxCompletionTokens()
     {
         string vectorJson = """
 {
@@ -11431,7 +11567,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector200WireConformanceToRequestOptionsStopSequences()
+    public async Task Vector201WireConformanceToRequestOptionsStopSequences()
     {
         string vectorJson = """
 {
@@ -11491,7 +11627,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector201WireConformanceToRequestReasoningPassthroughChatDeployment()
+    public async Task Vector202WireConformanceToRequestReasoningPassthroughChatDeployment()
     {
         string vectorJson = """
 {
@@ -11547,7 +11683,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector202WireConformanceToRequestReasoningPassthroughChatReasoningModel()
+    public async Task Vector203WireConformanceToRequestReasoningPassthroughChatReasoningModel()
     {
         string vectorJson = """
 {
@@ -11603,7 +11739,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector203WireConformanceToRequestReasoningPassthroughResponsesDeployment()
+    public async Task Vector204WireConformanceToRequestReasoningPassthroughResponsesDeployment()
     {
         string vectorJson = """
 {
@@ -11661,7 +11797,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector204WireConformanceToRequestResponsesReasoningEffort()
+    public async Task Vector205WireConformanceToRequestResponsesReasoningEffort()
     {
         string vectorJson = """
 {
@@ -11719,7 +11855,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector205WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties()
+    public async Task Vector206WireConformanceToRequestResponsesReasoningEffortMergesAdditionalProperties()
     {
         string vectorJson = """
 {
@@ -11782,7 +11918,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector206WireConformanceToRequestResponsesSimple()
+    public async Task Vector207WireConformanceToRequestResponsesSimple()
     {
         string vectorJson = """
 {
@@ -11843,7 +11979,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector207WireConformanceToRequestResponsesStructuredOutput()
+    public async Task Vector208WireConformanceToRequestResponsesStructuredOutput()
     {
         string vectorJson = """
 {
@@ -11932,7 +12068,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector208WireConformanceToRequestResponsesWithTools()
+    public async Task Vector209WireConformanceToRequestResponsesWithTools()
     {
         string vectorJson = """
 {
@@ -12014,7 +12150,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector209WireConformanceToRequestStreamFromAdditionalProperties()
+    public async Task Vector210WireConformanceToRequestStreamFromAdditionalProperties()
     {
         string vectorJson = """
 {
@@ -12070,7 +12206,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector210WireConformanceToRequestStructuredOutput()
+    public async Task Vector211WireConformanceToRequestStructuredOutput()
     {
         string vectorJson = """
 {
@@ -12155,7 +12291,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector211WireConformanceToRequestStructuredOutputNestedOptional()
+    public async Task Vector212WireConformanceToRequestStructuredOutputNestedOptional()
     {
         string vectorJson = """
 {
@@ -12259,7 +12395,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector212WireConformanceToRequestToolsBindingsStripped()
+    public async Task Vector213WireConformanceToRequestToolsBindingsStripped()
     {
         string vectorJson = """
 {
@@ -12353,7 +12489,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector213WireConformanceToRequestToolsFunctionWire()
+    public async Task Vector214WireConformanceToRequestToolsFunctionWire()
     {
         string vectorJson = """
 {
@@ -12437,7 +12573,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector214WireConformanceToRequestToolsNullWhenEmpty()
+    public async Task Vector215WireConformanceToRequestToolsNullWhenEmpty()
     {
         string vectorJson = """
 {
@@ -12488,7 +12624,7 @@ public class VectorConformanceTests
     }
 
     [Fact]
-    public async Task Vector215WireConformanceToRequestToolsStrictMode()
+    public async Task Vector216WireConformanceToRequestToolsStrictMode()
     {
         string vectorJson = """
 {

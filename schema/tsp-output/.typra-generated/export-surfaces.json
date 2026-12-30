@@ -2526,6 +2526,18 @@
           "source": "WireConformance.cs",
           "methods": [
             {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "toRequest",
               "returns": "unknown",
               "params": {
@@ -5187,6 +5199,18 @@
           "symbol": "WireConformance",
           "source": "wire_conformance.go",
           "methods": [
+            {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "toRequest",
               "returns": "unknown",
@@ -7850,6 +7874,18 @@
           "source": "WireConformance.java",
           "methods": [
             {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "toRequest",
               "returns": "unknown",
               "params": {
@@ -10510,6 +10546,18 @@
           "symbol": "WireConformance",
           "source": "WireConformance",
           "methods": [
+            {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "toRequest",
               "returns": "unknown",
@@ -13173,6 +13221,18 @@
           "source": "._WireConformance",
           "methods": [
             {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "toRequest",
               "returns": "unknown",
               "params": {
@@ -15711,6 +15771,18 @@
           "symbol": "WireConformance",
           "source": "wire_conformance",
           "methods": [
+            {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "toRequest",
               "returns": "unknown",
@@ -18252,6 +18324,18 @@
           "symbol": "WireConformance",
           "source": "Sources/PromptyModel/wire_conformance.swift",
           "methods": [
+            {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "toRequest",
               "returns": "unknown",
@@ -20914,6 +20998,18 @@
           "symbol": "WireConformance",
           "source": "./wire-conformance",
           "methods": [
+            {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "toRequest",
               "returns": "unknown",

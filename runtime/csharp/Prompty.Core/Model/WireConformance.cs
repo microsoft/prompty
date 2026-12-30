@@ -21,6 +21,10 @@ namespace Prompty.Core;
     public interface IWireConformance
     {
         /// <summary>
+        /// Format one completed tool round with the provider's formatToolMessages, then build the request body from only those messages
+        /// </summary>
+        Task<object> ToolRoundTripAsync(object input);
+        /// <summary>
         /// Build the provider-specific wire request body from canonical inputs
         /// </summary>
         Task<object> ToRequestAsync(Agent agent, List<Message> messages);

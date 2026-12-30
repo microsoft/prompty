@@ -25,6 +25,7 @@ config:
 classDiagram
     class WireConformance {
       <<protocol>>
+        +toolRoundTrip(input: unknown) unknown [async-capable]
         +toRequest(agent: Agent, messages: Message[]) unknown [async-capable]
     }
 ```
@@ -35,4 +36,5 @@ The following helper methods are declared via `@method` and must be implemented 
 
 | Name | Signature | Runtime shape | Description |
 | ---- | --------- | ------------- | ----------- |
+| `toolRoundTrip` | `toolRoundTrip(input: unknown) -> unknown` | async-capable | Format one completed tool round with the provider's formatToolMessages, then build the request body from only those messages |
 | `toRequest` | `toRequest(agent: Agent, messages: Message[]) -> unknown` | async-capable | Build the provider-specific wire request body from canonical inputs |

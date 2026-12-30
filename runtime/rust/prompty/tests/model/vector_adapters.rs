@@ -189,6 +189,13 @@ pub fn adapters() -> HashMap<&'static str, Adapter> {
             },
         ),
         (
+            "WireConformance.toolRoundTrip",
+            Adapter {
+                invoke: Invoke::Sync(wire_tool_round_trip_adapter),
+                normalize: Some(project_normalize),
+            },
+        ),
+        (
             "TurnConformance.replay",
             Adapter {
                 invoke: Invoke::Async(Box::new(|input, ctx| {
@@ -1323,6 +1330,46 @@ fn normalize_loaded_property_value(value: &mut Value) {
     if value.get("kind").and_then(Value::as_str) == Some("__prompty_unspecified_array_item") {
         *value = Value::Null;
     }
+}
+
+/// WireConformance.toolRoundTrip -- the real Anthropic tool-message formatter
+/// feeding the real request builder.
+fn wire_tool_round_trip_adapter(input: &Value, _ctx: &Context) -> Result<Value, VectorError> {
+    let mut data = json!({ "name": "wire_test", "kind": "prompt", "instructions": "test" });
+    if let Some(agent) = input.get("agent").and_then(Value::as_object) {
+        for (k, v) in agent {
+            data[k] = v.clone();
+        }
+    }
+    let agent = Agent::load_from_value(&data, &LoadContext::default());
+    let tool_calls: Vec<prompty::types::ToolCall> = input
+        .get("tool_calls")
+        .and_then(Value::as_array)
+        .map(|calls| {
+            calls
+                .iter()
+                .map(|tc| prompty::types::ToolCall {
+                    id: tc["id"].as_str().unwrap_or_default().to_string(),
+                    name: tc["name"].as_str().unwrap_or_default().to_string(),
+                    arguments: tc["arguments"].as_str().unwrap_or_default().to_string(),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let tool_results: Vec<String> = input
+        .get("tool_results")
+        .and_then(Value::as_array)
+        .map(|rs| {
+            rs.iter()
+                .map(|r| r.as_str().unwrap_or_default().to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    let raw = input.get("raw_response").cloned().unwrap_or(Value::Null);
+    let messages = prompty_anthropic::wire::format_tool_messages(&raw, &tool_calls, &tool_results);
+    let body = prompty_anthropic::wire::build_chat_args(&agent, &messages)
+        .map_err(|e| VectorError::new(e.to_string()))?;
+    Ok(json!({ "messages": body["messages"] }))
 }
 
 /// WireConformance.toRequest -- build a provider request body from a canonical

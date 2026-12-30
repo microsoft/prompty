@@ -17,6 +17,11 @@ use super::contracts::conversation::message::Message;
 /// Conformance-only seam that hosts the provider wire-mapping behavior vectors. Mapping canonical agent + messages into a provider-specific request body is validated identically across every runtime. This interface exists purely to carry
 #[async_trait::async_trait]
 pub trait WireConformance: Send + Sync {
+    /// Format one completed tool round with the provider's formatToolMessages, then build the request body from only those messages
+    async fn tool_round_trip(
+        &self,
+        input: &serde_json::Value,
+    ) -> Result<serde_json::Value, Box<dyn std::error::Error + Send + Sync>>;
     /// Build the provider-specific wire request body from canonical inputs
     async fn to_request(
         &self,
