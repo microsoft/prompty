@@ -80,6 +80,9 @@ public final class VectorAdapters {
     adapters.put(
         "WireConformance.toRequest", new VectorRunner.VectorAdapter(VectorAdapters::wireInvoke));
     adapters.put(
+        "WireConformance.toolRoundTrip",
+        new VectorRunner.VectorAdapter(VectorAdapters::wireToolRoundTripInvoke));
+    adapters.put(
         "DiscoveryConformance.enrich", new VectorRunner.VectorAdapter(VectorAdapters::enrichInvoke));
     adapters.put(
         "DiscoveryConformance.mapModel",
@@ -103,6 +106,10 @@ public final class VectorAdapters {
         "PromptConformance.parseToolArguments",
         new VectorRunner.VectorAdapter(
             VectorAdapters::promptToolArgumentsInvoke, VectorAdapters::projectNormalize));
+    adapters.put(
+        "PromptConformance.invoke",
+        new VectorRunner.VectorAdapter(
+            VectorAdapters::promptInvokeInvoke, VectorAdapters::projectNormalize));
     return adapters;
   }
 
@@ -162,6 +169,72 @@ public final class VectorAdapters {
       return mapOf("arguments", com.microsoft.prompty.ToolDispatch.parseArguments(raw));
     } catch (IllegalArgumentException e) {
       throw new VectorRunner.VectorException(e.getMessage(), mapOf("kind", "invalid_arguments"));
+    }
+  }
+
+  /**
+   * Run the real top-level {@link Pipeline#invoke} (prepare, registered OpenAI executor, registered
+   * OpenAI processor). Only the network is replaced: the connection endpoint points at a loopback
+   * stub that records the bytes actually sent.
+   */
+  private static Object promptInvokeInvoke(Object rawInput, VectorRunner.VectorContext ctx) {
+    Map<String, Object> input = asMap(rawInput);
+    byte[] reply = TypraJson.stringify(input.get("response")).getBytes(StandardCharsets.UTF_8);
+    List<String[]> captured = new ArrayList<>();
+    com.sun.net.httpserver.HttpServer server;
+    try {
+      server =
+          com.sun.net.httpserver.HttpServer.create(
+              new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    server.createContext(
+        "/",
+        exchange -> {
+          String body =
+              new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+          synchronized (captured) {
+            captured.add(
+                new String[] {exchange.getRequestMethod(), exchange.getRequestURI().getPath(), body});
+          }
+          exchange.getResponseHeaders().set("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, reply.length);
+          try (java.io.OutputStream out = exchange.getResponseBody()) {
+            out.write(reply);
+          }
+        });
+    server.start();
+    try {
+      Map<String, Object> agentData = copyMap(asMap(input.get("agent")));
+      Map<String, Object> model = copyMap(asMap(agentData.get("model")));
+      Map<String, Object> connection = copyMap(asMap(model.get("connection")));
+      connection.put("endpoint", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1");
+      model.put("connection", connection);
+      agentData.put("model", model);
+      Agent agent = promptAgent(mapOf("agent", agentData), null);
+      com.microsoft.prompty.Registry.registerExecutor("openai", new OpenAIExecutor());
+      com.microsoft.prompty.Registry.registerProcessor("openai", new OpenAIProcessor());
+      Object result = Pipeline.invoke(agent, copyMap(asMap(input.get("inputs"))));
+      List<String[]> requests;
+      synchronized (captured) {
+        requests = new ArrayList<>(captured);
+      }
+      if (requests.size() != 1) {
+        throw new IllegalStateException(
+            "expected exactly one provider request, got " + requests.size());
+      }
+      String[] request = requests.get(0);
+      if (!"POST".equals(request[0]) || !"/v1/embeddings".equals(request[1])) {
+        throw new IllegalStateException("unexpected request " + request[0] + " " + request[1]);
+      }
+      Map<String, Object> observed = new LinkedHashMap<>();
+      observed.put("request", TypraJson.parse(request[2]));
+      // Round-trip through JSON so the observed result is the serialized shape.
+      observed.put("result", TypraJson.parse(TypraJson.stringify(result)));
+      return observed;
+    } finally {
+      server.stop(0);
     }
   }
 
@@ -566,6 +639,43 @@ public final class VectorAdapters {
     // observed node echoes it.
     Map<String, Object> observed = new LinkedHashMap<>();
     observed.put("request_body", expected.get("request_body"));
+    return observed;
+  }
+
+  // ----------------------------------------------- WireConformance.toolRoundTrip
+  //
+  // The real Anthropic tool-message formatter feeding the real request builder.
+  private static Object wireToolRoundTripInvoke(Object rawInput, VectorRunner.VectorContext ctx) {
+    Map<String, Object> input = asMap(rawInput);
+    Map<String, Object> data = new LinkedHashMap<>();
+    data.put("name", "wire_test");
+    data.putAll(asMap(input.get("agent")));
+    Agent agent = Agent.load(data, new LoadContext());
+    List<ToolCall> toolCalls = new ArrayList<>();
+    if (input.get("tool_calls") instanceof List<?> calls) {
+      for (Object raw : calls) {
+        Map<String, Object> call = asMap(raw);
+        ToolCall tc = new ToolCall();
+        tc.id = String.valueOf(call.getOrDefault("id", ""));
+        tc.name = String.valueOf(call.getOrDefault("name", ""));
+        tc.arguments = String.valueOf(call.getOrDefault("arguments", ""));
+        toolCalls.add(tc);
+      }
+    }
+    List<String> results = new ArrayList<>();
+    if (input.get("tool_results") instanceof List<?> rs) {
+      for (Object r : rs) {
+        results.add(String.valueOf(r));
+      }
+    }
+    List<Message> messages =
+        com.microsoft.prompty.anthropic.Wire.formatToolMessages(
+            input.get("raw_response"), toolCalls, results);
+    Map<String, Object> body = com.microsoft.prompty.anthropic.Wire.buildChatArgs(agent, messages);
+    Map<String, Object> expected = asMap(expectedNode(ctx));
+    SpecVectors.assertEquivalent(vectorName(ctx), expected.get("messages"), body.get("messages"));
+    Map<String, Object> observed = new LinkedHashMap<>();
+    observed.put("messages", expected.get("messages"));
     return observed;
   }
 

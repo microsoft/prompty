@@ -2355,6 +2355,18 @@
           "source": "PromptConformance.cs",
           "methods": [
             {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "parseToolArguments",
               "returns": "unknown",
               "params": {
@@ -2513,6 +2525,18 @@
           "symbol": "WireConformance",
           "source": "WireConformance.cs",
           "methods": [
+            {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "toRequest",
               "returns": "unknown",
@@ -5005,6 +5029,18 @@
           "source": "prompt_conformance.go",
           "methods": [
             {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "parseToolArguments",
               "returns": "unknown",
               "params": {
@@ -5163,6 +5199,18 @@
           "symbol": "WireConformance",
           "source": "wire_conformance.go",
           "methods": [
+            {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "toRequest",
               "returns": "unknown",
@@ -7655,6 +7703,18 @@
           "source": "PromptConformance.java",
           "methods": [
             {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "parseToolArguments",
               "returns": "unknown",
               "params": {
@@ -7813,6 +7873,18 @@
           "symbol": "WireConformance",
           "source": "WireConformance.java",
           "methods": [
+            {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "toRequest",
               "returns": "unknown",
@@ -10304,6 +10376,18 @@
           "source": "PromptConformance",
           "methods": [
             {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "parseToolArguments",
               "returns": "unknown",
               "params": {
@@ -10462,6 +10546,18 @@
           "symbol": "WireConformance",
           "source": "WireConformance",
           "methods": [
+            {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "toRequest",
               "returns": "unknown",
@@ -12954,6 +13050,18 @@
           "source": "._PromptConformance",
           "methods": [
             {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "parseToolArguments",
               "returns": "unknown",
               "params": {
@@ -13112,6 +13220,18 @@
           "symbol": "WireConformance",
           "source": "._WireConformance",
           "methods": [
+            {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "toRequest",
               "returns": "unknown",
@@ -15481,6 +15601,18 @@
           "source": "prompt_conformance",
           "methods": [
             {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "parseToolArguments",
               "returns": "unknown",
               "params": {
@@ -15639,6 +15771,18 @@
           "symbol": "WireConformance",
           "source": "wire_conformance",
           "methods": [
+            {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "toRequest",
               "returns": "unknown",
@@ -18010,6 +18154,18 @@
           "source": "Sources/PromptyModel/prompt_conformance.swift",
           "methods": [
             {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "parseToolArguments",
               "returns": "unknown",
               "params": {
@@ -18168,6 +18324,18 @@
           "symbol": "WireConformance",
           "source": "Sources/PromptyModel/wire_conformance.swift",
           "methods": [
+            {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "toRequest",
               "returns": "unknown",
@@ -20660,6 +20828,18 @@
           "source": "./prompt-conformance",
           "methods": [
             {
+              "name": "invoke",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
+            {
               "name": "parseToolArguments",
               "returns": "unknown",
               "params": {
@@ -20818,6 +20998,18 @@
           "symbol": "WireConformance",
           "source": "./wire-conformance",
           "methods": [
+            {
+              "name": "toolRoundTrip",
+              "returns": "unknown",
+              "params": {
+                "input": "unknown"
+              },
+              "optional": false,
+              "sync": false,
+              "runtimeCancellable": false,
+              "atomic": false,
+              "nonFatal": false
+            },
             {
               "name": "toRequest",
               "returns": "unknown",

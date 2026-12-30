@@ -20,6 +20,14 @@ class PromptConformance(Protocol):
     runtime must produce the expected observable result.
     """
 
+    def invoke(self, input: Any) -> Any:
+        """Run the real top-level invoke pipeline (prepare, provider executor, provider processor) against a stubbed provider transport and return the request body sent plus the final result"""
+        raise NotImplementedError
+
+    async def invoke_async(self, input: Any) -> Any:
+        """Run the real top-level invoke pipeline (prepare, provider executor, provider processor) against a stubbed provider transport and return the request body sent plus the final result (async variant)"""
+        raise NotImplementedError
+
     def parse_tool_arguments(self, input: Any) -> Any:
         """Parse raw model-emitted tool-call arguments with the resilient JSON strategy chain"""
         raise NotImplementedError

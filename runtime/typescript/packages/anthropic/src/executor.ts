@@ -9,7 +9,7 @@
  * @module
  */
 
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import type { Agent } from "@prompty/core";
 import {
   ApiKeyConnection,
@@ -103,23 +103,28 @@ export class AnthropicExecutor implements Executor {
   }
 
   formatToolMessages(
-    _rawResponse: unknown,
+    rawResponse: unknown,
     toolCalls: { id: string; name: string; arguments: string }[],
     toolResults: string[],
     textContent = "",
   ): Message[] {
     const messages: Message[] = [];
 
-    // Assistant message with ALL content blocks (text + tool_use)
-    const rawContent: Record<string, unknown>[] = [];
-    if (textContent) rawContent.push({ type: "text", text: textContent });
-    for (const tc of toolCalls) {
-      rawContent.push({
-        type: "tool_use",
-        id: tc.id,
-        name: tc.name,
-        input: JSON.parse(tc.arguments),
-      });
+    // Assistant message with ALL content blocks (text + tool_use). Replay the
+    // response's own blocks verbatim (spec §9.4) so interleaved text and
+    // thinking signatures survive; rebuild only when they are unavailable.
+    const rawContent: Record<string, unknown>[] =
+      responseContentBlocks(rawResponse) ?? [];
+    if (rawContent.length === 0) {
+      if (textContent) rawContent.push({ type: "text", text: textContent });
+      for (const tc of toolCalls) {
+        rawContent.push({
+          type: "tool_use",
+          id: tc.id,
+          name: tc.name,
+          input: tc.arguments ? JSON.parse(tc.arguments) : {},
+        });
+      }
     }
     messages.push(
       new Message({
@@ -155,10 +160,7 @@ export class AnthropicExecutor implements Executor {
 
     const kwargs = this.clientKwargs(agent);
 
-    // Lazy import — only needed when actually called
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const AnthropicSDK = require("@anthropic-ai/sdk").default;
-    return new AnthropicSDK(kwargs);
+    return new Anthropic(kwargs);
   }
 
   protected clientKwargs(agent: Agent): Record<string, unknown> {
@@ -177,4 +179,15 @@ export class AnthropicExecutor implements Executor {
 
     return kwargs;
   }
+}
+
+function responseContentBlocks(
+  rawResponse: unknown,
+): Record<string, unknown>[] | undefined {
+  if (!rawResponse || typeof rawResponse !== "object") return undefined;
+  const content = (rawResponse as { content?: unknown }).content;
+  if (!Array.isArray(content) || content.length === 0) return undefined;
+  if (!content.every((b) => b !== null && typeof b === "object"))
+    return undefined;
+  return JSON.parse(JSON.stringify(content)) as Record<string, unknown>[];
 }

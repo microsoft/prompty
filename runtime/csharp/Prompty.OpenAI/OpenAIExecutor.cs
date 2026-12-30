@@ -3,7 +3,9 @@
 #pragma warning disable OPENAI001 // Responses API is in preview
 
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
 using OpenAI;
 using OpenAI.Chat;
 using OpenAI.Embeddings;
@@ -26,7 +28,8 @@ public class OpenAIExecutor : IExecutor
         // §7.0: select before any client/auth/URL setup so a missing id fails as model_id_required.
         var model = ModelSelection.SelectModelId(agent, apiType);
         var client = CreateClient(agent);
-        var streaming = agent.Metadata?.TryGetValue("stream", out var streamVal) == true && streamVal is true;
+        // additionalProperties.stream is canonical; legacy Metadata["stream"] is the fallback.
+        var streaming = Streaming.IsRequested(agent);
 
         return apiType switch
         {
@@ -153,9 +156,21 @@ public class OpenAIExecutor : IExecutor
         OpenAIClient client, string model, List<Message> messages)
     {
         var embeddingClient = client.GetEmbeddingClient(model);
-        var inputs = messages.Select(m => m.Text).ToList();
-        var result = await embeddingClient.GenerateEmbeddingsAsync(inputs);
-        return result.Value;
+        var inputs = WireFormat.EmbeddingInputs(messages);
+        // §7.2: one text input goes on the wire as a scalar string, several as an
+        // array. The typed SDK overloads always send an array, so send the spec
+        // body through the protocol method and keep the typed collection result.
+        var body = new JsonObject
+        {
+            ["model"] = model,
+            ["input"] = inputs.Count == 1
+                ? JsonValue.Create(inputs[0])
+                : new JsonArray(inputs.Select(i => (JsonNode?)JsonValue.Create(i)).ToArray()),
+        };
+        var result = await embeddingClient.GenerateEmbeddingsAsync(
+            BinaryContent.Create(BinaryData.FromString(body.ToJsonString())));
+        return ModelReaderWriter.Read<OpenAIEmbeddingCollection>(result.GetRawResponse().Content)
+            ?? throw new InvalidOperationException("Empty embedding response");
     }
 
     private static async Task<object> ExecuteImageAsync(

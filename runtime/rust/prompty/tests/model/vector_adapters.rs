@@ -189,6 +189,13 @@ pub fn adapters() -> HashMap<&'static str, Adapter> {
             },
         ),
         (
+            "WireConformance.toolRoundTrip",
+            Adapter {
+                invoke: Invoke::Sync(wire_tool_round_trip_adapter),
+                normalize: Some(project_normalize),
+            },
+        ),
+        (
             "TurnConformance.replay",
             Adapter {
                 invoke: Invoke::Async(Box::new(|input, ctx| {
@@ -249,6 +256,16 @@ pub fn adapters() -> HashMap<&'static str, Adapter> {
             "PromptConformance.parseToolArguments",
             Adapter {
                 invoke: Invoke::Sync(prompt_tool_arguments_adapter),
+                normalize: Some(project_normalize),
+            },
+        ),
+        (
+            "PromptConformance.invoke",
+            Adapter {
+                invoke: Invoke::Async(Box::new(|input, _ctx| {
+                    let input = input.clone();
+                    Box::pin(prompt_invoke_impl(input))
+                })),
                 normalize: Some(project_normalize),
             },
         ),
@@ -332,6 +349,85 @@ fn prompt_tool_arguments_adapter(input: &Value, _ctx: &Context) -> Result<Value,
         )),
         Err(err) => Err(prompt_vector_error("invalid_arguments", err)),
     }
+}
+
+/// One captured HTTP request: method, path and the raw body bytes.
+type CapturedRequest = (String, String, Vec<u8>);
+
+/// Serve `reply` to exactly one HTTP request on a loopback listener and hand
+/// the request back through the returned receiver.
+fn serve_once(reply: String) -> (String, std::sync::mpsc::Receiver<CapturedRequest>) {
+    use std::io::{BufRead, BufReader, Read, Write};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind stub listener");
+    let address = listener.local_addr().expect("stub address");
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let Ok((stream, _)) = listener.accept() else {
+            return;
+        };
+        let mut reader = BufReader::new(stream);
+        let mut request_line = String::new();
+        reader.read_line(&mut request_line).unwrap_or_default();
+        let mut parts = request_line.split_whitespace();
+        let method = parts.next().unwrap_or_default().to_string();
+        let path = parts.next().unwrap_or_default().to_string();
+        let mut content_length = 0;
+        loop {
+            let mut line = String::new();
+            if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                break;
+            }
+            if let Some((name, value)) = line.split_once(':')
+                && name.eq_ignore_ascii_case("content-length")
+            {
+                content_length = value.trim().parse().unwrap_or(0);
+            }
+        }
+        let mut body = vec![0; content_length];
+        reader.read_exact(&mut body).unwrap_or_default();
+        let mut stream = reader.into_inner();
+        let _ = write!(
+            stream,
+            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{reply}",
+            reply.len()
+        );
+        let _ = stream.flush();
+        let _ = sender.send((method, path, body));
+    });
+    (format!("http://{address}/v1"), receiver)
+}
+
+/// Run the real top-level `invoke` (prepare -> registered OpenAI executor ->
+/// registered OpenAI processor). Only the network is replaced: the connection
+/// endpoint points at a loopback stub that records the bytes actually sent.
+async fn prompt_invoke_impl(input: Value) -> Result<Value, VectorError> {
+    prompty_openai::register();
+    let reply = input.get("response").cloned().unwrap_or_else(|| json!({}));
+    let (endpoint, requests) = serve_once(reply.to_string());
+    let mut data = input.get("agent").cloned().unwrap_or_else(|| json!({}));
+    data["model"]["connection"]["endpoint"] = Value::String(endpoint);
+    let agent = prompt_agent(data)?;
+    let inputs = input.get("inputs").cloned().unwrap_or_else(|| json!({}));
+    let result = prompty::pipeline::invoke(&agent, Some(&inputs))
+        .await
+        .map_err(|err| VectorError::new(err.to_string()))?;
+    let captured: Vec<CapturedRequest> = requests.try_iter().collect();
+    if captured.len() != 1 {
+        return Err(VectorError::new(format!(
+            "expected exactly one provider request, got {}",
+            captured.len()
+        )));
+    }
+    let (method, path, body) = &captured[0];
+    if method != "POST" || path != "/v1/embeddings" {
+        return Err(VectorError::new(format!(
+            "unexpected request {method} {path}"
+        )));
+    }
+    let request: Value = serde_json::from_slice(body)
+        .map_err(|err| VectorError::new(format!("request body is not JSON: {err}")))?;
+    Ok(json!({ "request": request, "result": result }))
 }
 
 pub fn waivers() -> HashMap<&'static str, &'static str> {
@@ -1234,6 +1330,46 @@ fn normalize_loaded_property_value(value: &mut Value) {
     if value.get("kind").and_then(Value::as_str) == Some("__prompty_unspecified_array_item") {
         *value = Value::Null;
     }
+}
+
+/// WireConformance.toolRoundTrip -- the real Anthropic tool-message formatter
+/// feeding the real request builder.
+fn wire_tool_round_trip_adapter(input: &Value, _ctx: &Context) -> Result<Value, VectorError> {
+    let mut data = json!({ "name": "wire_test", "kind": "prompt", "instructions": "test" });
+    if let Some(agent) = input.get("agent").and_then(Value::as_object) {
+        for (k, v) in agent {
+            data[k] = v.clone();
+        }
+    }
+    let agent = Agent::load_from_value(&data, &LoadContext::default());
+    let tool_calls: Vec<prompty::types::ToolCall> = input
+        .get("tool_calls")
+        .and_then(Value::as_array)
+        .map(|calls| {
+            calls
+                .iter()
+                .map(|tc| prompty::types::ToolCall {
+                    id: tc["id"].as_str().unwrap_or_default().to_string(),
+                    name: tc["name"].as_str().unwrap_or_default().to_string(),
+                    arguments: tc["arguments"].as_str().unwrap_or_default().to_string(),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let tool_results: Vec<String> = input
+        .get("tool_results")
+        .and_then(Value::as_array)
+        .map(|rs| {
+            rs.iter()
+                .map(|r| r.as_str().unwrap_or_default().to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    let raw = input.get("raw_response").cloned().unwrap_or(Value::Null);
+    let messages = prompty_anthropic::wire::format_tool_messages(&raw, &tool_calls, &tool_results);
+    let body = prompty_anthropic::wire::build_chat_args(&agent, &messages)
+        .map_err(|e| VectorError::new(e.to_string()))?;
+    Ok(json!({ "messages": body["messages"] }))
 }
 
 /// WireConformance.toRequest -- build a provider request body from a canonical

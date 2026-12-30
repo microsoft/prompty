@@ -1327,7 +1327,7 @@ pub(super) async fn turn_with_engine_request(
         },
     );
 
-    let result = engine.run(request, cancellation).await;
+    let result = engine.run_boxed(request, cancellation).await;
     lifecycle.finish();
     let mapped = match result {
         Ok(result) => match result.commit.status {

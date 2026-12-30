@@ -411,6 +411,20 @@ def _message_to_responses_input(msg: Message) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+def _embedding_input(data: Any) -> Any:
+    """Normalize embedding input; each Message contributes its text as one input (§7.2)."""
+    if isinstance(data, Message):
+        data = [data]
+    if isinstance(data, list) and any(isinstance(item, Message) for item in data):
+        texts: list[str] = []
+        for item in data:
+            text = item.text if isinstance(item, Message) else item  # type: ignore[attr-defined]
+            if isinstance(text, str) and text:
+                texts.append(text)
+        return texts[0] if len(texts) == 1 else texts
+    return data
+
+
 class _BaseExecutor:
     """Shared implementation for OpenAI-SDK-based executors.
 
@@ -512,10 +526,15 @@ class _BaseExecutor:
         return args
 
     def _build_embedding_args(self, agent: Agent, data: Any) -> dict[str, Any]:
-        """Build arguments dict for embeddings.create."""
+        """Build arguments dict for embeddings.create.
+
+        ``data`` may be a raw string / list of strings (passed through) or a
+        list of ``Message`` objects, whose text parts are collected in order
+        per spec §7.2.
+        """
         model = select_model_id(agent, "embedding")
         args: dict[str, Any] = {
-            "input": data,
+            "input": _embedding_input(data),
             "model": model,
         }
         # Only pass through additional properties — standard chat options

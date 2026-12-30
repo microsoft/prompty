@@ -1,0 +1,20 @@
+---
+name: embedding
+model:
+  id: text-embedding-3-small
+  provider: openai
+  apiType: embedding
+  connection:
+    kind: key
+    apiKey: test-key
+inputs:
+  - name: text
+    kind: string
+    default: hello world
+  - name: history
+    kind: thread
+---
+user:
+{{text}}
+
+{{history}}

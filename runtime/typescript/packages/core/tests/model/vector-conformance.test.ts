@@ -675,6 +675,18 @@ describe("callable vector conformance", () => {
     ) as Record<string, unknown>;
     await runVector("MemoryConformance", "operate", vector, false, seam);
   });
+  it("PromptConformance.invoke:embedding_invoke_batch_returns_vectors", async () => {
+    const vector = JSON.parse(
+      '{"name":"embedding_invoke_batch_returns_vectors","description":"§1.4/§7.2/§8.2 — invoke on an embedding prompt with several prepared messages sends one string input per message and returns number[][] in order","stage":"invoke","input":{"agent":{"name":"embed-batch","model":{"id":"text-embedding-3-small","provider":"openai","apiType":"embedding","connection":{"kind":"key","endpoint":"https://stub.invalid/v1","apiKey":"test-key"}},"template":{"format":{"kind":"jinja2"},"parser":{"kind":"prompty"}},"instructions":"user:\\n{{first}}\\n\\nuser:\\n{{second}}"},"inputs":{"first":"alpha","second":"beta"},"response":{"object":"list","model":"text-embedding-3-small","data":[{"object":"embedding","index":0,"embedding":[0.5,0.25,0.125]},{"object":"embedding","index":1,"embedding":[0.75,0.5,0.25]}],"usage":{"prompt_tokens":2,"total_tokens":2}}},"expected":{"request":{"model":"text-embedding-3-small","input":["alpha","beta"]},"result":[[0.5,0.25,0.125],[0.75,0.5,0.25]]},"operation":"invoke"}',
+    ) as Record<string, unknown>;
+    await runVector("PromptConformance", "invoke", vector, false, seam);
+  });
+  it("PromptConformance.invoke:embedding_invoke_returns_vector", async () => {
+    const vector = JSON.parse(
+      '{"name":"embedding_invoke_returns_vector","description":"§1.4/§7.2/§8.2 — invoke on an apiType embedding prompt sends the prepared message text as a scalar string input and returns the plain number[] embedding","stage":"invoke","input":{"agent":{"name":"embed","model":{"id":"text-embedding-3-small","provider":"openai","apiType":"embedding","connection":{"kind":"key","endpoint":"https://stub.invalid/v1","apiKey":"test-key"}},"template":{"format":{"kind":"jinja2"},"parser":{"kind":"prompty"}},"instructions":"user:\\n{{text}}"},"inputs":{"text":"hello world"},"response":{"object":"list","model":"text-embedding-3-small","data":[{"object":"embedding","index":0,"embedding":[0.5,0.25,0.125]}],"usage":{"prompt_tokens":2,"total_tokens":2}}},"expected":{"request":{"model":"text-embedding-3-small","input":"hello world"},"result":[0.5,0.25,0.125]},"operation":"invoke"}',
+    ) as Record<string, unknown>;
+    await runVector("PromptConformance", "invoke", vector, false, seam);
+  });
   it("PromptConformance.parseToolArguments:empty_fence_fails", async () => {
     const vector = JSON.parse(
       '{"name":"empty_fence_fails","description":"A fence with no content fails instead of becoming an empty object","stage":"tool_arguments","input":{"arguments":"```json\\n```"},"expectedError":{"kind":"invalid_arguments"},"operation":"parseToolArguments"}',
@@ -1101,6 +1113,12 @@ describe("callable vector conformance", () => {
     ) as Record<string, unknown>;
     await runVector("TurnConformance", "runTurn", vector, false, seam);
   });
+  it("WireConformance.toolRoundTrip:anthropic_tool_round_trip_preserves_blocks", async () => {
+    const vector = JSON.parse(
+      '{"name":"anthropic_tool_round_trip_preserves_blocks","description":"§9.4/§9.5 — the assistant turn replays the response\'s original content blocks verbatim (thinking signature and interleaved text included) and every tool result is batched into ONE user message of tool_result blocks","stage":"tool_round_trip","provider":"anthropic","input":{"agent":{"model":{"provider":"anthropic","id":"claude-sonnet-4-20250514"}},"raw_response":{"id":"msg_round_trip_01","type":"message","role":"assistant","model":"claude-sonnet-4-20250514","content":[{"type":"thinking","thinking":"Two cities, two calls.","signature":"sig-round-trip-01"},{"type":"text","text":"Checking Seattle."},{"type":"tool_use","id":"toolu_01","name":"get_weather","input":{"city":"Seattle"}},{"type":"text","text":"And Paris."},{"type":"tool_use","id":"toolu_02","name":"get_weather","input":{"city":"Paris"}}],"stop_reason":"tool_use","usage":{"input_tokens":20,"output_tokens":40}},"tool_calls":[{"id":"toolu_01","name":"get_weather","arguments":"{\\"city\\":\\"Seattle\\"}"},{"id":"toolu_02","name":"get_weather","arguments":"{\\"city\\":\\"Paris\\"}"}],"tool_results":["72F and sunny","59F and cloudy"],"text_content":"Checking Seattle.And Paris."},"expected":{"messages":[{"role":"assistant","content":[{"type":"thinking","thinking":"Two cities, two calls.","signature":"sig-round-trip-01"},{"type":"text","text":"Checking Seattle."},{"type":"tool_use","id":"toolu_01","name":"get_weather","input":{"city":"Seattle"}},{"type":"text","text":"And Paris."},{"type":"tool_use","id":"toolu_02","name":"get_weather","input":{"city":"Paris"}}]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_01","content":"72F and sunny"},{"type":"tool_result","tool_use_id":"toolu_02","content":"59F and cloudy"}]}]},"operation":"toolRoundTrip"}',
+    ) as Record<string, unknown>;
+    await runVector("WireConformance", "toolRoundTrip", vector, false, seam);
+  });
   it("WireConformance.toRequest:anthropic_image_format", async () => {
     const vector = JSON.parse(
       '{"name":"anthropic_image_format","description":"§7.5 — Anthropic: ImagePart uses base64 source block with media_type, not image_url format.","stage":"wire","provider":"anthropic","targetApi":"chat","input":{"agent":{"model":{"provider":"anthropic"}},"apiType":"chat","model_id":"claude-3","messages":[{"role":"user","content":[{"kind":"text","value":"Describe this image"},{"kind":"image","value":"base64data","mediaType":"image/png"}]}],"tools":[],"options":{"maxOutputTokens":4096},"outputs":[]},"expected":{"request_body":{"model":"claude-3","messages":[{"role":"user","content":[{"type":"text","text":"Describe this image"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"base64data"}}]}],"max_tokens":4096}},"operation":"toRequest"}',
@@ -1182,6 +1200,18 @@ describe("callable vector conformance", () => {
   it("WireConformance.toRequest:embedding_wire", async () => {
     const vector = JSON.parse(
       '{"name":"embedding_wire","description":"§7.2 — Embedding request: text extracted from messages, single string input (not array).","stage":"wire","provider":"openai","targetApi":"embedding","input":{"agent":{"model":{"provider":"openai"}},"apiType":"embedding","model_id":"text-embedding-3-small","messages":[{"role":"user","content":[{"kind":"text","value":"Hello world"}]}],"tools":[],"options":{},"outputs":[]},"expected":{"request_body":{"model":"text-embedding-3-small","input":"Hello world"}},"operation":"toRequest"}',
+    ) as Record<string, unknown>;
+    await runVector("WireConformance", "toRequest", vector, false, seam);
+  });
+  it("WireConformance.toRequest:embedding_wire_multiple_messages", async () => {
+    const vector = JSON.parse(
+      '{"name":"embedding_wire_multiple_messages","description":"§7.2 — Embedding request from prepared messages: each message contributes its text content as one input, in order; non-text parts are ignored and messages without text are skipped. Multiple inputs are sent as an array of strings.","stage":"wire","provider":"openai","targetApi":"embedding","input":{"agent":{"model":{"provider":"openai"}},"apiType":"embedding","model_id":"text-embedding-3-small","messages":[{"role":"system","content":[{"kind":"text","value":"first"}]},{"role":"user","content":[{"kind":"text","value":"second"},{"kind":"image","value":"https://example.com/cat.png"}]},{"role":"user","content":[{"kind":"image","value":"https://example.com/dog.png"}]},{"role":"user","content":[{"kind":"text","value":"third"}]}],"tools":[],"options":{},"outputs":[]},"expected":{"request_body":{"model":"text-embedding-3-small","input":["first","second","third"]}},"operation":"toRequest"}',
+    ) as Record<string, unknown>;
+    await runVector("WireConformance", "toRequest", vector, false, seam);
+  });
+  it("WireConformance.toRequest:foundry_responses_simple", async () => {
+    const vector = JSON.parse(
+      '{"name":"foundry_responses_simple","description":"§7.4 — Foundry with apiType responses builds the same Responses request body as OpenAI; the deployment name is sent as model.","stage":"wire","provider":"foundry","targetApi":"responses","input":{"agent":{"model":{"provider":"foundry"}},"apiType":"responses","model_id":"my-deployment","messages":[{"role":"system","content":[{"kind":"text","value":"Be helpful"}]},{"role":"user","content":[{"kind":"text","value":"Hello"}]}],"tools":[],"options":{},"outputs":[]},"expected":{"request_body":{"model":"my-deployment","instructions":"Be helpful","input":[{"role":"user","content":"Hello"}]}},"operation":"toRequest"}',
     ) as Record<string, unknown>;
     await runVector("WireConformance", "toRequest", vector, false, seam);
   });
@@ -1320,6 +1350,12 @@ describe("callable vector conformance", () => {
   it("WireConformance.toRequest:responses_with_tools", async () => {
     const vector = JSON.parse(
       '{"name":"responses_with_tools","description":"Responses API: tools use flat format (no nested function key)","stage":"wire","provider":"openai","targetApi":"responses","input":{"agent":{"model":{"provider":"openai"}},"apiType":"responses","model_id":"gpt-4o","messages":[{"role":"user","content":[{"kind":"text","value":"Weather?"}]}],"tools":[{"name":"get_weather","kind":"function","description":"Get weather","parameters":[{"name":"city","kind":"string","required":true}]}],"options":{},"outputs":[]},"expected":{"request_body":{"model":"gpt-4o","input":[{"role":"user","content":"Weather?"}],"tools":[{"type":"function","name":"get_weather","description":"Get weather","parameters":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}]}},"operation":"toRequest"}',
+    ) as Record<string, unknown>;
+    await runVector("WireConformance", "toRequest", vector, false, seam);
+  });
+  it("WireConformance.toRequest:stream_from_additional_properties", async () => {
+    const vector = JSON.parse(
+      '{"name":"stream_from_additional_properties","description":"§7.1.5 — options.additionalProperties.stream = true requests a streaming response: the request body carries stream: true.","stage":"wire","provider":"openai","targetApi":"chat","input":{"agent":{"model":{"provider":"openai"}},"apiType":"chat","model_id":"gpt-4o-mini","messages":[{"role":"user","content":[{"kind":"text","value":"Hello"}]}],"tools":[],"options":{"additionalProperties":{"stream":true}},"outputs":[]},"expected":{"request_body":{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Hello"}],"stream":true}},"operation":"toRequest"}',
     ) as Record<string, unknown>;
     await runVector("WireConformance", "toRequest", vector, false, seam);
   });

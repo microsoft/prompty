@@ -27,6 +27,10 @@ namespace Prompty.Core;
     public interface IPromptConformance
     {
         /// <summary>
+        /// Run the real top-level invoke pipeline (prepare, provider executor, provider processor) against a stubbed provider transport and return the request body sent plus the final result
+        /// </summary>
+        Task<object> InvokeAsync(object input);
+        /// <summary>
         /// Parse raw model-emitted tool-call arguments with the resilient JSON strategy chain
         /// </summary>
         Task<object> ParseToolArgumentsAsync(object input);

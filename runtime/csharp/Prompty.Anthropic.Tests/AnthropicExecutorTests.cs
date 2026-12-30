@@ -159,5 +159,107 @@ public class AnthropicExecutorTests
         Assert.Single(content); // Only tool_use, no text block
         Assert.Equal("tool_use", content[0]["type"]);
     }
+
+    [Fact]
+    public void BuildRequestBody_RebuiltToolRound_SendsToolUseAndToolResultBlocks()
+    {
+        // Without a usable raw response the formatter rebuilds the blocks; the request must
+        // still carry them, or Claude never sees its own tool_use and loops forever.
+        var executor = new Anthropic.AnthropicExecutor();
+        var agent = TestHelpers.CreateAgent(provider: "anthropic");
+        var toolCalls = new List<ToolCall>
+        {
+            new() { Id = "toolu_1", Name = "get_weather", Arguments = """{"city":"Seattle"}""" },
+        };
+
+        var messages = executor.FormatToolMessages("raw", toolCalls, ["72F"], "Checking.");
+        var body = executor.BuildRequestBody(agent, messages, stream: false);
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(body["messages"]);
+
+        Assert.Equal(2, json.GetArrayLength());
+        var assistant = json[0];
+        Assert.Equal("assistant", assistant.GetProperty("role").GetString());
+        var blocks = assistant.GetProperty("content");
+        Assert.Equal("text", blocks[0].GetProperty("type").GetString());
+        Assert.Equal("tool_use", blocks[1].GetProperty("type").GetString());
+        Assert.Equal("toolu_1", blocks[1].GetProperty("id").GetString());
+        Assert.Equal("Seattle", blocks[1].GetProperty("input").GetProperty("city").GetString());
+
+        var user = json[1];
+        Assert.Equal("user", user.GetProperty("role").GetString());
+        var result = Assert.Single(user.GetProperty("content").EnumerateArray());
+        Assert.Equal("tool_result", result.GetProperty("type").GetString());
+        Assert.Equal("toolu_1", result.GetProperty("tool_use_id").GetString());
+        Assert.Equal("72F", result.GetProperty("content").GetString());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_AdditionalPropertiesStream_FromPromptyFile_Streams()
+    {
+        const string sse =
+            "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi\"}}\n\n" +
+            "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
+
+        var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+
+        using var listener = new System.Net.HttpListener();
+        listener.Prefixes.Add($"http://localhost:{port}/");
+        listener.Start();
+        System.Text.Json.JsonDocument? requestBody = null;
+        var server = Task.Run(async () =>
+        {
+            var ctx = await listener.GetContextAsync();
+            using (var reader = new StreamReader(ctx.Request.InputStream))
+                requestBody = System.Text.Json.JsonDocument.Parse(await reader.ReadToEndAsync());
+            var bytes = System.Text.Encoding.UTF8.GetBytes(sse);
+            ctx.Response.ContentType = "text/event-stream";
+            ctx.Response.ContentLength64 = bytes.Length;
+            await ctx.Response.OutputStream.WriteAsync(bytes);
+            ctx.Response.Close();
+        });
+
+        var path = Path.Combine(AppContext.BaseDirectory, $"stream-{Guid.NewGuid():N}.prompty");
+        File.WriteAllText(path, $"""
+            ---
+            name: anthropic-stream-option
+            model:
+              id: claude-sonnet-4-20250514
+              provider: anthropic
+              apiType: chat
+              connection:
+                kind: key
+                apiKey: test-key
+                endpoint: http://localhost:{port}
+              options:
+                additionalProperties:
+                  stream: true
+            ---
+            user:
+            Hi
+            """);
+        try
+        {
+            var agent = PromptyLoader.Load(path);
+            var messages = new List<Message> { new() { Role = Role.User, Parts = [new TextPart { Value = "Hi" }] } };
+
+            var result = await new Anthropic.AnthropicExecutor().ExecuteAsync(agent, messages);
+
+            var stream = Assert.IsType<PromptyStream>(result);
+            var events = new List<object>();
+            await foreach (var evt in stream)
+                events.Add(evt);
+            await server;
+
+            Assert.Equal(2, events.Count);
+            Assert.True(requestBody!.RootElement.GetProperty("stream").GetBoolean());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }
 

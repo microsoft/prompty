@@ -149,6 +149,13 @@ public static class WireFormat
     }
 
     /// <summary>
+    /// Embedding inputs per §7.2: one entry per message (its text content), in order;
+    /// messages without text are skipped.
+    /// </summary>
+    public static List<string> EmbeddingInputs(IEnumerable<Message> messages) =>
+        messages.Select(m => m.Text).Where(t => !string.IsNullOrEmpty(t)).ToList();
+
+    /// <summary>
     /// Build ChatCompletionOptions from agent's ModelOptions.
     /// Note: ModelOptions.ToWire("openai") is available for raw HTTP providers,
     /// but this method uses the strongly-typed OpenAI SDK ChatCompletionOptions object.
@@ -201,11 +208,18 @@ public static class WireFormat
         // unknown JSON properties through its serialized additional data. Merge the
         // passthrough keys into the serialized options and read them back so they
         // survive to the wire when the executor sends the typed options.
+        // `stream` is excluded: it selects the executor's streaming call (see
+        // Streaming.IsRequested) and the SDK sets the wire flag itself.
         if (opts.AdditionalProperties is { Count: > 0 })
-            options = MergeAdditionalProperties(options, opts.AdditionalProperties);
+            options = MergeAdditionalProperties(options, WithoutStream(opts.AdditionalProperties));
 
         return options;
     }
+
+    private static IDictionary<string, object?> WithoutStream(IDictionary<string, object?> additional) =>
+        additional.ContainsKey(Streaming.Key)
+            ? additional.Where(kvp => kvp.Key != Streaming.Key).ToDictionary(kvp => kvp.Key, kvp => kvp.Value)
+            : additional;
 
     /// <summary>
     /// Merge arbitrary passthrough keys into a <see cref="ChatCompletionOptions"/> by
@@ -302,9 +316,10 @@ public static class WireFormat
                 jsonSchemaIsStrict: true);
         }
 
-        // additionalProperties deep-merge; typed (mapped) values win (§7.4.2)
+        // additionalProperties deep-merge; typed (mapped) values win (§7.4.2).
+        // `stream` is excluded — the executor's streaming call owns that flag.
         if (opts?.AdditionalProperties is { Count: > 0 })
-            options = MergeMissingResponsesProperties(options, opts.AdditionalProperties);
+            options = MergeMissingResponsesProperties(options, WithoutStream(opts.AdditionalProperties));
 
         return options;
     }

@@ -19,4 +19,8 @@ interface WireConformance {
   @doc("Build the provider-specific wire request body from canonical inputs")
   @vector(WireVectors)
   toRequest(agent: Agent, messages: Message[]): unknown;
+
+  @doc("Format one completed tool round with the provider's formatToolMessages, then build the request body from only those messages")
+  @vector(ToolRoundTripVectors)
+  toolRoundTrip(input: unknown): unknown;
 }

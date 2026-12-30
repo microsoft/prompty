@@ -8,5 +8,6 @@ import java.util.List;
 import java.util.Map;
 
 public interface WireConformance {
+  Object toolRoundTrip(Object input);
   Object toRequest(Agent agent, List<Message> messages);
 }

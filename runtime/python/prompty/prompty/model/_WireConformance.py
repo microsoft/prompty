@@ -20,6 +20,14 @@ class WireConformance(Protocol):
     This interface exists purely to carry
     """
 
+    def tool_round_trip(self, input: Any) -> Any:
+        """Format one completed tool round with the provider's formatToolMessages, then build the request body from only those messages"""
+        raise NotImplementedError
+
+    async def tool_round_trip_async(self, input: Any) -> Any:
+        """Format one completed tool round with the provider's formatToolMessages, then build the request body from only those messages (async variant)"""
+        raise NotImplementedError
+
     def to_request(self, agent: Agent, messages: list[Message]) -> Any:
         """Build the provider-specific wire request body from canonical inputs"""
         raise NotImplementedError

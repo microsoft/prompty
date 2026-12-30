@@ -267,6 +267,10 @@ public static partial class VectorAdapters
             msgArr.Add(SerializeToNode(wire));
         }
         body["messages"] = msgArr;
+        // The SDK selects streaming by method rather than a body field (§7.1.5), so the
+        // seam reports the production streaming decision as the wire `stream` flag.
+        if (Streaming.IsRequested(agent))
+            body["stream"] = true;
         return body;
     }
 
@@ -283,7 +287,7 @@ public static partial class VectorAdapters
     {
         // Mirrors the executor: text is extracted from messages; a single text becomes a
         // string, multiple become an array.
-        var texts = messages.Select(m => m.Text).ToList();
+        var texts = WireFormat.EmbeddingInputs(messages);
         JsonNode input = texts.Count == 1
             ? JsonValue.Create(texts[0])!
             : new JsonArray(texts.Select(t => (JsonNode)JsonValue.Create(t)!).ToArray());
@@ -294,6 +298,42 @@ public static partial class VectorAdapters
     {
         var prompt = messages.LastOrDefault()?.Text ?? string.Empty;
         return new JsonObject { ["model"] = modelId, ["prompt"] = prompt };
+    }
+
+    // =======================================================================
+    // WIRE — WireConformance.toolRoundTrip
+    // =======================================================================
+
+    private static JsonNode? WireToolRoundTripInvoke(JsonNode? inputNode, VectorContext ctx)
+    {
+        var input = inputNode as JsonObject ?? new JsonObject();
+        var inputElement = JsonSerializer.Deserialize<JsonElement>(input.ToJsonString());
+        var provider = SeamDiscriminator(inputElement, "model", "provider");
+        if (provider != "anthropic")
+            throw new InvalidOperationException($"toolRoundTrip vectors cover anthropic only, got {provider}");
+
+        var data = ToObjectDictionary(input["agent"]?.AsObject() ?? new JsonObject());
+        data["name"] = "wire_test";
+        var agent = Core.Agent.Load(data);
+
+        var toolCalls = (input["tool_calls"]?.AsArray() ?? new JsonArray())
+            .Select(tc => new ToolCall
+            {
+                Id = (string?)tc?["id"] ?? string.Empty,
+                Name = (string?)tc?["name"] ?? string.Empty,
+                Arguments = (string?)tc?["arguments"] ?? string.Empty,
+            })
+            .ToList();
+        var toolResults = (input["tool_results"]?.AsArray() ?? new JsonArray())
+            .Select(r => (string?)r ?? string.Empty)
+            .ToList();
+        // Production hands FormatToolMessages the JsonElement the HTTP response decoded to.
+        var rawResponse = JsonSerializer.Deserialize<JsonElement>(input["raw_response"]?.ToJsonString() ?? "{}");
+
+        var messages = new AnthropicExecutor().FormatToolMessages(
+            rawResponse, toolCalls, toolResults, (string?)input["text_content"]);
+        var body = BuildAnthropicBody(agent, messages);
+        return new JsonObject { ["messages"] = body["messages"]?.DeepClone() };
     }
 
     private static JsonObject BuildAnthropicBody(Core.Agent agent, List<Message> messages)

@@ -1,5 +1,8 @@
 //! Canonical Rust-first turn state machine.
 
+use std::future::Future;
+use std::ops::ControlFlow;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -389,6 +392,15 @@ pub struct TurnEngineEffects {
     pub ids: Arc<dyn IdGenerator>,
 }
 
+/// Heap-allocated future for terminal turn steps; see [TurnEngine::commit_success].
+type TurnFuture<'a> =
+    Pin<Box<dyn Future<Output = Result<TurnEngineResult, TurnEngineError>> + Send + 'a>>;
+
+/// Outcome of one step of [TurnEngine::run]: keep looping with the updated
+/// state, or stop with the committed result.
+type TurnStepResult = Result<ControlFlow<TurnEngineResult, TurnState>, TurnEngineError>;
+type StepFuture<'a> = Pin<Box<dyn Future<Output = TurnStepResult> + Send + 'a>>;
+
 /// One canonical orchestration loop for both live and deterministic execution.
 pub struct TurnEngine {
     context: ContextPipeline,
@@ -414,6 +426,15 @@ impl TurnEngine {
             .await
     }
 
+    /// Start [`TurnEngine::run`] on the heap so callers' async frames do not
+    /// embed the engine's state machine (keeps debug-build stacks shallow).
+    pub(crate) fn run_boxed(
+        &self,
+        request: TurnEngineRequest,
+        cancellation: CancellationToken,
+    ) -> TurnFuture<'_> {
+        Box::pin(self.run(request, cancellation))
+    }
     pub async fn run(
         &self,
         request: TurnEngineRequest,
@@ -424,7 +445,60 @@ impl TurnEngine {
         if request.run_id.is_empty() {
             request.run_id = self.effects.ids.next_id("run");
         }
-        let mut state = TurnState::new(request);
+        let state = TurnState::new(request);
+        let mut state = match self.start(state, &cancellation).await? {
+            ControlFlow::Continue(state) => state,
+            ControlFlow::Break(result) => return Ok(result),
+        };
+        while state.iteration < state.max_iterations {
+            if cancellation.is_cancelled() {
+                return self.commit_cancelled(state, &cancellation).await;
+            }
+            state = match self.next_step(state, &cancellation).await? {
+                ControlFlow::Continue(state) => state,
+                ControlFlow::Break(result) => return Ok(result),
+            };
+        }
+
+        self.commit_failed(
+            state,
+            "max_iterations",
+            "Maximum model iterations reached",
+            &cancellation,
+        )
+        .await
+    }
+
+    // `run` drives the turn through `start` and `next_step`. Both build the
+    // step's state machine here and move it to the heap, so the loop in `run`
+    // only holds a pointer; see `TurnFuture` for why that matters.
+    fn start<'a>(
+        &'a self,
+        state: TurnState,
+        cancellation: &'a CancellationToken,
+    ) -> StepFuture<'a> {
+        Box::pin(self.start_step(state, cancellation))
+    }
+
+    fn next_step<'a>(
+        &'a self,
+        state: TurnState,
+        cancellation: &'a CancellationToken,
+    ) -> StepFuture<'a> {
+        if state.pending_tool_requests.is_empty() && state.pending_model_response.is_some() {
+            Box::pin(self.tool_exchange_step(state, cancellation))
+        } else if !state.pending_tool_requests.is_empty() {
+            Box::pin(self.tool_step(state, cancellation))
+        } else {
+            Box::pin(self.model_step(state, cancellation))
+        }
+    }
+    /// Emit the turn start and resolve any durable reconciliation carried by the request.
+    async fn start_step(
+        &self,
+        mut state: TurnState,
+        cancellation: &CancellationToken,
+    ) -> TurnStepResult {
         let max_iterations = state.max_iterations;
         let start_iteration = state.iteration;
         let inputs = state.inputs.clone();
@@ -454,8 +528,9 @@ impl TurnEngine {
                 state.apply_model_response(&reconciliation.invocation_id, &response)
             {
                 return self
-                    .commit_failed(state, "provider_state_error", &message, &cancellation)
-                    .await;
+                    .commit_failed(state, "provider_state_error", &message, cancellation)
+                    .await
+                    .map(ControlFlow::Break);
             }
             self.persist_model_reconciliation(
                 &mut state,
@@ -476,351 +551,395 @@ impl TurnEngine {
                     state,
                     "effect_outcome_unknown",
                     "Checkpoint requires explicit effect reconciliation",
-                    &cancellation,
+                    cancellation,
                 )
-                .await;
+                .await
+                .map(ControlFlow::Break);
         }
 
         if state.final_output_ready {
             if cancellation.is_cancelled() {
-                return self.commit_cancelled(state, &cancellation).await;
+                return self
+                    .commit_cancelled(state, cancellation)
+                    .await
+                    .map(ControlFlow::Break);
             }
             state.output = state.pending_output.clone();
-            return self.apply_final_policy(state, &cancellation).await;
+            return self
+                .apply_final_policy(state, cancellation)
+                .await
+                .map(ControlFlow::Break);
         }
+        Ok(ControlFlow::Continue(state))
+    }
 
-        while state.iteration < state.max_iterations {
-            if cancellation.is_cancelled() {
-                return self.commit_cancelled(state, &cancellation).await;
-            }
-
-            if state.pending_tool_requests.is_empty() && state.pending_model_response.is_some() {
-                let invocation_id = state
-                    .active_invocation_id
-                    .clone()
-                    .unwrap_or_else(|| self.effects.ids.next_id("invocation"));
-                let results = match self.finalize_tool_exchange(&mut state) {
-                    Ok(results) => results,
-                    Err(error) => {
-                        return self
-                            .commit_failed(
-                                state,
-                                "conversation_format_error",
-                                &error.to_string(),
-                                &cancellation,
-                            )
-                            .await;
-                    }
-                };
-                self.persist_tool_exchange(&mut state, &invocation_id, &results)
-                    .await?;
-                state.active_invocation_id = None;
-                state.iteration += 1;
-                continue;
-            }
-
-            if !state.pending_tool_requests.is_empty() {
-                let invocation_id = state
-                    .active_invocation_id
-                    .clone()
-                    .unwrap_or_else(|| self.effects.ids.next_id("invocation"));
-                let tool_request = state.pending_tool_requests.remove(0);
-                let tool_result = match self
-                    .execute_tool(&mut state, &invocation_id, &tool_request, &cancellation)
+    /// Record a completed tool batch in the conversation before the next model call.
+    async fn tool_exchange_step(
+        &self,
+        mut state: TurnState,
+        cancellation: &CancellationToken,
+    ) -> TurnStepResult {
+        let invocation_id = state
+            .active_invocation_id
+            .clone()
+            .unwrap_or_else(|| self.effects.ids.next_id("invocation"));
+        let results = match self.finalize_tool_exchange(&mut state) {
+            Ok(results) => results,
+            Err(error) => {
+                return self
+                    .commit_failed(
+                        state,
+                        "conversation_format_error",
+                        &error.to_string(),
+                        cancellation,
+                    )
                     .await
-                {
-                    Ok(result) => result,
-                    Err(ExecuteToolError::Cancelled) => {
-                        return self.commit_cancelled(state, &cancellation).await;
-                    }
-                    Err(ExecuteToolError::Permission(source)) => {
-                        return self
-                            .commit_failed(
-                                state,
-                                "permission_error",
-                                &source.to_string(),
-                                &cancellation,
-                            )
-                            .await;
-                    }
-                    Err(ExecuteToolError::Configuration(source)) => {
-                        return self
-                            .commit_failed(
-                                state,
-                                "tool_configuration_error",
-                                &source.to_string(),
-                                &cancellation,
-                            )
-                            .await;
-                    }
-                    Err(ExecuteToolError::Engine(error)) => return Err(error),
-                };
-                let outcome_unknown = tool_result.outcome == ToolOutcome::Indeterminate;
-                state.tool_results.push(tool_result);
-                if state.pending_model_response.is_none() {
-                    // Backward-compatible recovery for checkpoints written before
-                    // conversation-batch state became explicit.
-                    let result = state
-                        .tool_results
-                        .last()
-                        .expect("tool result was just appended");
-                    state
-                        .messages
-                        .push(Message::tool_result(&tool_request.id, result.model_text()));
-                }
-                self.persist_tool_result(&mut state, &invocation_id, &tool_request)
-                    .await?;
-                if outcome_unknown {
-                    return self
-                        .commit_reconciliation(
-                            state,
-                            "effect_outcome_unknown",
-                            "Tool effect outcome is unknown and requires reconciliation",
-                            &cancellation,
-                        )
-                        .await;
-                }
-                if state.pending_tool_requests.is_empty() && state.pending_model_response.is_none()
-                {
-                    state.active_invocation_id = None;
-                    state.iteration += 1;
-                }
-                continue;
+                    .map(ControlFlow::Break);
             }
+        };
+        self.persist_tool_exchange(&mut state, &invocation_id, &results)
+            .await?;
+        state.active_invocation_id = None;
+        state.iteration += 1;
+        Ok(ControlFlow::Continue(state))
+    }
 
-            let invocation_id = self.effects.ids.next_id("invocation");
-            if state.policy_applied_for_iteration {
-                state.policy_applied_for_iteration = false;
-            } else {
-                let policy_request = HostPolicyRequest {
-                    session_id: state.session_id.clone(),
-                    turn_id: state.turn_id.clone(),
-                    iteration: state.iteration as i32,
-                    messages: state.messages.clone(),
-                    stable_prefix_messages: state.stable_prefix_messages as i32,
-                    inputs: Some(state.inputs.clone()),
-                };
-                let policy_result = match self
-                    .effects
-                    .policy
-                    .before_model(policy_request, &cancellation)
+    /// Execute the next pending tool request.
+    async fn tool_step(
+        &self,
+        mut state: TurnState,
+        cancellation: &CancellationToken,
+    ) -> TurnStepResult {
+        let invocation_id = state
+            .active_invocation_id
+            .clone()
+            .unwrap_or_else(|| self.effects.ids.next_id("invocation"));
+        let tool_request = state.pending_tool_requests.remove(0);
+        let tool_result = match self
+            .execute_tool(&mut state, &invocation_id, &tool_request, cancellation)
+            .await
+        {
+            Ok(result) => result,
+            Err(ExecuteToolError::Cancelled) => {
+                return self
+                    .commit_cancelled(state, cancellation)
                     .await
-                {
-                    Ok(result) => result,
-                    Err(error) => {
-                        return self
-                            .commit_failed(state, &error.error_kind, &error.message, &cancellation)
-                            .await;
-                    }
-                };
-                if cancellation.is_cancelled() {
-                    return self.commit_cancelled(state, &cancellation).await;
-                }
-                if policy_result.stable_prefix_messages < 0
-                    || policy_result.stable_prefix_messages as usize > policy_result.messages.len()
-                {
-                    return self
-                        .commit_failed(
-                            state,
-                            "policy_error",
-                            "host policy stable prefix exceeds rewritten message count",
-                            &cancellation,
-                        )
-                        .await;
-                }
-                let policy_changed = state.messages != policy_result.messages
-                    || state.stable_prefix_messages
-                        != policy_result.stable_prefix_messages as usize;
-                if policy_changed {
-                    state.messages = policy_result.messages;
-                    state.stable_prefix_messages = policy_result.stable_prefix_messages as usize;
-                    self.persist_policy_update(&mut state, &invocation_id, policy_result.metadata)
-                        .await?;
-                    state.policy_applied_for_iteration = false;
-                }
+                    .map(ControlFlow::Break);
             }
-            let snapshot = match self
-                .context
-                .prepare(&ContextRequest {
-                    session_id: state.session_id.clone(),
-                    turn_id: state.turn_id.clone(),
-                    invocation_id: invocation_id.clone(),
-                    iteration: state.iteration as i32,
-                    messages: state.messages.clone(),
-                    stable_prefix_messages: state.stable_prefix_messages.min(state.messages.len())
-                        as i32,
-                    context_state: InvocationContextState {
-                        portability: state.portability,
-                        delegated_state: Some(state.delegated_state.clone()),
-                    },
-                    inputs: Some(state.inputs.clone()),
-                })
+            Err(ExecuteToolError::Permission(source)) => {
+                return self
+                    .commit_failed(state, "permission_error", &source.to_string(), cancellation)
+                    .await
+                    .map(ControlFlow::Break);
+            }
+            Err(ExecuteToolError::Configuration(source)) => {
+                return self
+                    .commit_failed(
+                        state,
+                        "tool_configuration_error",
+                        &source.to_string(),
+                        cancellation,
+                    )
+                    .await
+                    .map(ControlFlow::Break);
+            }
+            Err(ExecuteToolError::Engine(error)) => return Err(error),
+        };
+        let outcome_unknown = tool_result.outcome == ToolOutcome::Indeterminate;
+        state.tool_results.push(tool_result);
+        if state.pending_model_response.is_none() {
+            // Backward-compatible recovery for checkpoints written before
+            // conversation-batch state became explicit.
+            let result = state
+                .tool_results
+                .last()
+                .expect("tool result was just appended");
+            state
+                .messages
+                .push(Message::tool_result(&tool_request.id, result.model_text()));
+        }
+        self.persist_tool_result(&mut state, &invocation_id, &tool_request)
+            .await?;
+        if outcome_unknown {
+            return self
+                .commit_reconciliation(
+                    state,
+                    "effect_outcome_unknown",
+                    "Tool effect outcome is unknown and requires reconciliation",
+                    cancellation,
+                )
+                .await
+                .map(ControlFlow::Break);
+        }
+        if state.pending_tool_requests.is_empty() && state.pending_model_response.is_none() {
+            state.active_invocation_id = None;
+            state.iteration += 1;
+        }
+        Ok(ControlFlow::Continue(state))
+    }
+
+    /// Apply host policy, prepare context, and invoke the model once (with retries).
+    async fn model_step(
+        &self,
+        mut state: TurnState,
+        cancellation: &CancellationToken,
+    ) -> TurnStepResult {
+        let invocation_id = self.effects.ids.next_id("invocation");
+        if state.policy_applied_for_iteration {
+            state.policy_applied_for_iteration = false;
+        } else {
+            let policy_request = HostPolicyRequest {
+                session_id: state.session_id.clone(),
+                turn_id: state.turn_id.clone(),
+                iteration: state.iteration as i32,
+                messages: state.messages.clone(),
+                stable_prefix_messages: state.stable_prefix_messages as i32,
+                inputs: Some(state.inputs.clone()),
+            };
+            let policy_result = match self
+                .effects
+                .policy
+                .before_model(policy_request, cancellation)
                 .await
             {
-                Ok(snapshot) => snapshot,
+                Ok(result) => result,
                 Err(error) => {
                     return self
-                        .commit_failed(state, "context_error", &error.to_string(), &cancellation)
-                        .await;
+                        .commit_failed(state, &error.error_kind, &error.message, cancellation)
+                        .await
+                        .map(ControlFlow::Break);
                 }
             };
-            let iteration = state.iteration;
-            self.emit(
-                &mut state,
-                EngineEventKind::Context_prepared,
-                Some(&invocation_id),
-                Some(iteration),
-                serde_json::to_value(&snapshot).unwrap_or(Value::Null),
-            )
-            .await?;
-            state.snapshots.push(snapshot.clone());
-
             if cancellation.is_cancelled() {
-                return self.commit_cancelled(state, &cancellation).await;
-            }
-
-            let model_request = ModelInvocationRequest { context: snapshot };
-            state.active_invocation_id = Some(invocation_id.clone());
-            let mut attempt = 0usize;
-            let model_response = loop {
-                if cancellation.is_cancelled() {
-                    return self.commit_cancelled(state, &cancellation).await;
-                }
-                self.emit(
-                    &mut state,
-                    EngineEventKind::Model_invocation_started,
-                    Some(&invocation_id),
-                    Some(iteration),
-                    json!({
-                        "snapshotId": model_request.context.id,
-                        "attempt": attempt,
-                        "messageCount": model_request.context.messages.len(),
-                    }),
-                )
-                .await?;
-                match self
-                    .effects
-                    .model
-                    .invoke(&model_request, &cancellation, self.effects.stream.as_ref())
-                    .await
-                {
-                    Ok(response) => break response,
-                    Err(source) => {
-                        if cancellation.is_cancelled() {
-                            return self.commit_cancelled(state, &cancellation).await;
-                        }
-                        attempt += 1;
-                        let outcome_unknown = source.outcome_unknown;
-                        let non_retryable = !outcome_unknown && !source.retryable;
-                        let exhausted =
-                            outcome_unknown || non_retryable || attempt >= state.max_model_attempts;
-                        let reason = source.to_string();
-                        self.emit(
-                            &mut state,
-                            EngineEventKind::Model_invocation_failed,
-                            Some(&invocation_id),
-                            Some(iteration),
-                            json!({
-                                "attempt": attempt - 1,
-                                "exhausted": exhausted,
-                                "retryable": !non_retryable,
-                                "outcomeUnknown": outcome_unknown,
-                                "message": reason,
-                            }),
-                        )
-                        .await?;
-                        if outcome_unknown {
-                            state.reconciliation_required = true;
-                            state.model_reconciliation = Some(ModelReconciliationState {
-                                invocation_id: invocation_id.clone(),
-                                request: model_request.clone(),
-                                failed_attempt: (attempt - 1) as i32,
-                                message: reason.clone(),
-                                metadata: source.metadata.clone(),
-                            });
-                            self.persist_model_reconciliation_required(&mut state, &invocation_id)
-                                .await?;
-                            return self
-                                .commit_reconciliation(
-                                    state,
-                                    "model_outcome_unknown",
-                                    &reason,
-                                    &cancellation,
-                                )
-                                .await;
-                        }
-                        if non_retryable {
-                            return self
-                                .commit_failed(state, "model_non_retryable", &reason, &cancellation)
-                                .await;
-                        }
-                        if exhausted {
-                            return self
-                                .commit_failed(state, "model_error", &reason, &cancellation)
-                                .await;
-                        }
-                        match self
-                            .effects
-                            .retry
-                            .backoff(
-                                &RetryPolicyRequest {
-                                    failed_attempts: attempt as i32,
-                                    next_attempt: (attempt + 1) as i32,
-                                    max_attempts: state.max_model_attempts as i32,
-                                    reason,
-                                },
-                                &cancellation,
-                            )
-                            .await
-                        {
-                            Ok(()) => {}
-                            Err(RetryPolicyError::Cancelled) => {
-                                return self.commit_cancelled(state, &cancellation).await;
-                            }
-                            Err(RetryPolicyError::Failed(source)) => {
-                                return self
-                                    .commit_failed(
-                                        state,
-                                        "retry_policy_error",
-                                        &source.to_string(),
-                                        &cancellation,
-                                    )
-                                    .await;
-                            }
-                        }
-                        if cancellation.is_cancelled() {
-                            return self.commit_cancelled(state, &cancellation).await;
-                        }
-                    }
-                }
-            };
-            state.model_reconciliation = None;
-            state.reconciliation_required = false;
-            if let Err(message) = state.apply_model_response(&invocation_id, &model_response) {
                 return self
-                    .commit_failed(state, "provider_state_error", &message, &cancellation)
-                    .await;
+                    .commit_cancelled(state, cancellation)
+                    .await
+                    .map(ControlFlow::Break);
             }
-            self.persist_model_response(&mut state, &invocation_id, &model_response)
-                .await?;
-
-            if cancellation.is_cancelled() {
-                return self.commit_cancelled(state, &cancellation).await;
+            if policy_result.stable_prefix_messages < 0
+                || policy_result.stable_prefix_messages as usize > policy_result.messages.len()
+            {
+                return self
+                    .commit_failed(
+                        state,
+                        "policy_error",
+                        "host policy stable prefix exceeds rewritten message count",
+                        cancellation,
+                    )
+                    .await
+                    .map(ControlFlow::Break);
             }
-
-            if state.final_output_ready {
-                state.output = state.pending_output.clone();
-                return self.apply_final_policy(state, &cancellation).await;
+            let policy_changed = state.messages != policy_result.messages
+                || state.stable_prefix_messages != policy_result.stable_prefix_messages as usize;
+            if policy_changed {
+                state.messages = policy_result.messages;
+                state.stable_prefix_messages = policy_result.stable_prefix_messages as usize;
+                self.persist_policy_update(&mut state, &invocation_id, policy_result.metadata)
+                    .await?;
+                state.policy_applied_for_iteration = false;
             }
         }
-
-        self.commit_failed(
-            state,
-            "max_iterations",
-            "Maximum model iterations reached",
-            &cancellation,
+        let snapshot = match self
+            .context
+            .prepare(&ContextRequest {
+                session_id: state.session_id.clone(),
+                turn_id: state.turn_id.clone(),
+                invocation_id: invocation_id.clone(),
+                iteration: state.iteration as i32,
+                messages: state.messages.clone(),
+                stable_prefix_messages: state.stable_prefix_messages.min(state.messages.len())
+                    as i32,
+                context_state: InvocationContextState {
+                    portability: state.portability,
+                    delegated_state: Some(state.delegated_state.clone()),
+                },
+                inputs: Some(state.inputs.clone()),
+            })
+            .await
+        {
+            Ok(snapshot) => snapshot,
+            Err(error) => {
+                return self
+                    .commit_failed(state, "context_error", &error.to_string(), cancellation)
+                    .await
+                    .map(ControlFlow::Break);
+            }
+        };
+        let iteration = state.iteration;
+        self.emit(
+            &mut state,
+            EngineEventKind::Context_prepared,
+            Some(&invocation_id),
+            Some(iteration),
+            serde_json::to_value(&snapshot).unwrap_or(Value::Null),
         )
-        .await
+        .await?;
+        state.snapshots.push(snapshot.clone());
+
+        if cancellation.is_cancelled() {
+            return self
+                .commit_cancelled(state, cancellation)
+                .await
+                .map(ControlFlow::Break);
+        }
+
+        let model_request = ModelInvocationRequest { context: snapshot };
+        state.active_invocation_id = Some(invocation_id.clone());
+        let mut attempt = 0usize;
+        let model_response = loop {
+            if cancellation.is_cancelled() {
+                return self
+                    .commit_cancelled(state, cancellation)
+                    .await
+                    .map(ControlFlow::Break);
+            }
+            self.emit(
+                &mut state,
+                EngineEventKind::Model_invocation_started,
+                Some(&invocation_id),
+                Some(iteration),
+                json!({
+                    "snapshotId": model_request.context.id,
+                    "attempt": attempt,
+                    "messageCount": model_request.context.messages.len(),
+                }),
+            )
+            .await?;
+            match self
+                .effects
+                .model
+                .invoke(&model_request, cancellation, self.effects.stream.as_ref())
+                .await
+            {
+                Ok(response) => break response,
+                Err(source) => {
+                    if cancellation.is_cancelled() {
+                        return self
+                            .commit_cancelled(state, cancellation)
+                            .await
+                            .map(ControlFlow::Break);
+                    }
+                    attempt += 1;
+                    let outcome_unknown = source.outcome_unknown;
+                    let non_retryable = !outcome_unknown && !source.retryable;
+                    let exhausted =
+                        outcome_unknown || non_retryable || attempt >= state.max_model_attempts;
+                    let reason = source.to_string();
+                    self.emit(
+                        &mut state,
+                        EngineEventKind::Model_invocation_failed,
+                        Some(&invocation_id),
+                        Some(iteration),
+                        json!({
+                            "attempt": attempt - 1,
+                            "exhausted": exhausted,
+                            "retryable": !non_retryable,
+                            "outcomeUnknown": outcome_unknown,
+                            "message": reason,
+                        }),
+                    )
+                    .await?;
+                    if outcome_unknown {
+                        state.reconciliation_required = true;
+                        state.model_reconciliation = Some(ModelReconciliationState {
+                            invocation_id: invocation_id.clone(),
+                            request: model_request.clone(),
+                            failed_attempt: (attempt - 1) as i32,
+                            message: reason.clone(),
+                            metadata: source.metadata.clone(),
+                        });
+                        self.persist_model_reconciliation_required(&mut state, &invocation_id)
+                            .await?;
+                        return self
+                            .commit_reconciliation(
+                                state,
+                                "model_outcome_unknown",
+                                &reason,
+                                cancellation,
+                            )
+                            .await
+                            .map(ControlFlow::Break);
+                    }
+                    if non_retryable {
+                        return self
+                            .commit_failed(state, "model_non_retryable", &reason, cancellation)
+                            .await
+                            .map(ControlFlow::Break);
+                    }
+                    if exhausted {
+                        return self
+                            .commit_failed(state, "model_error", &reason, cancellation)
+                            .await
+                            .map(ControlFlow::Break);
+                    }
+                    match self
+                        .effects
+                        .retry
+                        .backoff(
+                            &RetryPolicyRequest {
+                                failed_attempts: attempt as i32,
+                                next_attempt: (attempt + 1) as i32,
+                                max_attempts: state.max_model_attempts as i32,
+                                reason,
+                            },
+                            cancellation,
+                        )
+                        .await
+                    {
+                        Ok(()) => {}
+                        Err(RetryPolicyError::Cancelled) => {
+                            return self
+                                .commit_cancelled(state, cancellation)
+                                .await
+                                .map(ControlFlow::Break);
+                        }
+                        Err(RetryPolicyError::Failed(source)) => {
+                            return self
+                                .commit_failed(
+                                    state,
+                                    "retry_policy_error",
+                                    &source.to_string(),
+                                    cancellation,
+                                )
+                                .await
+                                .map(ControlFlow::Break);
+                        }
+                    }
+                    if cancellation.is_cancelled() {
+                        return self
+                            .commit_cancelled(state, cancellation)
+                            .await
+                            .map(ControlFlow::Break);
+                    }
+                }
+            }
+        };
+        state.model_reconciliation = None;
+        state.reconciliation_required = false;
+        if let Err(message) = state.apply_model_response(&invocation_id, &model_response) {
+            return self
+                .commit_failed(state, "provider_state_error", &message, cancellation)
+                .await
+                .map(ControlFlow::Break);
+        }
+        self.persist_model_response(&mut state, &invocation_id, &model_response)
+            .await?;
+
+        if cancellation.is_cancelled() {
+            return self
+                .commit_cancelled(state, cancellation)
+                .await
+                .map(ControlFlow::Break);
+        }
+
+        if state.final_output_ready {
+            state.output = state.pending_output.clone();
+            return self
+                .apply_final_policy(state, cancellation)
+                .await
+                .map(ControlFlow::Break);
+        }
+        Ok(ControlFlow::Continue(state))
     }
 
     fn validate_request(&self, request: &TurnEngineRequest) -> Result<(), TurnEngineError> {
@@ -1373,105 +1492,108 @@ impl TurnEngine {
         .await
     }
 
-    async fn commit_success(
-        &self,
+    // The terminal helpers below are reachable from dozens of early returns in
+    // `run`. They return heap-allocated futures so each call site only holds a
+    // pointer: in unoptimised builds every inline `async fn` call site reserves
+    // its own stack slot for the callee's whole state machine, which made the
+    // poll frame of `run` ~430 KiB and overflowed the 1 MiB Windows main thread.
+    fn commit_success<'a>(
+        &'a self,
         state: TurnState,
-        cancellation: &CancellationToken,
-    ) -> Result<TurnEngineResult, TurnEngineError> {
-        self.commit(
+        cancellation: &'a CancellationToken,
+    ) -> TurnFuture<'a> {
+        Box::pin(self.commit(
             state,
             TurnStatus::Success,
             EngineEventKind::Turn_committed,
             cancellation,
-        )
-        .await
+        ))
     }
 
-    async fn apply_final_policy(
-        &self,
+    fn apply_final_policy<'a>(
+        &'a self,
         mut state: TurnState,
-        cancellation: &CancellationToken,
-    ) -> Result<TurnEngineResult, TurnEngineError> {
-        if cancellation.is_cancelled() {
-            return self.commit_cancelled(state, cancellation).await;
-        }
-        let request = FinalOutputPolicyRequest {
-            session_id: state.session_id.clone(),
-            turn_id: state.turn_id.clone(),
-            iteration: state.iteration as i32,
-            messages: state.messages.clone(),
-            output: state.output.clone(),
-            inputs: Some(state.inputs.clone()),
-        };
-        let result = match self
-            .effects
-            .policy
-            .before_commit(request, cancellation)
-            .await
-        {
-            Ok(result) => result,
-            Err(error) => {
-                if cancellation.is_cancelled() {
-                    return self.commit_cancelled(state, cancellation).await;
-                }
-                return self
-                    .commit_failed(state, &error.error_kind, &error.message, cancellation)
-                    .await;
+        cancellation: &'a CancellationToken,
+    ) -> TurnFuture<'a> {
+        Box::pin(async move {
+            if cancellation.is_cancelled() {
+                return self.commit_cancelled(state, cancellation).await;
             }
-        };
-        if cancellation.is_cancelled() {
-            return self.commit_cancelled(state, cancellation).await;
-        }
-        state.output = result.output;
-        self.commit_success(state, cancellation).await
+            let request = FinalOutputPolicyRequest {
+                session_id: state.session_id.clone(),
+                turn_id: state.turn_id.clone(),
+                iteration: state.iteration as i32,
+                messages: state.messages.clone(),
+                output: state.output.clone(),
+                inputs: Some(state.inputs.clone()),
+            };
+            let result = match self
+                .effects
+                .policy
+                .before_commit(request, cancellation)
+                .await
+            {
+                Ok(result) => result,
+                Err(error) => {
+                    if cancellation.is_cancelled() {
+                        return self.commit_cancelled(state, cancellation).await;
+                    }
+                    return self
+                        .commit_failed(state, &error.error_kind, &error.message, cancellation)
+                        .await;
+                }
+            };
+            if cancellation.is_cancelled() {
+                return self.commit_cancelled(state, cancellation).await;
+            }
+            state.output = result.output;
+            self.commit_success(state, cancellation).await
+        })
     }
 
-    async fn commit_cancelled(
-        &self,
+    fn commit_cancelled<'a>(
+        &'a self,
         state: TurnState,
-        cancellation: &CancellationToken,
-    ) -> Result<TurnEngineResult, TurnEngineError> {
-        self.commit(
+        cancellation: &'a CancellationToken,
+    ) -> TurnFuture<'a> {
+        Box::pin(self.commit(
             state,
             TurnStatus::Cancelled,
             EngineEventKind::Turn_cancelled,
             cancellation,
-        )
-        .await
+        ))
     }
 
-    async fn commit_failed(
-        &self,
+    fn commit_failed<'a>(
+        &'a self,
         mut state: TurnState,
         error_kind: &str,
         message: &str,
-        cancellation: &CancellationToken,
-    ) -> Result<TurnEngineResult, TurnEngineError> {
+        cancellation: &'a CancellationToken,
+    ) -> TurnFuture<'a> {
         state.output = Some(json!({ "errorKind": error_kind, "message": message }));
-        self.commit(
+        Box::pin(self.commit(
             state,
             TurnStatus::Failed,
             EngineEventKind::Turn_failed,
             cancellation,
-        )
-        .await
+        ))
     }
 
-    async fn commit_reconciliation(
-        &self,
+    fn commit_reconciliation<'a>(
+        &'a self,
         mut state: TurnState,
         error_kind: &str,
         message: &str,
-        cancellation: &CancellationToken,
-    ) -> Result<TurnEngineResult, TurnEngineError> {
+        cancellation: &'a CancellationToken,
+    ) -> TurnFuture<'a> {
         state.output = Some(json!({ "errorKind": error_kind, "message": message }));
-        self.commit(
+        Box::pin(self.commit(
             state,
             TurnStatus::Reconciliation_required,
             EngineEventKind::Turn_reconciliation_required,
             cancellation,
-        )
-        .await
+        ))
     }
 
     async fn commit(

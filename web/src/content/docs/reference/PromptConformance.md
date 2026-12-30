@@ -28,6 +28,7 @@ config:
 classDiagram
     class PromptConformance {
       <<protocol>>
+        +invoke(input: unknown) unknown [async-capable]
         +parseToolArguments(input: unknown) unknown [async-capable]
         +prepare(input: unknown) unknown [async-capable]
         +render(input: unknown) unknown [async-capable]
@@ -40,6 +41,7 @@ The following helper methods are declared via `@method` and must be implemented 
 
 | Name | Signature | Runtime shape | Description |
 | ---- | --------- | ------------- | ----------- |
+| `invoke` | `invoke(input: unknown) -> unknown` | async-capable | Run the real top-level invoke pipeline (prepare, provider executor, provider processor) against a stubbed provider transport and return the request body sent plus the final result |
 | `parseToolArguments` | `parseToolArguments(input: unknown) -> unknown` | async-capable | Parse raw model-emitted tool-call arguments with the resilient JSON strategy chain |
 | `prepare` | `prepare(input: unknown) -> unknown` | async-capable | Run the real prepare pipeline (render, strict pre-render, parse) and return normalized messages |
 | `render` | `render(input: unknown) -> unknown` | async-capable | Render a template through the agent's configured renderer and return the rendered text |

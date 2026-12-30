@@ -119,6 +119,27 @@ func MemoryConformanceOperate(impl fixtures.MemoryConformance) func(rawInput any
 	}
 }
 
+// PromptConformanceInvoke decodes PromptConformance.invoke vector input and invokes a
+// typed fixtures.PromptConformance. Adapt the returned func into your Adapter, e.g.:
+//
+//	VectorAdapters["PromptConformance.invoke"] = bridged(vectorbridge.PromptConformanceInvoke(impl))
+func PromptConformanceInvoke(impl fixtures.PromptConformance) func(rawInput any) (any, error) {
+	return func(rawInput any) (any, error) {
+		payload, _ := rawInput.(map[string]any)
+		var input interface{}
+		{
+			inputBytes, marshalErr := json.Marshal(payload["input"])
+			if marshalErr != nil {
+				return nil, marshalErr
+			}
+			if unmarshalErr := json.Unmarshal(inputBytes, &input); unmarshalErr != nil {
+				return nil, unmarshalErr
+			}
+		}
+		return impl.Invoke(input)
+	}
+}
+
 // PromptConformanceParseToolArguments decodes PromptConformance.parseToolArguments vector input and invokes a
 // typed fixtures.PromptConformance. Adapt the returned func into your Adapter, e.g.:
 //
@@ -242,6 +263,27 @@ func TurnConformanceRunTurn(impl fixtures.TurnConformance) func(rawInput any) (a
 			}
 		}
 		return impl.RunTurn(input)
+	}
+}
+
+// WireConformanceToolRoundTrip decodes WireConformance.toolRoundTrip vector input and invokes a
+// typed fixtures.WireConformance. Adapt the returned func into your Adapter, e.g.:
+//
+//	VectorAdapters["WireConformance.toolRoundTrip"] = bridged(vectorbridge.WireConformanceToolRoundTrip(impl))
+func WireConformanceToolRoundTrip(impl fixtures.WireConformance) func(rawInput any) (any, error) {
+	return func(rawInput any) (any, error) {
+		payload, _ := rawInput.(map[string]any)
+		var input interface{}
+		{
+			inputBytes, marshalErr := json.Marshal(payload["input"])
+			if marshalErr != nil {
+				return nil, marshalErr
+			}
+			if unmarshalErr := json.Unmarshal(inputBytes, &input); unmarshalErr != nil {
+				return nil, unmarshalErr
+			}
+		}
+		return impl.ToolRoundTrip(input)
 	}
 }
 

@@ -72,11 +72,13 @@ public static partial class VectorAdapters
         ["TurnConformance.runTurn"] = new(RunTurnInvoke, ProjectNormalize),
         ["TurnConformance.replay"] = new(ReplayInvoke),
         ["WireConformance.toRequest"] = new(WireInvoke, AlignNormalize),
+        ["WireConformance.toolRoundTrip"] = new(WireToolRoundTripInvoke, ProjectNormalize),
         ["MemoryConformance.operate"] = new(MemoryInvoke, ProjectNormalize),
         ["LiveProviderConformance.invoke"] = new(LiveProviderInvoke, LiveProviderNormalize),
         ["PromptConformance.render"] = new(PromptRenderInvoke, ProjectNormalize),
         ["PromptConformance.prepare"] = new(PromptPrepareInvoke, LoadNormalize),
         ["PromptConformance.parseToolArguments"] = new(PromptToolArgumentsInvoke, LoadNormalize),
+        ["PromptConformance.invoke"] = new(PromptInvokeInvoke, ProjectNormalize),
     };
 
     public static IReadOnlyDictionary<string, string> Waivers() => new Dictionary<string, string>();

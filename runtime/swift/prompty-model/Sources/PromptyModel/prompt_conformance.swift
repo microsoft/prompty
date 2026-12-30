@@ -4,6 +4,7 @@
 import Foundation
 
 public protocol PromptConformance: Sendable {
+  func invoke(input: Any) async throws -> Any
   func parseToolArguments(input: Any) async throws -> Any
   func prepare(input: Any) async throws -> Any
   func render(input: Any) async throws -> Any

@@ -10,6 +10,8 @@ package prompty
 // This interface exists purely to carry
 
 type WireConformance interface {
+	// ToolRoundTrip — Format one completed tool round with the provider's formatToolMessages, then build the request body from only those messages
+	ToolRoundTrip(input interface{}) (interface{}, error)
 	// ToRequest — Build the provider-specific wire request body from canonical inputs
 	ToRequest(agent Agent, messages []Message) (interface{}, error)
 }

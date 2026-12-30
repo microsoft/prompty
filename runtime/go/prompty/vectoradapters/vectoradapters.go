@@ -4,13 +4,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 
 	prompty "prompty/model"
+	"prompty/providers"
 	"prompty/providers/anthropic"
 	"prompty/providers/foundry"
 	"prompty/providers/openai"
@@ -72,6 +76,12 @@ var VectorAdapters = map[string]Adapter{
 		Invoke:    wireInvoke,
 		Normalize: projectNormalize,
 	},
+	// WireConformance.toolRoundTrip -- the real Anthropic tool-message
+	// formatter feeding the real wire request builder.
+	"WireConformance.toolRoundTrip": {
+		Invoke:    wireToolRoundTripInvoke,
+		Normalize: projectNormalize,
+	},
 	// LoadConformance.load -- drive the real .prompty load pipeline: split
 	// frontmatter/body, resolve ${env:}/${file:} refs, reject invalid templates,
 	// load through the generated Agent model, and validate inputs.
@@ -103,6 +113,108 @@ var VectorAdapters = map[string]Adapter{
 		Invoke:    promptRenderInvoke,
 		Normalize: projectNormalize,
 	},
+	// PromptConformance.invoke -- Go has no top-level invoke, so this is
+	// stage-composition coverage: the real renderer and chat parser feed the
+	// registered OpenAI executor and processor, with only the network stubbed.
+	"PromptConformance.invoke": {
+		Invoke:    promptInvokeInvoke,
+		Normalize: projectNormalize,
+	},
+}
+
+type capturedRequest struct {
+	method string
+	path   string
+	body   []byte
+}
+
+func promptInvokeInvoke(input any, _ Context) (any, error) {
+	in, _ := input.(map[string]any)
+	reply, err := json.Marshal(in["response"])
+	if err != nil {
+		return nil, err
+	}
+	var captured []capturedRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		captured = append(captured, capturedRequest{r.Method, r.URL.Path, body})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(reply)
+	}))
+	defer server.Close()
+
+	data := map[string]any{"kind": "prompt"}
+	if agent, ok := in["agent"].(map[string]any); ok {
+		for k, v := range agent {
+			data[k] = v
+		}
+	}
+	model, _ := data["model"].(map[string]any)
+	modelCopy := map[string]any{}
+	for k, v := range model {
+		modelCopy[k] = v
+	}
+	connection := map[string]any{}
+	if conn, ok := modelCopy["connection"].(map[string]any); ok {
+		for k, v := range conn {
+			connection[k] = v
+		}
+	}
+	connection["endpoint"] = server.URL + "/v1"
+	modelCopy["connection"] = connection
+	data["model"] = modelCopy
+	agent, err := prompty.LoadAgent(data, prompty.NewLoadContext())
+	if err != nil {
+		return nil, err
+	}
+	inputs, _ := in["inputs"].(map[string]any)
+	if inputs == nil {
+		inputs = map[string]any{}
+	}
+	rendered, _, err := prompty.Render(&agent, inputs)
+	if err != nil {
+		return nil, err
+	}
+	messages := prompty.ParseMessages(rendered)
+
+	openai.Register()
+	provider := providers.Provider(agent, "openai")
+	executor, ok := providers.GetExecutor(provider)
+	if !ok {
+		return nil, fmt.Errorf("no executor registered for %q", provider)
+	}
+	processor, ok := providers.GetProcessor(provider)
+	if !ok {
+		return nil, fmt.Errorf("no processor registered for %q", provider)
+	}
+	raw, err := executor.Execute(agent, messages)
+	if err != nil {
+		return nil, err
+	}
+	result, err := processor.Process(agent, raw)
+	if err != nil {
+		return nil, err
+	}
+	if len(captured) != 1 {
+		return nil, fmt.Errorf("expected exactly one provider request, got %d", len(captured))
+	}
+	if captured[0].method != http.MethodPost || captured[0].path != "/v1/embeddings" {
+		return nil, fmt.Errorf("unexpected request %s %s", captured[0].method, captured[0].path)
+	}
+	var request any
+	if err := json.Unmarshal(captured[0].body, &request); err != nil {
+		return nil, fmt.Errorf("request body is not JSON: %w", err)
+	}
+	// Round-trip through JSON so the observed result is the serialized shape.
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		return nil, fmt.Errorf("result is not JSON serializable: %w", err)
+	}
+	var observed any
+	if err := json.Unmarshal(encoded, &observed); err != nil {
+		return nil, err
+	}
+	return map[string]any{"request": request, "result": observed}, nil
 }
 
 func promptRenderInvoke(input any, _ Context) (any, error) {
@@ -437,6 +549,57 @@ func wireInvoke(input any, _ Context) (any, error) {
 		return nil, err
 	}
 	return map[string]any{"request_body": body}, nil
+}
+
+func wireToolRoundTripInvoke(input any, _ Context) (any, error) {
+	typed, _ := input.(map[string]any)
+	agentData := map[string]any{"name": "wire_test"}
+	if a, ok := typed["agent"].(map[string]any); ok {
+		for k, v := range a {
+			agentData[k] = v
+		}
+	}
+	agent, err := prompty.LoadAgent(agentData, prompty.NewLoadContext())
+	if err != nil {
+		return nil, err
+	}
+	var toolCalls []prompty.ToolCall
+	for _, raw := range wireAnySlice(typed["tool_calls"]) {
+		tc, _ := raw.(map[string]any)
+		id, _ := tc["id"].(string)
+		name, _ := tc["name"].(string)
+		args, _ := tc["arguments"].(string)
+		toolCalls = append(toolCalls, prompty.ToolCall{Id: id, Name: name, Arguments: args})
+	}
+	var results []string
+	for _, r := range wireAnySlice(typed["tool_results"]) {
+		s, _ := r.(string)
+		results = append(results, s)
+	}
+	var text *string
+	if s, ok := typed["text_content"].(string); ok {
+		text = &s
+	}
+	messages, err := (anthropic.Executor{}).FormatToolMessages(typed["raw_response"], toolCalls, results, text)
+	if err != nil {
+		return nil, err
+	}
+	modelID, err := providers.SelectModelID(agent, "anthropic")
+	if err != nil {
+		return nil, err
+	}
+	req := providers.BuildInput(agent, messages, "anthropic", "anthropic")
+	req["model_id"] = modelID
+	body, err := prompty.BuildWireRequest(req)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"messages": body["messages"]}, nil
+}
+
+func wireAnySlice(v any) []any {
+	s, _ := v.([]any)
+	return s
 }
 
 // -----------------------------------------------------------------------------

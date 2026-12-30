@@ -2,6 +2,7 @@
 
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Prompty.Core;
 
@@ -21,7 +22,8 @@ public class AnthropicExecutor : IExecutor
 
     public async Task<object> ExecuteAsync(Core.Agent agent, List<Message> messages)
     {
-        var streaming = agent.Metadata?.TryGetValue("stream", out var streamVal) == true && streamVal is true;
+        // additionalProperties.stream is canonical; legacy Metadata["stream"] is the fallback.
+        var streaming = Streaming.IsRequested(agent);
 
         if (streaming)
             return ExecuteStreamAsync(agent, messages);
@@ -150,6 +152,17 @@ public class AnthropicExecutor : IExecutor
             Role.Tool => "user", // Tool results go as user messages
             _ => "user",
         };
+
+        // Batched tool results and preserved assistant blocks come from FormatToolMessages
+        // and replace the parts entirely (spec §9.5).
+        if (msg.Metadata is not null)
+        {
+            if (msg.Metadata.TryGetValue("tool_results", out var batched) && batched is not null)
+                return new() { ["role"] = "user", ["content"] = batched };
+
+            if (msg.Role == Role.Assistant && msg.Metadata.TryGetValue("content", out var blocks) && blocks is not null)
+                return new() { ["role"] = "assistant", ["content"] = blocks };
+        }
 
         // Handle tool results
         if (msg.Role == Role.Tool)
@@ -316,21 +329,9 @@ public class AnthropicExecutor : IExecutor
         var messages = new List<Message>();
 
         // --- Assistant message with ALL content blocks (text + tool_use) ---
-        var rawContent = new List<Dictionary<string, object?>>();
-        if (!string.IsNullOrEmpty(textContent))
-        {
-            rawContent.Add(new() { ["type"] = "text", ["text"] = textContent });
-        }
-        foreach (var tc in toolCalls)
-        {
-            rawContent.Add(new()
-            {
-                ["type"] = "tool_use",
-                ["id"] = tc.Id,
-                ["name"] = tc.Name,
-                ["input"] = JsonSerializer.Deserialize<JsonElement>(tc.Arguments),
-            });
-        }
+        // Replay the response's own blocks verbatim (spec §9.4) so interleaved text and
+        // thinking signatures survive; rebuild only when they are unavailable.
+        object rawContent = ResponseContentBlocks(rawResponse) ?? (object)RebuildContentBlocks(toolCalls, textContent);
 
         messages.Add(new Message
         {
@@ -361,5 +362,54 @@ public class AnthropicExecutor : IExecutor
         });
 
         return messages;
+    }
+
+    private static JsonElement? ResponseContentBlocks(object? rawResponse)
+    {
+        JsonElement element;
+        switch (rawResponse)
+        {
+            case JsonElement je:
+                element = je;
+                break;
+            case JsonNode node:
+                element = JsonSerializer.Deserialize<JsonElement>(node.ToJsonString());
+                break;
+            case IDictionary<string, object?> dict when dict.ContainsKey("content"):
+                element = JsonSerializer.SerializeToElement(dict);
+                break;
+            default:
+                return null;
+        }
+
+        if (element.ValueKind != JsonValueKind.Object
+            || !element.TryGetProperty("content", out var content)
+            || content.ValueKind != JsonValueKind.Array
+            || content.GetArrayLength() == 0)
+            return null;
+
+        return content.Clone();
+    }
+
+    private static List<Dictionary<string, object?>> RebuildContentBlocks(List<ToolCall> toolCalls, string? textContent)
+    {
+        var blocks = new List<Dictionary<string, object?>>();
+        if (!string.IsNullOrEmpty(textContent))
+        {
+            blocks.Add(new() { ["type"] = "text", ["text"] = textContent });
+        }
+        foreach (var tc in toolCalls)
+        {
+            blocks.Add(new()
+            {
+                ["type"] = "tool_use",
+                ["id"] = tc.Id,
+                ["name"] = tc.Name,
+                ["input"] = string.IsNullOrEmpty(tc.Arguments)
+                    ? JsonSerializer.SerializeToElement(new Dictionary<string, object?>())
+                    : JsonSerializer.Deserialize<JsonElement>(tc.Arguments),
+            });
+        }
+        return blocks;
     }
 }

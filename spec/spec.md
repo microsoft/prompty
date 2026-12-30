@@ -119,6 +119,13 @@ The five pipeline stages compose into higher-level operations:
 > end-to-end is called **invoke** to avoid ambiguity. For multi-turn conversations with
 > optional tool-calling, use **turn**.
 
+`run` and `invoke` on an agent whose `model.apiType` is `"embedding"` MUST pass the
+prepared `Message[]` to the executor, which builds the request per §7.2, and MUST
+return the §8.2 result unchanged: a plain number array for one input, or an array of
+number arrays for several, never a `Message`. The `PromptConformance.invoke` vectors
+(`embedding_invoke_returns_vector`, `embedding_invoke_batch_returns_vectors`) pin this
+end to end, replacing only the network round-trip.
+
 ### §1.5 Public API Surface
 
 Implementations MUST expose the following functions. Each function MUST have an async
@@ -1705,6 +1712,15 @@ function build_options(model_options) → dict:
 > `max_completion_tokens`, not `max_tokens`. The `max_tokens` parameter is
 > deprecated by OpenAI and is incompatible with o-series reasoning models.
 
+**Streaming.** `model.options.additionalProperties.stream` is the switch that
+requests a streaming response, for every provider and every runtime. When it is
+`true`, the request MUST carry `stream: true` (it reaches the wire through the
+pass-through above) and the executor MUST return a `PromptyStream` (§10).
+Runtimes whose SDK selects streaming by method rather than by a body field
+MUST still honor this option. A runtime-specific setting (for example, a host
+metadata flag) MAY also enable streaming, but MUST NOT override an explicit
+`additionalProperties.stream` value.
+
 #### §7.1.6 Structured Output
 
 When `agent.outputs` is non-empty, the executor MUST convert it to an
@@ -1776,12 +1792,13 @@ embeddings request:
 
 ```
 function build_embedding_args(agent, messages) → dict:
-  // Extract text content from all messages
+  // One input per message, in order: the concatenation of its text parts.
+  // Non-text parts are ignored; messages without text are skipped.
   texts = []
   for msg in messages:
-    for part in msg.content:
-      if part.kind == "text":
-        texts.append(part.value)
+    text = join(part.value for part in msg.content if part.kind == "text")
+    if text != "":
+      texts.append(text)
 
   input = texts[0] if len(texts) == 1 else texts
 
@@ -2634,6 +2651,17 @@ Returns 1 assistant message + 1 user message (batched tool results):
 Anthropic implementations MUST batch all tool results into a single `user`
 message. Sending individual `user` messages per tool result is incorrect and
 will cause API errors.
+
+The messages returned by `formatToolMessages` MUST survive the executor's own
+request serialization unchanged. The assistant message replays the response's
+content blocks verbatim (including `thinking` blocks with their `signature` and
+any interleaved `text`), not blocks rebuilt from the parsed tool calls, and the
+user message carries the `tool_result` blocks. The
+`WireConformance.toolRoundTrip` vectors (stage `tool_round_trip`) pin this
+handoff. The adapter calls the provider's real `formatToolMessages`, then builds
+the real request body from only the returned messages, and reports
+`{ messages: request_body.messages }`. Adapters MUST NOT synthesize message
+metadata or re-implement the wire mapping.
 
 **OpenAI Responses API:**
 
